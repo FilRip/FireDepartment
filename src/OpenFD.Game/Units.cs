@@ -425,10 +425,29 @@ public sealed partial class UnitManager
 
     /// <summary>
     /// Nationalité des pompiers et véhicules choisie dans les options : « us », « fr », « gb », « gr » (Allemagne), « ua »,
-    /// ou vide (celle de la mission). Les classes du jeu existent en variantes (fireman_sp_fr, Veh_P_pumper_gb…).
+    /// « lp » (« Special Unit », l'équipe pour rire cachée dans le jeu), ou vide (celle de la mission). Les classes du jeu
+    /// existent en variantes (fireman_sp_fr, Veh_P_pumper_gb…).
     /// </summary>
     public static string Nationality = "";
-    private static readonly System.Text.RegularExpressions.Regex NatRx = new("_(us|fr|gb|gr|ua)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    private static readonly System.Text.RegularExpressions.Regex NatRx = new("_(us|fr|gb|gr|ua|lp)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    /// <summary>
+    /// « Special Unit » (nationalité « lp ») : le pompier et l'autopompe ont leurs classes dans le jeu (fireman_sp_lp,
+    /// Veh_P_pumper_lp) ; le pompier ignifugé et les camions-citernes (ni lance ni échelle) gardent leur classe et prennent
+    /// seulement le modèle 3D de l'équipe (celui de fireman_pyro et de Veh_P_pyro). Leur portrait reste le leur : ceux de
+    /// l'équipe (WID_FIREFIGHTER_LP, WID_PUMPER_LP) ne sont pas dans les fichiers du jeu. null : rien à changer.
+    /// </summary>
+    private static string? SpecialLook(string classRel, bool vehicle, ClassFile c)
+    {
+        if (!Nationality.Equals("lp", StringComparison.OrdinalIgnoreCase) || classRel.EndsWith("_lp", StringComparison.OrdinalIgnoreCase))
+            return null;
+        string leaf = NatRx.Replace(classRel[(classRel.LastIndexOf('\\') + 1)..], "");
+        if (!vehicle && c.GetFloat("CAPACITIES_PROPS", "FIRE_RESISTANCE_MAX", 0) > 0)
+            return "CH_P_Pouffe";
+        if (vehicle && leaf.Contains("tanker", StringComparison.OrdinalIgnoreCase))
+            return "Veh_P_US_Pouffe";
+        return null;
+    }
 
     private string WithNationality(string classRel)
     {
@@ -442,11 +461,13 @@ public sealed partial class UnitManager
     /// <summary>Nouvelle unité de cette classe ; <paramref name="id"/> : son numéro imposé (véhicule posé dans le niveau).</summary>
     private Unit? Create(string classRel, bool vehicle, Vector2 pos, int? id = null)
     {
+        string asked = classRel;
         classRel = WithNationality(classRel);
         ClassFile? c = Class("Design\\Unit\\" + classRel + ".class");
         string? model = c?.Get("DISPLAY", "Model")?.Trim('"', ' ');
         if (c == null || string.IsNullOrEmpty(model))
             return null;
+        model = SpecialLook(classRel, vehicle, c) ?? model;
         string gfx = SceneAssets.GfxPath(vehicle ? "Unit\\FireVehicle" : "Unit\\Fireman", model);
         Unit u = new Unit
         {
@@ -531,6 +552,11 @@ public sealed partial class UnitManager
             u.SuitHeatCoef = Math.Clamp(u.FireDamageCoef / FiremanFireDamageCoef, 0, 1);
         u.HealsUnits = vehicle && c.GetBool("CAPACITIES_ACTIONS", "CanHeal");
         u.Icon = c.Get("UNIT", "Icon")?.Trim('"', ' ');
+        // « Special Unit » (fireman_sp_lp, Veh_P_pumper_lp) : leurs portraits (WID_*_LP) ne sont pas dans les fichiers du jeu ;
+        // celui de l'unité qu'elles remplacent
+        if (classRel.EndsWith("_lp", StringComparison.OrdinalIgnoreCase) && !asked.Equals(classRel, StringComparison.OrdinalIgnoreCase)
+            && Class("Design\\Unit\\" + asked + ".class")?.Get("UNIT", "Icon")?.Trim('"', ' ') is { Length: > 0 } own)
+            u.Icon = own;
         // bruits du véhicule ([VEHICLE_SOUND] de la classe, celle de sa nationalité : SIREN_FRA_01, SIREN_UK_03…)
         if (vehicle)
         {

@@ -149,7 +149,9 @@ public sealed partial class OpenFDGame
         {
             // sans [UNIT] Icon : d'après le nom de la classe (fireman_sp_gb → FIREFIGHTER_GB…)
             string n = name.ToUpperInvariant();
-            string nat = new[] { "US", "FR", "GB", "GR", "UA" }.FirstOrDefault(x => n.EndsWith("_" + x)) ?? "US";
+            // (« Special Unit » : classe en _lp, portrait de l'unité remplacée : la nationalité est dans son nom, WID_PUMPER_GB)
+            string ic = icon?.ToUpperInvariant() ?? "";
+            string nat = new[] { "US", "FR", "GB", "GR", "UA" }.FirstOrDefault(x => n.EndsWith("_" + x) || ic.EndsWith("_" + x)) ?? "US";
             file = isVehicle ? (isAmbulance ? $"AMBU_{nat}_big.png" : $"PUMPER_{nat}_big.png")
                 : n.Contains("MEDIC") ? "FIREFIGHTER_MEDIC_big.png" : n.Contains("FRANC") ? "FIREFIGHTER_FRANK_big.png"
                 : n.Contains("CANON") ? "FIREFIGHTER_CANON_big.png" : n.Contains("ING") ? "FIREFIGHTER_ING_big.png"
