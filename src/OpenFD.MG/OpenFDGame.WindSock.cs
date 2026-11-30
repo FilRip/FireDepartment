@@ -26,10 +26,10 @@ public sealed partial class OpenFDGame
     {
         if (Host?.HasWind != true)
             return false;
-        string dir = Path.Combine(_files.DataDir, "Script", "Mission", mission);
+        string dir = CasePath.Combine(_files.DataDir, "Script", "Mission", mission);
         if (!Directory.Exists(dir))
             return false;
-        foreach (string f in Directory.EnumerateFiles(dir, "*.scp"))
+        foreach (string f in Directory.EnumerateFiles(dir, "*.scp", CasePath.NoCase))
             foreach (string line in File.ReadLines(f, System.Text.Encoding.Latin1))
             {
                 string code = line.Contains("//") ? line[..line.IndexOf("//", StringComparison.Ordinal)] : line;

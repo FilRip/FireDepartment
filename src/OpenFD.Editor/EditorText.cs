@@ -1,3 +1,4 @@
+using OpenFD.Formats;
 namespace OpenFD.MG;
 
 /// <summary>
@@ -16,7 +17,7 @@ public static class EditorText
             return d;
         d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         string dir = Path.Combine(AppContext.BaseDirectory, "languages");
-        string? file = Directory.Exists(dir) ? Directory.EnumerateFiles(dir, "*.ini").FirstOrDefault(f => Path.GetFileNameWithoutExtension(f).Equals(lang, StringComparison.OrdinalIgnoreCase)) : null;
+        string? file = Directory.Exists(dir) ? Directory.EnumerateFiles(dir, "*.ini", CasePath.NoCase).FirstOrDefault(f => Path.GetFileNameWithoutExtension(f).Equals(lang, StringComparison.OrdinalIgnoreCase)) : null;
         bool inside = false;
         if (file != null)
             foreach (string raw in File.ReadAllLines(file, System.Text.Encoding.UTF8))

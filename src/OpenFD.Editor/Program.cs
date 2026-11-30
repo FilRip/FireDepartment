@@ -30,8 +30,8 @@ public static class Program
         List<(string License, string DataDir)> games = new List<(string License, string DataDir)>();
         foreach (string g in given)
         {
-            string d = Directory.Exists(Path.Combine(g, "Data")) ? Path.Combine(g, "Data") : g;
-            if (File.Exists(Path.Combine(d, "design.pak")))
+            string d = Directory.Exists(CasePath.Combine(g, "Data")) ? CasePath.Combine(g, "Data") : g;
+            if (File.Exists(CasePath.Combine(d, "design.pak")))
                 games.Add(((OpenFD.Game.Localization.StartIni(d, "License") ?? "FD3").ToUpperInvariant(), d));
         }
         if (games.Count == 0)

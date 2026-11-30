@@ -1,4 +1,5 @@
 using Microsoft.Xna.Framework.Audio;
+using OpenFD.Formats;
 
 namespace OpenFD.MG;
 
@@ -21,7 +22,7 @@ public sealed class MusicPlayer : IDisposable
 
     public MusicPlayer(string dataDir)
     {
-        _dir = Path.Combine(dataDir, "Sound", "Music");
+        _dir = CasePath.Combine(dataDir, "Sound", "Music");
     }
 
     /// <summary>

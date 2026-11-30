@@ -3,6 +3,7 @@ using OpenFD.Game;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using SN = System.Numerics;
+using OpenFD.Formats;
 
 namespace OpenFD.MG;
 
@@ -351,7 +352,7 @@ public sealed partial class OpenFDGame
         try
         {
             if (Directory.Exists(SavesDir))
-                foreach (string f in Directory.EnumerateFiles(SavesDir, "*.json"))
+                foreach (string f in Directory.EnumerateFiles(SavesDir, "*.json", CasePath.NoCase))
                     try
                     {
                         if (JsonSerializer.Deserialize<SavedGame>(File.ReadAllText(f)) is { Mission.Length: > 0 } g)

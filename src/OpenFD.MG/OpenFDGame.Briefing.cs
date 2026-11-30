@@ -212,7 +212,7 @@ public sealed partial class OpenFDGame
             folder = Directory.EnumerateDirectories(_files.DataDir).FirstOrDefault(d => Path.GetFileName(d).Equals("Video", StringComparison.OrdinalIgnoreCase));
         if (folder == null)
             return null;
-        return Directory.EnumerateFiles(folder, "*.bik").FirstOrDefault(f =>
+        return Directory.EnumerateFiles(folder, "*.bik", CasePath.NoCase).FirstOrDefault(f =>
         {
             string n = Path.GetFileNameWithoutExtension(f);
             return n.EndsWith("_briefing", StringComparison.OrdinalIgnoreCase) && n.StartsWith(dir, StringComparison.OrdinalIgnoreCase);

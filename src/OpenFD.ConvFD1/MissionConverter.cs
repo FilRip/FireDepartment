@@ -582,10 +582,10 @@ public sealed partial class MissionConverter
 
     public void Run()
     {
-        string misDir = Directory.EnumerateDirectories(Path.Combine(Fd1.Root, "Logic", "Missions"))
+        string misDir = Directory.EnumerateDirectories(CasePath.Combine(Fd1.Root, "Logic", "Missions"))
             .FirstOrDefault(d => Path.GetFileName(d).Equals(Mission, StringComparison.OrdinalIgnoreCase))
             ?? throw new DirectoryNotFoundException($"mission FD1 introuvable : Logic\\Missions\\{Mission}");
-        string xfl = Directory.EnumerateFiles(misDir, "*.xfl").FirstOrDefault()
+        string xfl = Directory.EnumerateFiles(misDir, "*.xfl", CasePath.NoCase).FirstOrDefault()
             ?? throw new FileNotFoundException($"niveau .xfl introuvable dans {misDir}");
         Fd1Level level = Fd1Level.Load(File.ReadAllBytes(xfl), IsCentrale);
         _fd1 = level;
@@ -596,7 +596,7 @@ public sealed partial class MissionConverter
         // unités faites d'objets FD1 (Villa : la pompe de la piscine, l'Excalibur) : leurs textures avec celles du décor
         PrepareUnitModels(level, models);
         Dictionary<string, List<Fd3Mesh>> cache = new Dictionary<string, List<Fd3Mesh>>(StringComparer.OrdinalIgnoreCase);
-        string gfx = Path.Combine(Data, "Gfx", "Mission", Name);
+        string gfx = CasePath.Combine(Data, "Gfx", "Mission", Name);
         Directory.CreateDirectory(Path.Combine(gfx, "Shaders"));
         List<(string node, Matrix4x4 world)> nodes = new List<(string, Matrix4x4)>();
         HashSet<string> materials = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -852,7 +852,7 @@ public sealed partial class MissionConverter
         bool LaterMan(Fd1Object m) => (Firemen[m.Name].reinforcement && !ForcedStart(m)) || IsReinforcementInstance(m);
         first.AddRange(men.Where(m => !LaterMan(m)).Select(FiremanUnit).OrderBy(u => u.EndsWith("_sp_us", StringComparison.OrdinalIgnoreCase) ? 0 : 1));
         List<Fd1Object> later = men.Where(LaterMan).ToList();
-        string dir = Path.Combine(Data, "Design", "FireStation");
+        string dir = CasePath.Combine(Data, "Design", "FireStation");
         Directory.CreateDirectory(dir);
         Vector2 entry = Entries.TryGetValue(Mission, out Vector2 e) ? e : Vector2.Zero;
         if (first.Count > 0)
@@ -876,7 +876,7 @@ public sealed partial class MissionConverter
             mis = IniText.Set(mis, "FIRESTATION", "REINFORCEMENT1", Name + "_2");
             mis = IniText.Set(mis, "FIRESTATION", "REINFORCEMENT1SPAWNPOINT", "2");
             // [REP_TIME] du .MIS FD1 : délai avant le renfort (s)
-            string misFile = Directory.EnumerateFiles(Path.Combine(Fd1.Root, "Logic", "Missions", Mission), "*.MIS").FirstOrDefault() ?? "";
+            string misFile = Directory.EnumerateFiles(Path.Combine(Fd1.Root, "Logic", "Missions", Mission), "*.MIS", CasePath.NoCase).FirstOrDefault() ?? "";
             string rep = misFile.Length > 0 ? File.ReadLines(misFile, Encoding.Latin1).Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith("[REP_TIME]", StringComparison.OrdinalIgnoreCase)) ?? "" : "";
             string eta = rep.Length > 0 ? rep["[REP_TIME]".Length..].Trim().Split(' ', '\t', '/')[0] : "60";
             // délai imposé par la mission (Banque : FD1 fait entrer le renfort aussitôt, pendant sa cinématique)

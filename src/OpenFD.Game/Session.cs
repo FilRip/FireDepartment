@@ -66,18 +66,18 @@ public sealed class Session
 
         if (!runScripts)
             return;
-        string scriptRoot = Path.Combine(files.DataDir, "Script");
-        string[] dirs = new[] { Path.Combine(scriptRoot, "_Common"), Path.Combine(scriptRoot, "Mission", mission) };
+        string scriptRoot = CasePath.Combine(files.DataDir, "Script");
+        string[] dirs = new[] { CasePath.Combine(scriptRoot, "_Common"), CasePath.Combine(scriptRoot, "Mission", mission) };
         Host = new MissionHost(Level, Fire) { Explosions = Explosions, Units = Units, Difficulty = Difficulty switch { "EASY" => 0, "HARD" => 2, _ => 1 } };
         Scripts = new Interpreter(Host);
         foreach (string d in dirs.Where(Directory.Exists))
-            foreach (string f in Directory.EnumerateFiles(d, "*.scp"))
+            foreach (string f in Directory.EnumerateFiles(d, "*.scp", CasePath.NoCase))
             {
                 try { Scripts.Load(Parser.ParseFile(File.ReadAllText(f, System.Text.Encoding.Latin1), Path.GetFileName(f))); }
                 catch (Exception e) { Scripts.Log.Add($"{Path.GetFileName(f)} : {e.Message}"); }
             }
         // le script fait-il venir lui-même les équipes ?
-        string text = string.Concat(dirs.Skip(1).Where(Directory.Exists).SelectMany(d => Directory.EnumerateFiles(d, "*.scp")).Select(f => File.ReadAllText(f, System.Text.Encoding.Latin1)));
+        string text = string.Concat(dirs.Skip(1).Where(Directory.Exists).SelectMany(d => Directory.EnumerateFiles(d, "*.scp", CasePath.NoCase)).Select(f => File.ReadAllText(f, System.Text.Encoding.Latin1)));
         bool Calls(string fn) => System.Text.RegularExpressions.Regex.IsMatch(text, @"^[^/\r\n]*\b" + fn + @"\s*\(", System.Text.RegularExpressions.RegexOptions.Multiline | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         Units.ScriptDispatch(Calls("LEV_CallInitialDispatch"), Calls("LEV_GrantReinforcement") || Calls("LEV_CallReinforcement") || Calls("LEV_GrantReinforcementSet")
             || Calls("LEV_GrantSpecificReinforcement"));
@@ -102,10 +102,10 @@ public sealed class Session
     private static HashSet<uint> ScriptDamageIds(GameFiles files, string mission)
     {
         HashSet<uint> ids = new HashSet<uint>();
-        string dir = Path.Combine(files.DataDir, "Script", "Mission", mission);
+        string dir = CasePath.Combine(files.DataDir, "Script", "Mission", mission);
         if (!Directory.Exists(dir))
             return ids;
-        foreach (string f in Directory.EnumerateFiles(dir, "*.scp"))
+        foreach (string f in Directory.EnumerateFiles(dir, "*.scp", CasePath.NoCase))
             foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(f, System.Text.Encoding.Latin1), @"ENT_(?:GetDamage|SetFireDamageCoef)\s*\(\s*(\d+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
                 ids.Add(uint.Parse(m.Groups[1].Value));
         return ids;
@@ -118,10 +118,10 @@ public sealed class Session
     private static HashSet<uint> ObjectiveLifeIds(GameFiles files, string mission)
     {
         HashSet<uint> ids = new HashSet<uint>();
-        string dir = Path.Combine(files.DataDir, "Script", "Mission", mission);
+        string dir = CasePath.Combine(files.DataDir, "Script", "Mission", mission);
         if (!Directory.Exists(dir))
             return ids;
-        foreach (string f in Directory.EnumerateFiles(dir, "*.scp"))
+        foreach (string f in Directory.EnumerateFiles(dir, "*.scp", CasePath.NoCase))
             foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(f, System.Text.Encoding.Latin1), @"LEV_UpdateObjective\s*\([^;]*?ENT_GetDamage\s*\(\s*(\d+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
                 ids.Add(uint.Parse(m.Groups[1].Value));
         return ids;

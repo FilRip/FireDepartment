@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using OpenFD.Formats;
 
 namespace OpenFD.ConvFD1;
 
@@ -40,7 +41,7 @@ public sealed partial class MissionConverter
     /// <summary>Écrit les fichiers de textes ; rend le nombre de langues écrites.</summary>
     private int WriteTexts()
     {
-        string localize = Path.Combine(Data, "Localize");
+        string localize = CasePath.Combine(Data, "Localize");
         if (!Directory.Exists(localize))
             return 0;
         int written = 0;
@@ -51,7 +52,7 @@ public sealed partial class MissionConverter
         {
             string code = Path.GetFileName(langDir)[5..].ToUpperInvariant();
             (string dir, string ext) fd1 = Fd1Languages.TryGetValue(code, out (string dir, string ext) known) ? known : Fd1DefaultLanguage;
-            string? source = Directory.EnumerateDirectories(Path.Combine(Fd1.Root, "LOCALISATION"))
+            string? source = Directory.EnumerateDirectories(CasePath.Combine(Fd1.Root, "LOCALISATION"))
                 .FirstOrDefault(d => Path.GetFileName(d).Equals(fd1.dir, StringComparison.OrdinalIgnoreCase));
             if (source == null)
                 continue;
@@ -105,7 +106,7 @@ public sealed partial class MissionConverter
     {
         List<string> files = new List<string>();
         List<string> prefixes = new List<string> { Mission.ToUpperInvariant() + "_" };
-        string dir = Path.Combine(Fd1.Root, "Logic", "Missions", Mission);
+        string dir = CasePath.Combine(Fd1.Root, "Logic", "Missions", Mission);
         // (« station_service.MIS », « quartier.mis », « ecole.MiS » : l'extension sans tenir compte de la casse)
         string? mis = Directory.Exists(dir) ? Directory.EnumerateFiles(dir).FirstOrDefault(p => p.EndsWith(".mis", StringComparison.OrdinalIgnoreCase)) : null;
         if (mis == null)

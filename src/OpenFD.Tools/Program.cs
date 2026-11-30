@@ -1092,7 +1092,7 @@ public static class Program
                 // toutesmissions <Data> [minutes] : chaque mission jouée sans affichage ; erreurs et fonctions inconnues de ses scripts
                 float minutes = args.Length > 2 ? float.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture) : 10;
                 Dictionary<string, (int n, SortedSet<string> where)> total = new Dictionary<string, (int n, SortedSet<string> where)>(StringComparer.OrdinalIgnoreCase);
-                foreach (string dir in Directory.GetDirectories(Path.Combine(args[1], "Script", "Mission")).OrderBy(d => d))
+                foreach (string dir in Directory.GetDirectories(CasePath.Combine(args[1], "Script", "Mission")).OrderBy(d => d))
                 {
                     string mission = Path.GetFileName(dir);
                     try
@@ -2079,7 +2079,7 @@ public static class Program
             case "etatsfenetres":
             {
                 // etatsfenetres <Data> : état de départ (composant A027) des fenêtres de chaque mission, et états logiques de leur classe
-                foreach (string dir in Directory.GetDirectories(Path.Combine(args[1], "Script", "Mission")).OrderBy(d => d))
+                foreach (string dir in Directory.GetDirectories(CasePath.Combine(args[1], "Script", "Mission")).OrderBy(d => d))
                 {
                     string mission = Path.GetFileName(dir);
                     try
@@ -3560,7 +3560,7 @@ public static class Program
                 Session ses = new Session(files, args[2], "EASY", false);
                 HashSet<string> fns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (string d in new[] { Path.Combine(files.DataDir, "Script", "Mission", args[2]), Path.Combine(files.DataDir, "Script", "_Common") }.Where(Directory.Exists))
-                    foreach (string f in Directory.EnumerateFiles(d, "*.scp"))
+                    foreach (string f in Directory.EnumerateFiles(d, "*.scp", CasePath.NoCase))
                         foreach (System.Text.RegularExpressions.Match mm in System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(f), @"^\s*void\s+(\w+)\s*\(", System.Text.RegularExpressions.RegexOptions.Multiline))
                             fns.Add(mm.Groups[1].Value);
                 foreach (LevelObject o in ses.Level.Objects)
@@ -3821,7 +3821,7 @@ public static class Program
                 string scriptRoot = Path.Combine(args[1], "Script");
                 string[] dirs = new[] { Path.Combine(scriptRoot, "_Common"), Path.Combine(scriptRoot, "Mission", mission) };
                 foreach (string d in dirs.Where(Directory.Exists))
-                    foreach (string f in Directory.EnumerateFiles(d, "*.scp"))
+                    foreach (string f in Directory.EnumerateFiles(d, "*.scp", CasePath.NoCase))
                         interp.Load(OpenFD.Script.Parser.ParseFile(File.ReadAllText(f, System.Text.Encoding.Latin1), Path.GetFileName(f)));
                 string? autoexec = mis.Get("SCRIPT", "AutoExecScript");
                 string[] mains = new[] { mis.Get("SCRIPT", "MissionScript1"), mis.Get("SCRIPT", "MissionScript2") }.Where(x => !string.IsNullOrEmpty(x)).Select(x => x!).ToArray();

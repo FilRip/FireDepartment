@@ -4,6 +4,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using SN = System.Numerics;
+using OpenFD.Formats;
 
 namespace OpenFD.MG;
 
@@ -11,7 +12,7 @@ namespace OpenFD.MG;
 public sealed partial class OpenFDGame
 {
     /// <summary>Numéro de la livraison (openfdN) : mention du menu principal et titre de l'éditeur.</summary>
-    internal const string BuildNumber = "292";
+    internal const string BuildNumber = "293";
 
     private Settings _settings = new();
     private int _screen;          // 0 menu principal, 1 choix de la mission, 2 options, 3 pause, 4 sauvegardes, 9 choix du jeu
@@ -39,12 +40,12 @@ public sealed partial class OpenFDGame
         string? path = null;
         if (!string.IsNullOrEmpty(lang))
         {
-            string root = Path.Combine(_files.DataDir, "Localize");
+            string root = CasePath.Combine(_files.DataDir, "Localize");
             string? ld = Directory.Exists(root) ? Directory.EnumerateDirectories(root).FirstOrDefault(d => Path.GetFileName(d).Equals("Lang_" + lang, StringComparison.OrdinalIgnoreCase)) : null;
             if (ld != null)
-                path = Find(Path.Combine(ld, "Data", "Fonte")) ?? Find(Path.Combine(ld, "data", "fonte"));
+                path = Find(CasePath.Combine(ld, "Data", "Fonte")) ?? Find(CasePath.Combine(ld, "data", "fonte"));
         }
-        path ??= Find(Path.Combine(_files.DataDir, "Fonte"));
+        path ??= Find(CasePath.Combine(_files.DataDir, "Fonte"));
         Font? f = path != null ? Font.LoadFnt(GraphicsDevice, path) : null;
         if (f == null)
         {
@@ -308,7 +309,7 @@ public sealed partial class OpenFDGame
             return d;
         d = new(StringComparer.OrdinalIgnoreCase);
         string dir = Path.Combine(AppContext.BaseDirectory, "languages");
-        string? file = Directory.Exists(dir) ? Directory.EnumerateFiles(dir, "*.ini").FirstOrDefault(f => Path.GetFileNameWithoutExtension(f).Equals(lang, StringComparison.OrdinalIgnoreCase)) : null;
+        string? file = Directory.Exists(dir) ? Directory.EnumerateFiles(dir, "*.ini", CasePath.NoCase).FirstOrDefault(f => Path.GetFileNameWithoutExtension(f).Equals(lang, StringComparison.OrdinalIgnoreCase)) : null;
         bool editor = false;   // section [EDITOR] : textes de l'éditeur de missions, pas ceux du jeu
         if (file != null)
             foreach (string raw in File.ReadAllLines(file, System.Text.Encoding.UTF8))

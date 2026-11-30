@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Text.RegularExpressions;
+using OpenFD.Formats;
 
 namespace OpenFD.MG;
 
@@ -44,9 +45,9 @@ public sealed class SoundDb
     {
         SoundDb db = new SoundDb();
         string root = Directory.GetParent(dataDir)?.FullName ?? dataDir;
-        db.ReadInto(Path.Combine(dataDir, "Sound", "SoundDB.INI"), root);
+        db.ReadInto(CasePath.Combine(dataDir, "Sound", "SoundDB.INI"), root);
         db._orig = new(db.Entries, StringComparer.OrdinalIgnoreCase);
-        db._baseVocal = Path.Combine(dataDir, "Sound", "Vocal");
+        db._baseVocal = CasePath.Combine(dataDir, "Sound", "Vocal");
         db._vocalDirs.Add(db._baseVocal);
         return db;
     }
@@ -64,7 +65,7 @@ public sealed class SoundDb
         _vocalDirs.Add(_baseVocal);
         if (string.IsNullOrEmpty(lang))
             return;
-        string locRoot = Path.Combine(dataDir, "Localize");
+        string locRoot = CasePath.Combine(dataDir, "Localize");
         if (!Directory.Exists(locRoot))
             return;
         string? langDir = Directory.EnumerateDirectories(locRoot).FirstOrDefault(d => Path.GetFileName(d).Equals("Lang_" + lang, StringComparison.OrdinalIgnoreCase));

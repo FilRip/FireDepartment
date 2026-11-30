@@ -58,10 +58,10 @@ public sealed partial class UnitManager
     private HashSet<(uint id, string cap)> ScriptEnabledLater()
     {
         HashSet<(uint id, string cap)> res = new HashSet<(uint id, string cap)>();
-        string dir = Path.Combine(_files.DataDir, "Script", "Mission", _s.Mission);
+        string dir = CasePath.Combine(_files.DataDir, "Script", "Mission", _s.Mission);
         if (!Directory.Exists(dir))
             return res;
-        foreach (string f in Directory.EnumerateFiles(dir, "*.scp"))
+        foreach (string f in Directory.EnumerateFiles(dir, "*.scp", CasePath.NoCase))
             foreach (string line in File.ReadLines(f, System.Text.Encoding.Latin1))
             {
                 string code = line.Contains("//") ? line[..line.IndexOf("//", StringComparison.Ordinal)] : line;
@@ -80,11 +80,11 @@ public sealed partial class UnitManager
     private HashSet<string> ScriptSelfDisabling()
     {
         HashSet<string> res = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        string dir = Path.Combine(_files.DataDir, "Script", "Mission", _s.Mission);
+        string dir = CasePath.Combine(_files.DataDir, "Script", "Mission", _s.Mission);
         if (!Directory.Exists(dir))
             return res;
         System.Text.RegularExpressions.Regex head = new System.Text.RegularExpressions.Regex(@"^\s*void\s+(\w+)\s*\(\s*EntityID\s+\w+\s*,\s*EntityID\s+(\w+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-        foreach (string f in Directory.EnumerateFiles(dir, "*.scp"))
+        foreach (string f in Directory.EnumerateFiles(dir, "*.scp", CasePath.NoCase))
         {
             string? function = null;
             string? param = null;

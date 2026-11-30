@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using OpenFD.Formats;
 
 namespace OpenFD.MG;
 
@@ -27,8 +28,8 @@ public static class DemoFolder
     {
         foreach (string root in new[] { Environment.CurrentDirectory, AppContext.BaseDirectory })
         {
-            string dir = Path.Combine(root, Name);
-            if (File.Exists(Path.Combine(dir, "Data", "design.pak")) || File.Exists(Path.Combine(dir, "design.pak")))
+            string dir = CasePath.Combine(root, Name);
+            if (File.Exists(CasePath.Combine(dir, "Data", "design.pak")) || File.Exists(CasePath.Combine(dir, "design.pak")))
                 return dir;
         }
         return null;

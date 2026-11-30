@@ -3,6 +3,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using SN = System.Numerics;
+using OpenFD.Formats;
 
 namespace OpenFD.MG;
 
@@ -133,7 +134,7 @@ public sealed class ScriptEditorGame : Microsoft.Xna.Framework.Game
     {
         Tex.Init(GraphicsDevice);
         Ui.InitHard(GraphicsDevice);
-        string fonts = Path.Combine(_dataDir, "Fonte");
+        string fonts = CasePath.Combine(_dataDir, "Fonte");
         _font = Font.LoadFnt(GraphicsDevice, Path.Combine(fonts, "font18.fnt")) ?? throw new FileNotFoundException("Data\\Fonte\\font18.fnt");
         _mono = Font.LoadFnt(GraphicsDevice, Path.Combine(fonts, "courier18.fnt")) ?? _font;
         _ui = new Ui(GraphicsDevice) { Scale = _scale, Font = _font };
@@ -151,7 +152,7 @@ public sealed class ScriptEditorGame : Microsoft.Xna.Framework.Game
     {
         _docs.Clear();
         Directory.CreateDirectory(_dir);
-        foreach (string f in Directory.EnumerateFiles(_dir, "*.scp").OrderBy(x => x, StringComparer.OrdinalIgnoreCase))
+        foreach (string f in Directory.EnumerateFiles(_dir, "*.scp", CasePath.NoCase).OrderBy(x => x, StringComparer.OrdinalIgnoreCase))
             _docs.Add(ScriptDoc.Load(f));
         _cur = Math.Clamp(_cur, 0, Math.Max(0, _docs.Count - 1));
         _problems.Clear();
@@ -612,7 +613,7 @@ public sealed class ScriptEditorGame : Microsoft.Xna.Framework.Game
     {
         SaveAll();
         Dictionary<string, string> texts = _docs.ToDictionary(d => d.Name, d => d.Text, StringComparer.OrdinalIgnoreCase);
-        _problems = ScriptCheck.Check(texts, Path.Combine(_dataDir, "Script", "_Common"));
+        _problems = ScriptCheck.Check(texts, CasePath.Combine(_dataDir, "Script", "_Common"));
         _problemBar.Value = 0;
         int errors = _problems.Count(p => p.Error), warns = _problems.Count - errors;
         if (errors > 0)

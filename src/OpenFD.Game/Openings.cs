@@ -71,10 +71,10 @@ public sealed partial class UnitManager
     private HashSet<uint> ScriptVisibilityIds()
     {
         HashSet<uint> ids = new HashSet<uint>();
-        string dir = Path.Combine(_files.DataDir, "Script", "Mission", _s.Mission);
+        string dir = CasePath.Combine(_files.DataDir, "Script", "Mission", _s.Mission);
         if (!Directory.Exists(dir))
             return ids;
-        foreach (string f in Directory.EnumerateFiles(dir, "*.scp"))
+        foreach (string f in Directory.EnumerateFiles(dir, "*.scp", CasePath.NoCase))
             foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(f, System.Text.Encoding.Latin1), @"ENT_SetVisibility\s*\(\s*(\d+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
                 ids.Add(uint.Parse(m.Groups[1].Value));
         return ids;

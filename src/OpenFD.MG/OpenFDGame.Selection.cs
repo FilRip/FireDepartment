@@ -4,6 +4,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using SN = System.Numerics;
+using OpenFD.Formats;
 
 namespace OpenFD.MG;
 
@@ -30,7 +31,7 @@ public sealed partial class OpenFDGame
         try
         {
             string name = Path.GetFileName(file.Replace('\\', '/'));
-            string dir = Path.Combine(_files.DataDir, "Overlay", "Textures");
+            string dir = CasePath.Combine(_files.DataDir, "Overlay", "Textures");
             string? path = Directory.Exists(dir) ? Directory.EnumerateFiles(dir).FirstOrDefault(f => Path.GetFileName(f).Equals(name, StringComparison.OrdinalIgnoreCase)) : null;
             // image de l'interface rangée avec les textures du jeu (« ActionIcons.png » de GameGraphicDB2.Ini :
             // Gfx\Textures\_cache\ActionIcons.dds), quand elle n'est pas dans Overlay\Textures
@@ -115,9 +116,9 @@ public sealed partial class OpenFDGame
         if (_widgetFiles == null)
         {
             _widgetFiles = new(StringComparer.OrdinalIgnoreCase);
-            string dir = Path.Combine(_files.DataDir, "Overlay");
+            string dir = CasePath.Combine(_files.DataDir, "Overlay");
             if (Directory.Exists(dir))
-                foreach (string ini in Directory.EnumerateFiles(dir, "*.ini").Where(f => Path.GetFileName(f).StartsWith("GameGraphicDB", StringComparison.OrdinalIgnoreCase)))
+                foreach (string ini in Directory.EnumerateFiles(dir, "*.ini", CasePath.NoCase).Where(f => Path.GetFileName(f).StartsWith("GameGraphicDB", StringComparison.OrdinalIgnoreCase)))
                 {
                     string? sec = null;
                     foreach (string raw in File.ReadAllLines(ini, System.Text.Encoding.Latin1))

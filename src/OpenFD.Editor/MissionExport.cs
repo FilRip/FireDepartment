@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Text;
+using OpenFD.Formats;
 
 namespace OpenFD.MG;
 
@@ -92,7 +93,7 @@ internal static class MissionExport
             byte[] bytes;
             try
             {
-                bytes = File.ReadAllBytes(Path.Combine(dataDir, rel.Replace('\\', Path.DirectorySeparatorChar)));
+                bytes = File.ReadAllBytes(CasePath.Combine(dataDir, rel.Replace('\\', Path.DirectorySeparatorChar)));
             }
             catch (Exception)
             {
@@ -118,7 +119,7 @@ internal static class MissionExport
         using (ZipArchive zip = ZipFile.Open(tmp, ZipArchiveMode.Create))
             foreach (string rel in files)
             {
-                string src = Path.Combine(dataDir, rel.Replace('\\', Path.DirectorySeparatorChar));
+                string src = CasePath.Combine(dataDir, rel.Replace('\\', Path.DirectorySeparatorChar));
                 zip.CreateEntryFromFile(src, "Data/" + rel.Replace('\\', '/'), CompressionLevel.Optimal);
                 bytes += new FileInfo(src).Length;
             }

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Numerics;
 using System.Text;
 using OpenFD.ConvFD1;
+using OpenFD.Formats;
 
 namespace OpenFD.MG;
 
@@ -60,9 +61,9 @@ internal sealed class ObjImport
 
     /// <summary>Le nom est-il déjà pris par un objet importé (modèle ou classe) ?</summary>
     public static bool Exists(string dataDir, string name) =>
-        File.Exists(Path.Combine(dataDir, "Gfx", "Placeable", Folder, name + ".sg"))
-        || File.Exists(Path.Combine(dataDir, "Design", "Placeable", Folder, name + ".class"))
-        || File.Exists(Path.Combine(dataDir, "Design", "Placeable", "Functional", Folder, name + ".class"));
+        File.Exists(CasePath.Combine(dataDir, "Gfx", "Placeable", Folder, name + ".sg"))
+        || File.Exists(CasePath.Combine(dataDir, "Design", "Placeable", Folder, name + ".class"))
+        || File.Exists(CasePath.Combine(dataDir, "Design", "Placeable", "Functional", Folder, name + ".class"));
 
     public void Read(string objPath)
     {
@@ -209,8 +210,8 @@ internal sealed class ObjImport
     /// </summary>
     public string Write(string dataDir, string name, bool usable, byte[] template)
     {
-        string gfx = Path.Combine(dataDir, "Gfx", "Placeable", Folder);
-        string texDir = Path.Combine(dataDir, "Gfx", "Textures", Folder);
+        string gfx = CasePath.Combine(dataDir, "Gfx", "Placeable", Folder);
+        string texDir = CasePath.Combine(dataDir, "Gfx", "Textures", Folder);
         Directory.CreateDirectory(Path.Combine(gfx, "Shaders"));
         Directory.CreateDirectory(texDir);
         Dictionary<string, string> gameMat = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -469,13 +470,13 @@ internal sealed class ObjImport
     private static string WriteClass(string dataDir, string name, bool usable)
     {
         string dir = usable
-            ? Path.Combine(dataDir, "Design", "Placeable", "Functional", Folder)
-            : Path.Combine(dataDir, "Design", "Placeable", Folder);
+            ? CasePath.Combine(dataDir, "Design", "Placeable", "Functional", Folder)
+            : CasePath.Combine(dataDir, "Design", "Placeable", Folder);
         Directory.CreateDirectory(dir);
         // l'autre sorte d'objet du même nom (import précédent) : retirée, une seule classe par modèle
         string other = !usable
-            ? Path.Combine(dataDir, "Design", "Placeable", "Functional", Folder, name + ".class")
-            : Path.Combine(dataDir, "Design", "Placeable", Folder, name + ".class");
+            ? CasePath.Combine(dataDir, "Design", "Placeable", "Functional", Folder, name + ".class")
+            : CasePath.Combine(dataDir, "Design", "Placeable", Folder, name + ".class");
         if (File.Exists(other))
             File.Delete(other);
         string cls = usable

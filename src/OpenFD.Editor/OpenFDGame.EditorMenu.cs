@@ -105,11 +105,11 @@ public sealed partial class OpenFDGame
         try
         {
             Directory.CreateDirectory(EdWork);
-            foreach (string f in Directory.EnumerateFiles(EdWork, "*.scp"))
+            foreach (string f in Directory.EnumerateFiles(EdWork, "*.scp", CasePath.NoCase))
                 File.Delete(f);
-            string src = Path.Combine(_files.DataDir, "Script", "Mission", mission);
+            string src = CasePath.Combine(_files.DataDir, "Script", "Mission", mission);
             if (Directory.Exists(src))
-                foreach (string f in Directory.EnumerateFiles(src, "*.scp"))
+                foreach (string f in Directory.EnumerateFiles(src, "*.scp", CasePath.NoCase))
                     File.Copy(f, Path.Combine(EdWork, Path.GetFileName(f)), true);
             EdControl("open " + mission);
         }
@@ -313,7 +313,7 @@ public sealed partial class OpenFDGame
             return;
         EdCommitFocus();
         EdControl("save");
-        List<ScriptCheck.Problem> problems = ScriptCheck.Check(ScriptCheck.ReadFolder(EdWork), Path.Combine(_files.DataDir, "Script", "_Common"));
+        List<ScriptCheck.Problem> problems = ScriptCheck.Check(ScriptCheck.ReadFolder(EdWork), CasePath.Combine(_files.DataDir, "Script", "_Common"));
         List<ScriptCheck.Problem> errors = problems.Where(p => p.Error).ToList();
         if (errors.Count > 0)
         {

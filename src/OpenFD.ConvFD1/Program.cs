@@ -19,12 +19,12 @@ public static class Program
         }
         string fd1Root = args[0];
         string data = args[1];
-        if (!Directory.Exists(Path.Combine(fd1Root, "Logic", "Missions")))
+        if (!Directory.Exists(CasePath.Combine(fd1Root, "Logic", "Missions")))
         {
             Console.WriteLine($"Dossier FD1 invalide (pas de Logic\\Missions) : {fd1Root}");
             return 1;
         }
-        if (!Directory.Exists(Path.Combine(data, "Design")))
+        if (!Directory.Exists(CasePath.Combine(data, "Design")))
         {
             Console.WriteLine($"Dossier Data du jeu invalide (pas de Design) : {data}");
             return 1;
@@ -32,7 +32,7 @@ public static class Program
         Fd1Data fd1 = new Fd1Data(fd1Root);
         GameFiles fd3 = new GameFiles(data);
         List<string> missions = args[2] == "*"
-            ? Directory.EnumerateDirectories(Path.Combine(fd1Root, "Logic", "Missions")).Select(Path.GetFileName).Where(n => n != null).Select(n => n!).ToList()
+            ? Directory.EnumerateDirectories(CasePath.Combine(fd1Root, "Logic", "Missions")).Select(Path.GetFileName).Where(n => n != null).Select(n => n!).ToList()
             : new List<string> { args[2] };
         int errors = 0;
         foreach (string mission in missions)

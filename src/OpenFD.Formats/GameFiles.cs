@@ -28,7 +28,7 @@ public sealed class GameFiles
         string dataDir = DataDir;
         void Add(string rel, string prefix)
         {
-            string p = System.IO.Path.Combine(dataDir, rel);
+            string p = CasePath.Combine(dataDir, rel);
             if (File.Exists(p))
                 _paks.Add((prefix, new Pak(p)));
         }
@@ -36,9 +36,9 @@ public sealed class GameFiles
         foreach (string f in new[] { "placeable", "anim", "effect", "interface", "unit" })
             Add(System.IO.Path.Combine("Gfx", f + ".pak"), "Gfx\\" + char.ToUpper(f[0]) + f[1..] + "\\");
         // graphismes des missions : Gfx\Mission\<mission>.pak, vu comme Gfx\Mission\<mission>\…
-        string mdir = System.IO.Path.Combine(dataDir, "Gfx", "Mission");
+        string mdir = CasePath.Combine(dataDir, "Gfx", "Mission");
         if (Directory.Exists(mdir))
-            foreach (string f in Directory.EnumerateFiles(mdir, "*.pak"))
+            foreach (string f in CasePath.FilesEndingWith(mdir, ".pak"))
                 _paks.Add(("Gfx\\Mission\\" + System.IO.Path.GetFileNameWithoutExtension(f) + "\\", new Pak(f)));
         // textures des missions (DDS sans extension) : <mission>_tex_high.bank (ou _med, _low : qualité choisie), vu comme Gfx\Textures\<mission>\…
         _missionDir = mdir;
@@ -54,10 +54,10 @@ public sealed class GameFiles
             _paks.Remove(old);
         _cache = null;
         string folder = _quality switch { "low" => "Low", "med" or "medium" => "Medium", _ => "High" };
-        string root = System.IO.Path.Combine(DataDir, "Gfx", "TextureCache");
-        string cache = System.IO.Path.Combine(root, folder, "Cache.pak");
+        string root = CasePath.Combine(DataDir, "Gfx", "TextureCache");
+        string cache = CasePath.Combine(root, folder, "Cache.pak");
         if (!File.Exists(cache))
-            cache = System.IO.Path.Combine(root, "High", "Cache.pak");
+            cache = CasePath.Combine(root, "High", "Cache.pak");
         if (!File.Exists(cache))
             return;
         _cache = ("Gfx\\Textures\\_cache\\", new Pak(cache));
@@ -90,11 +90,11 @@ public sealed class GameFiles
         _banks.Clear();
         if (!Directory.Exists(_missionDir))
             return;
-        foreach (string f in Directory.EnumerateFiles(_missionDir, "*_tex_high.bank"))
+        foreach (string f in CasePath.FilesEndingWith(_missionDir, "_tex_high.bank"))
         {
             string m = System.IO.Path.GetFileNameWithoutExtension(f);
             string name = m[..m.IndexOf("_tex_", StringComparison.OrdinalIgnoreCase)];
-            string wanted = System.IO.Path.Combine(_missionDir, name + "_tex_" + _quality + ".bank");
+            string wanted = CasePath.Combine(_missionDir, name + "_tex_" + _quality + ".bank");
             string file = File.Exists(wanted) ? wanted : f;
             (string, Pak) e = ("Gfx\\Textures\\" + name + "\\", new Pak(file));
             _banks.Add(e);
@@ -173,7 +173,7 @@ public sealed class GameFiles
         // fichiers posés à part dans Data (ajoutés par un patch du jeu : la mission Vegas, ses classes, ses équipes…)
         int cut = prefixRel.LastIndexOf('\\');
         string dirRel = cut >= 0 ? prefixRel[..cut] : "";
-        string dir = System.IO.Path.Combine(DataDir, dirRel.Replace('\\', System.IO.Path.DirectorySeparatorChar));
+        string dir = CasePath.Combine(DataDir, dirRel.Replace('\\', System.IO.Path.DirectorySeparatorChar));
         if (dirRel.Length > 0)
             foreach (string rel in LooseFiles(dir))
                 if (rel.StartsWith(prefixRel, StringComparison.OrdinalIgnoreCase) && seen.Add(rel))

@@ -53,7 +53,7 @@ public sealed partial class MissionConverter
     private string WriteBombClass(string model, List<Fd3Mesh> meshes)
     {
         (string safe, List<(string node, Matrix4x4 world)> _, float _) = WritePlaceableModel(model, meshes);
-        string classDir = Path.Combine(Data, "Design", "placeable", "functional", "useable");
+        string classDir = CasePath.Combine(Data, "Design", "placeable", "functional", "useable");
         Directory.CreateDirectory(classDir);
         string power = BombPower.ToString(System.Globalization.CultureInfo.InvariantCulture);
         string cls = $"""

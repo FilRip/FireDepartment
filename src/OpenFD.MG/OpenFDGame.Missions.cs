@@ -41,7 +41,7 @@ public sealed partial class OpenFDGame
         if (_menuBack == null)
         {
             // fond : une des images du jeu (Data\back1.bmp … back8.bmp)
-            string path = Path.Combine(_files.DataDir, $"back{1 + Random.Shared.Next(8)}.bmp");
+            string path = CasePath.Combine(_files.DataDir, $"back{1 + Random.Shared.Next(8)}.bmp");
             if (File.Exists(path) && DecodeBmp(File.ReadAllBytes(path)) is { } img)
                 _menuBack = Tex.FromColors(GraphicsDevice, img.w, img.h, img.px, false);
         }

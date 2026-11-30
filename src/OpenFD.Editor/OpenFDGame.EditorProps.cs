@@ -307,7 +307,7 @@ public sealed partial class OpenFDGame
         try
         {
             if (Directory.Exists(EdWork))
-                all = string.Concat(Directory.EnumerateFiles(EdWork, "*.scp").Select(f => File.ReadAllText(f, System.Text.Encoding.Latin1)));
+                all = string.Concat(Directory.EnumerateFiles(EdWork, "*.scp", CasePath.NoCase).Select(f => File.ReadAllText(f, System.Text.Encoding.Latin1)));
         }
         catch (Exception)
         {

@@ -1437,11 +1437,11 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         _slideFlat.Clear();
         _scriptRoofs.Clear();
         _glide.Clear();
-        string scriptDir = Path.Combine(_files.DataDir, "Script", "Mission", mission);
+        string scriptDir = CasePath.Combine(_files.DataDir, "Script", "Mission", mission);
         if (Directory.Exists(scriptDir))
         {
             HashSet<uint> movedIds = new HashSet<uint>(), hiddenIds = new HashSet<uint>();
-            List<string> texts = Directory.EnumerateFiles(scriptDir, "*.scp").Select(f => File.ReadAllText(f, System.Text.Encoding.Latin1)).ToList();
+            List<string> texts = Directory.EnumerateFiles(scriptDir, "*.scp", CasePath.NoCase).Select(f => File.ReadAllText(f, System.Text.Encoding.Latin1)).ToList();
             // l'objet est souvent désigné par son nom (ENT_FindByName("port_Train")), directement ou par une variable
             // (SCR_SetVarS32("ID_Train", ENT_FindByName("port_Train")), puis ENT_SetPosition(SCR_GetVarS32("ID_Train"), …) :
             // le train de Port, la manche à air de Forest)

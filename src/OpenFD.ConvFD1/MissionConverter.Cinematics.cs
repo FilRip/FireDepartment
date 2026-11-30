@@ -87,7 +87,7 @@ public sealed partial class MissionConverter
     /// <summary>Lit le .ccs de la mission (celui que nomme [CUTSCENE] du .MIS FD1, sinon le premier trouvé).</summary>
     private void ReadCinematics(string misDir)
     {
-        string? ccs = Directory.EnumerateFiles(misDir, "*.ccs").FirstOrDefault();
+        string? ccs = Directory.EnumerateFiles(misDir, "*.ccs", CasePath.NoCase).FirstOrDefault();
         if (ccs == null)
             return;
         byte[] d = File.ReadAllBytes(ccs);

@@ -1,3 +1,4 @@
+using OpenFD.Formats;
 namespace OpenFD.Game;
 
 /// <summary>
@@ -14,7 +15,7 @@ public sealed class Localization
     /// <summary>Langues disponibles (dossiers Data\Localize\Lang_XXX), en codes « FRA », « ENG »…</summary>
     public static List<string> Available(string dataDir)
     {
-        string root = Path.Combine(dataDir, "Localize");
+        string root = CasePath.Combine(dataDir, "Localize");
         if (!Directory.Exists(root))
             return new();
         return Directory.EnumerateDirectories(root).Select(Path.GetFileName).Where(n => n!.StartsWith("Lang_", StringComparison.OrdinalIgnoreCase))
@@ -27,7 +28,7 @@ public sealed class Localization
     public static Localization Load(string dataDir)
     {
         Localization loc = new Localization();
-        string root = Path.Combine(dataDir, "Localize");
+        string root = CasePath.Combine(dataDir, "Localize");
         if (!Directory.Exists(root))
             return loc;
         Dictionary<string, string> langs = Directory.EnumerateDirectories(root)
@@ -49,13 +50,13 @@ public sealed class Localization
         if (langDir == null)
             return loc;
         loc.Language = want;
-        foreach (string f in Directory.EnumerateFiles(langDir, "*.loc"))
+        foreach (string f in Directory.EnumerateFiles(langDir, "*.loc", CasePath.NoCase))
             try { loc.Parse(File.ReadAllText(f)); } catch { }
         // textes propres à l'édition (Data\Localize\Lic_FD2\License_FD2.loc : le nom du jeu…)
         string? lic = StartIni(dataDir, "License");
         string? licDir = lic == null ? null : FindDir(root, "Lic_" + lic);
         if (licDir != null)
-            foreach (string f in Directory.EnumerateFiles(licDir, "*.loc"))
+            foreach (string f in Directory.EnumerateFiles(licDir, "*.loc", CasePath.NoCase))
                 try { loc.Parse(File.ReadAllText(f)); } catch { }
         return loc;
     }
@@ -78,10 +79,10 @@ public sealed class Localization
 
     private static string DetectFromVoices(string dataDir, Dictionary<string, string> langs)
     {
-        string vocal = Path.Combine(dataDir, "Sound", "Vocal");
+        string vocal = CasePath.Combine(dataDir, "Sound", "Vocal");
         if (!Directory.Exists(vocal))
             return "ENG";
-        Dictionary<string, long> installed = Directory.EnumerateFiles(vocal, "*.wav").Take(400)
+        Dictionary<string, long> installed = Directory.EnumerateFiles(vocal, "*.wav", CasePath.NoCase).Take(400)
             .ToDictionary(f => Path.GetFileName(f), f => new FileInfo(f).Length, StringComparer.OrdinalIgnoreCase);
         string best = "ENG";
         int bestScore = 0;
@@ -91,7 +92,7 @@ public sealed class Localization
             if (v == null)
                 continue;
             int score = 0;
-            foreach (string f in Directory.EnumerateFiles(v, "*.wav"))
+            foreach (string f in Directory.EnumerateFiles(v, "*.wav", CasePath.NoCase))
                 if (installed.TryGetValue(Path.GetFileName(f), out long len) && len == new FileInfo(f).Length)
                     score++;
             if (score > bestScore)

@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using OpenFD.Script;
+using OpenFD.Formats;
 
 namespace OpenFD.MG;
 
@@ -24,7 +25,7 @@ public static class ScriptCheck
         HashSet<string> functions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         // fonctions des scripts communs (Data\Script\_Common) : elles peuvent être appelées par la mission
         if (commonDir != null && Directory.Exists(commonDir))
-            foreach (string f in Directory.EnumerateFiles(commonDir, "*.scp"))
+            foreach (string f in Directory.EnumerateFiles(commonDir, "*.scp", CasePath.NoCase))
             {
                 try
                 {
@@ -76,7 +77,7 @@ public static class ScriptCheck
     {
         Dictionary<string, string> d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         if (Directory.Exists(dir))
-            foreach (string f in Directory.EnumerateFiles(dir, "*.scp").OrderBy(x => x, StringComparer.OrdinalIgnoreCase))
+            foreach (string f in Directory.EnumerateFiles(dir, "*.scp", CasePath.NoCase).OrderBy(x => x, StringComparer.OrdinalIgnoreCase))
                 d[Path.GetFileName(f)] = File.ReadAllText(f, System.Text.Encoding.Latin1);
         return d;
     }

@@ -42,20 +42,20 @@ public sealed class MissionWriter
     public List<string> ExistingFiles()
     {
         List<string> files = new List<string>();
-        string design = Path.Combine(Data, "Design", "Mission", Name);
+        string design = CasePath.Combine(Data, "Design", "Mission", Name);
         files.Add(Path.Combine(design, Name + ".level"));
         if (Grid != null)
             files.Add(Path.Combine(design, Name + ".grid"));
         files.Add(Path.Combine(design, "mission_" + Name + ".mis"));
-        string scripts = Path.Combine(Data, "Script", "Mission", Name);
+        string scripts = CasePath.Combine(Data, "Script", "Mission", Name);
         foreach (string file in Scripts.Keys)
             files.Add(Path.Combine(scripts, file));
         if (Directory.Exists(scripts))
-            files.AddRange(Directory.EnumerateFiles(scripts, "*.scp").Where(f => !Scripts.ContainsKey(Path.GetFileName(f))));
+            files.AddRange(Directory.EnumerateFiles(scripts, "*.scp", CasePath.NoCase).Where(f => !Scripts.ContainsKey(Path.GetFileName(f))));
         List<string> res = files.Where(File.Exists).ToList();
         if (!SameAsBase && !NewMission)
         {
-            string mdir = Path.Combine(Data, "Gfx", "Mission");
+            string mdir = CasePath.Combine(Data, "Gfx", "Mission");
             List<string> gfx = new List<string>();
             if (Packed)
             {
@@ -66,7 +66,7 @@ public sealed class MissionWriter
             }
             else
             {
-                foreach (string dir in new[] { Path.Combine(mdir, Name), Path.Combine(Data, "Gfx", "Textures", Name) })
+                foreach (string dir in new[] { CasePath.Combine(mdir, Name), CasePath.Combine(Data, "Gfx", "Textures", Name) })
                     if (Directory.Exists(dir) && Directory.EnumerateFileSystemEntries(dir).Any())
                         res.Add(dir + Path.DirectorySeparatorChar);
             }
@@ -76,7 +76,7 @@ public sealed class MissionWriter
 
     public void Write()
     {
-        string design = Path.Combine(Data, "Design", "Mission", Name);
+        string design = CasePath.Combine(Data, "Design", "Mission", Name);
         Directory.CreateDirectory(design);
         LevelEdit.SetMissionPath(Level, $".\\Data\\Design\\Mission\\{Name}\\mission_{Name}.mis");
         Save(Path.Combine(design, Name + ".level"), Level.Serialize());
@@ -85,9 +85,9 @@ public sealed class MissionWriter
         Save(Path.Combine(design, "mission_" + Name + ".mis"), System.Text.Encoding.Latin1.GetBytes(MisText));
         Report.Add(EditorText.T("WriteDesign", "Design\\Mission\\{0} : niveau, grille, .mis", Name));
 
-        string scripts = Path.Combine(Data, "Script", "Mission", Name);
+        string scripts = CasePath.Combine(Data, "Script", "Mission", Name);
         Directory.CreateDirectory(scripts);
-        foreach (string old in Directory.EnumerateFiles(scripts, "*.scp"))
+        foreach (string old in Directory.EnumerateFiles(scripts, "*.scp", CasePath.NoCase))
             if (!Scripts.ContainsKey(Path.GetFileName(old)))
             {
                 Backup(old);
@@ -138,7 +138,7 @@ public sealed class MissionWriter
         }
         string prefix = $"Gfx\\Mission\\{dir}\\";
         List<string> list = Files.List(prefix).ToList();
-        string mdir = Path.Combine(Data, "Gfx", "Mission");
+        string mdir = CasePath.Combine(Data, "Gfx", "Mission");
         PakWriter? pak = null;
         if (Packed)
         {
@@ -192,7 +192,7 @@ public sealed class MissionWriter
     // ---- textures : celles de la mission d'origine, plus celles des objets venus d'autres missions ----
     private void WriteTextures()
     {
-        string mdir = Path.Combine(Data, "Gfx", "Mission");
+        string mdir = CasePath.Combine(Data, "Gfx", "Mission");
         // textures des objets prises dans les banques d'autres missions (chemin Gfx\Textures\<mission>\<entrée>)
         List<string> extra = new List<string>();
         foreach (string t in ObjectTextures)
@@ -232,7 +232,7 @@ public sealed class MissionWriter
             }
             else
             {
-                string dir = Path.Combine(Data, "Gfx", "Textures", Name);
+                string dir = CasePath.Combine(Data, "Gfx", "Textures", Name);
                 HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach ((string name, Func<byte[]> read) in entries)
                 {
@@ -252,7 +252,7 @@ public sealed class MissionWriter
     {
         if (!Directory.Exists(mdir))
             return null;
-        return Directory.EnumerateFiles(mdir, "*.bank").FirstOrDefault(f => Path.GetFileName(f).Equals($"{BaseMission}_tex_{quality}.bank", StringComparison.OrdinalIgnoreCase));
+        return Directory.EnumerateFiles(mdir, "*.bank", CasePath.NoCase).FirstOrDefault(f => Path.GetFileName(f).Equals($"{BaseMission}_tex_{quality}.bank", StringComparison.OrdinalIgnoreCase));
     }
 
     private static void Backup(string path)
