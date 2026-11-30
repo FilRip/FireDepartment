@@ -13,6 +13,8 @@ public sealed partial class OpenFDGame
 {
     private RenderTarget2D? _previewRt;
     private Unit? _follow;          // unité suivie par la vue normale (touche Alt), ou null
+    private string? _bottomNote;     // court message en bas au milieu (« Partie sauvegardée »), à la place de « Suivi caméra »
+    private long _bottomNoteUntil;   // fin de son affichage (horloge réelle, ms : il reste affiché même en pause)
     private bool _altAlone;         // Alt enfoncé sans autre touche (Alt + Entrée : plein écran, pas de suivi)
 
     /// <summary>Unité montrée par l'aperçu : la première de la sélection encore en état ; à bord, son véhicule.</summary>
@@ -49,7 +51,10 @@ public sealed partial class OpenFDGame
         if (alt && k.GetPressedKeys().Any(key => key != Keys.LeftAlt && key != Keys.RightAlt))
             _altAlone = false;
         if (!alt && altBefore && _altAlone && IsActive && !_map && !_cineOn)
+        {
             _follow = _follow != null ? null : PreviewUnit();
+            _bottomNote = null;   // le suivi caméra prend la place du message
+        }
         if (!alt)
             _altAlone = false;
         if (_follow == null)
@@ -70,6 +75,13 @@ public sealed partial class OpenFDGame
     }
 
     private void StopFollow() => _follow = null;
+
+    /// <summary>Message en bas au milieu pendant 3 secondes, sauf si un autre le remplace (suivi caméra, nouveau message).</summary>
+    private void BottomNote(string text)
+    {
+        _bottomNote = text;
+        _bottomNoteUntil = Environment.TickCount64 + 3000;
+    }
 
     /// <summary>Clic sur l'aperçu : pris par lui (pas d'ordre dans le décor derrière) ; clic gauche : la vue va sur l'unité.</summary>
     private bool PreviewPress(int mx, int my, bool left)
@@ -147,9 +159,11 @@ public sealed partial class OpenFDGame
             _ui.Image(_previewRt, x, y, w, h, SN.Vector4.One);
             _ui.Frame(x - b, y - b, w + 2 * b, h + 2 * b, _follow != null ? new SN.Vector4(1f, 0.48f, 0.18f, 1) : new SN.Vector4(0.6f, 0.59f, 0.56f, 1), b);
         }
-        if (_follow != null && !_map && !_cineOn)
+        if (_bottomNote != null && Environment.TickCount64 > _bottomNoteUntil)
+            _bottomNote = null;
+        if ((_bottomNote != null || _follow != null) && !_map && !_cineOn)
         {
-            string s = O("CameraFollow");
+            string s = _bottomNote ?? O("CameraFollow");
             float pad = 10 * _scale, tw = _ui.Measure(s) + 2 * pad, th = _ui.LineHeight + pad;
             float tx = (_fbW - tw) / 2, ty = _fbH - th - 150 * _scale;   // au-dessus de la barre des unités
             _ui.Rect(tx, ty, tw, th, new SN.Vector4(0.09f, 0.09f, 0.11f, 0.8f));

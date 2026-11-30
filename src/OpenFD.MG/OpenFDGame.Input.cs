@@ -62,22 +62,22 @@ public sealed partial class OpenFDGame
             _mPrev = m;
             return;
         }
-        if ((Pressed(k, Keys.D1) || Pressed(k, Keys.NumPad1)) && NetCanControlTime)
+        if ((Pressed(k, Keys.D1) || Pressed(k, Keys.NumPad1)) && NetCanControlTime && _debugAi)
         {
             _speed = 1;
             _paused = false;
         }
-        if ((Pressed(k, Keys.D2) || Pressed(k, Keys.NumPad2)) && NetCanControlTime)
+        if ((Pressed(k, Keys.D2) || Pressed(k, Keys.NumPad2)) && NetCanControlTime && _debugAi)
         {
             _speed = 4;
             _paused = false;
         }
-        if ((Pressed(k, Keys.D3) || Pressed(k, Keys.NumPad3)) && NetCanControlTime)
+        if ((Pressed(k, Keys.D3) || Pressed(k, Keys.NumPad3)) && NetCanControlTime && _debugAi)
         {
             _speed = 16;
             _paused = false;
         }
-        if ((Pressed(k, Keys.D4) || Pressed(k, Keys.NumPad4)) && NetCanControlTime)
+        if ((Pressed(k, Keys.D4) || Pressed(k, Keys.NumPad4)) && NetCanControlTime && _debugAi)
         {
             _speed = 64;
             _paused = false;
@@ -108,6 +108,7 @@ public sealed partial class OpenFDGame
             // T, O, F (toits, objets, fumée) ne marchent qu'en débogage : en sortant, tout redevient visible
             if (!_debugAi)
             {
+                _speed = 1;   // vitesse du jeu : réglable seulement en débogage, revient à la normale en sortant
                 _roofs = !NoRoofs;
                 _objects = true;
                 _smokeOn = true;
@@ -336,17 +337,8 @@ public sealed partial class OpenFDGame
         }
     }
 
-    /// <summary>Commandes de débogage (Ctrl + D), affichées dans le panneau de droite.</summary>
-    private static readonly string[] DebugHelp =
-    {
-        "F1 : change la difficulté (relance la mission)",
-        "F2 : soigne à 100 % les unités choisies",
-        "F3 : remplit l'agent à 100 % des unités choisies",
-        "F4 : éteint le prochain feu cliqué",
-        "F5 : téléporte les unités choisies au prochain clic",
-        "F6 : sauve le prochain civil cliqué",
-        "T : toits · O : objets · F : fumée",
-    };
+    /// <summary>Commandes de débogage (Ctrl + D), affichées dans le panneau de droite (clés des textes, voir HudTexts).</summary>
+    private static readonly string[] DebugHelp = { "DebugSpeed", "DebugF1", "DebugF2", "DebugF3", "DebugF4", "DebugF5", "DebugF6", "DebugView" };
 
     // F4 : le prochain clic gauche sur un feu l'éteint ; F5 : le prochain clic gauche y téléporte les unités choisies ;
     // F6 : le prochain clic gauche sur un civil le sauve
@@ -1286,17 +1278,53 @@ public sealed partial class OpenFDGame
         return best;
     }
 
-    // ---- curseurs du jeu (Gfx\Textures\_cache\MouseCursors.dds, cases de 32 × 32, 8 par ligne) ----
+    // ---- curseurs du jeu (Gfx\Textures\_cache\MouseCursors.dds, 8 par ligne ; cases de 32 × 32 dans le jeu, plus grandes
+    // si la texture a été agrandie : la taille d'une case vient de la largeur de l'image) ----
     private enum Cur { Syringe = 7, Grapple = 12, Normal = 0, Unit = 1, Use = 2, Heal = 3, Axe = 4, Move = 5, Target = 8, Rescue = 3, Forbidden = 13, Enter = 14, Water = 15, Ladder = 11, Bulldozer = 20, Extricate = 16 }
     private readonly Dictionary<Cur, MouseCursor> _cursors = new();
     private readonly List<Texture2D> _cursorTex = new();
     private Cur _cur = (Cur)(-1);
     private float _cursorScale;
 
-    // taille des curseurs suivant l'échelle d'affichage de l'écran (200 % → 64 × 64 pixels)
+    /// <summary>
+    /// Image d'une case de MouseCursors.dds (8 cases par ligne, carrées) réduite ou agrandie à size × size pixels :
+    /// chaque pixel est la moyenne des pixels de la case qu'il couvre (une texture agrandie reste nette une fois réduite).
+    /// </summary>
+    private static Color[] CursorCell((int w, int h, byte[] rgba) im, int index, int size)
+    {
+        float cell = im.w / 8f;
+        int ox = (int)(index % 8 * cell), oy = (int)(index / 8 * cell), last = Math.Max(0, (int)cell - 1);
+        float step = cell / size;
+        Color[] px = new Color[size * size];
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                int x0 = Math.Min(last, (int)(x * step)), y0 = Math.Min(last, (int)(y * step));
+                int x1 = Math.Clamp((int)MathF.Ceiling((x + 1) * step), x0 + 1, last + 1), y1 = Math.Clamp((int)MathF.Ceiling((y + 1) * step), y0 + 1, last + 1);
+                float r = 0, gr = 0, b = 0, a = 0;
+                int n = 0;
+                for (int sy = y0; sy < y1; sy++)
+                    for (int sx = x0; sx < x1; sx++)
+                    {
+                        int px0 = Math.Min(im.w - 1, ox + sx), py0 = Math.Min(im.h - 1, oy + sy);
+                        int o = (py0 * im.w + px0) * 4;
+                        float al = im.rgba[o + 3] / 255f;
+                        r += im.rgba[o] * al;   // couleurs pondérées par l'opacité : pas de liseré sombre au bord
+                        gr += im.rgba[o + 1] * al;
+                        b += im.rgba[o + 2] * al;
+                        a += al;
+                        n++;
+                    }
+                px[y * size + x] = a > 0 ? new Color((int)(r / a), (int)(gr / a), (int)(b / a), (int)(255 * a / n)) : Color.Transparent;
+            }
+        return px;
+    }
+
+    // taille des curseurs suivant l'échelle d'affichage de l'écran (200 % → 64 × 64 pixels), quelle que soit la taille des
+    // cases de la texture
     private void LoadCursors()
     {
-        (int w, int h, byte[] rgba)? img = _files.TryRead("Gfx\\Textures\\_cache\\MouseCursors.dds") is { } d ? Tex.DecodeDds32(d) : null;
+        (int w, int h, byte[] rgba)? img = _files.TryRead("Gfx\\Textures\\_cache\\MouseCursors.dds") is { } d ? Tex.DecodeDdsRgba(d) : null;
         if (img is not { } im)
             return;
         float scale = _scale;
@@ -1311,14 +1339,7 @@ public sealed partial class OpenFDGame
         _cur = (Cur)(-1);
         foreach (Cur c in Enum.GetValues<Cur>())
         {
-            int cell = (int)c, cx = cell % 8 * 32, cy = cell / 8 * 32;
-            Color[] px = new Color[size * size];
-            for (int y = 0; y < size; y++)
-                for (int x = 0; x < size; x++)
-                {
-                    int sxp = Math.Min(31, (int)(x / scale)), syp = Math.Min(31, (int)(y / scale)), o = ((cy + syp) * im.w + cx + sxp) * 4;
-                    px[y * size + x] = new Color(im.rgba[o], im.rgba[o + 1], im.rgba[o + 2], im.rgba[o + 3]);
-                }
+            Color[] px = CursorCell(im, (int)c, size);
             try
             {
                 Texture2D tex = new Texture2D(GraphicsDevice, size, size);

@@ -512,17 +512,14 @@ public sealed partial class OpenFDGame
         if (icons == null && _iconExit == null)
         {
             // icône « entrer » du jeu (curseurs : case 14, un carré ouvert à droite traversé par une flèche), sans la petite flèche du pointeur
-            (int w, int h, byte[] rgba)? img = _files.TryRead("Gfx\\Textures\\_cache\\MouseCursors.dds") is { } d ? Tex.DecodeDds32(d) : null;
+            (int w, int h, byte[] rgba)? img = _files.TryRead("Gfx\\Textures\\_cache\\MouseCursors.dds") is { } d ? Tex.DecodeDdsRgba(d) : null;
             if (img is not { } im)
                 return;
-            Color[] px = new Color[32 * 32];
-            int cx = 14 % 8 * 32, cy = 14 / 8 * 32;
+            Color[] px = CursorCell(im, 14, 32);   // ramenée à 32 × 32, quelle que soit la taille des cases de la texture
             for (int y = 0; y < 32; y++)
                 for (int x = 0; x < 32; x++)
-                {
-                    int o = ((cy + y) * im.w + cx + x) * 4;
-                    px[y * 32 + x] = x + y < 15 ? Color.Transparent : new Color(im.rgba[o], im.rgba[o + 1], im.rgba[o + 2], im.rgba[o + 3]);
-                }
+                    if (x + y < 15)
+                        px[y * 32 + x] = Color.Transparent;
             _iconExit = new Texture2D(GraphicsDevice, 32, 32);
             _iconExit.SetData(px);
         }

@@ -593,9 +593,12 @@ public sealed partial class UnitManager
     public Dictionary<int, string> BlockedBy => Paths.BlockedBy;
 
     /// <summary>Hauteur du sol dessiné (relevée sur les maillages du décor) : les unités et les civils s'y posent.</summary>
-    public void SetSurface(float[] surface)
+    public void SetSurface(float[] surface, IEnumerable<int>? wins = null)
     {
         Paths.Surface = surface;
+        Paths.SurfaceWins.Clear();
+        if (wins != null)
+            Paths.SurfaceWins.UnionWith(wins);
         foreach (Unit u in Units)
             u.Position.Z = Ground(new Vector2(u.Position.X, u.Position.Y));
         foreach (Civilian c in Civilians)

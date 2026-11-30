@@ -423,7 +423,10 @@ public sealed partial class OpenFDGame
     private bool QuickSaveKeys(KeyboardState k)
     {
         if (Pressed(k, Keys.F5) && !_ended && SaveGame() != null)
+        {
             Log(L("&Save", "Sauver") + " : OK");
+            BottomNote(Hud("GameSaved"));   // une fois la sauvegarde écrite
+        }
         if (Pressed(k, Keys.F9) && !_netGame && Saves().FirstOrDefault() is { game: { } last })
         {
             LoadGame(last);

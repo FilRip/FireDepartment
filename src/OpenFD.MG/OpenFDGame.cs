@@ -1662,7 +1662,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         Window.Title = $"Open Fire Department - {mission} ({DiffName})";
     }
 
-    private string DiffName => _difficulty switch { "EASY" => "facile", "HARD" => "difficile", _ => "normal" };
+    private string DiffName => (_difficulty switch { "EASY" => O("DiffEasy"), "HARD" => O("DiffHard"), _ => O("DiffNormal") }).ToLowerInvariant();   // dans la langue choisie
 
     // arbres EZ-Tree : quelques variantes par espèce, mises à l'échelle de la hauteur prévue par la carte
     // variantes d'arbres déjà faites (clé : forme # graine) : leurs deux modèles dans _treeDraw (écorce, feuillage),
@@ -3230,34 +3230,30 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         List<(string s, SN.Vector4 c)> lines = new List<(string s, SN.Vector4 c)>
         {
             ($"{_mission} · {DiffName}", accent),
-            ($"{t / 60}:{t % 60:00}   {(_paused ? "en pause" : $"vitesse ×{_speed:0}")}", txt),
-            ($"{_session.Fire.HotPoints.Count(h => h.IsBurning)} foyers en feu · fumée {_session.Smoke.Total:0}", txt),
+            // vitesse : réglable seulement en débogage (touches 1 à 4), affichée seulement alors
+            ($"{t / 60}:{t % 60:00}{(_paused ? "   " + Hud("HudPaused") : _debugAi ? "   " + Hud("HudSpeed", _speed.ToString("0")) : "")}", txt),
+            (Hud("HudFires", _session.Fire.HotPoints.Count(h => h.IsBurning), _session.Smoke.Total.ToString("0")), txt),
         };
         foreach ((Extinguisher? u, HotPoint? target) in _session.Sprayers)
-            lines.Add(($"Arrosage : {target.Name} - réserve {u.Reserve:0}", new SN.Vector4(0.45f, 0.75f, 1, 1)));
+            lines.Add((Hud("HudSpraying", target.Name, u.Reserve.ToString("0")), new SN.Vector4(0.45f, 0.75f, 1, 1)));
         List<Civilian> civs = _session.Units.Civilians.Where(c => !c.Hidden).ToList();
-        lines.Add(($"Civils : {civs.Count(c => c.State == CivilianState.Rescued)} sauvé(s) sur {civs.Count} · {civs.Count(c => c.State == CivilianState.Unconscious)} inconscient(s)", txt));
-        lines.Add(($"{_session.Units.Active.Count} unités · {_sel.Count} sélectionnée(s)", txt));
+        lines.Add((Hud("HudCivilians", civs.Count(c => c.State == CivilianState.Rescued), civs.Count, civs.Count(c => c.State == CivilianState.Unconscious)), txt));
+        lines.Add((Hud("HudUnits", _session.Units.Active.Count, _sel.Count), txt));
         foreach (Unit u in _sel.Take(6))
-            lines.Add(($"  {UnitLabel(u)} : {u.Status}{(u.IsCanon ? (u.FeedTruck != null ? " · relié à un camion" : " · aucun camion à portée") : u.Nozzle != null ? $" · {UnitManager.AgentName(u.Nozzle.Agent)} {u.Nozzle.Reserve:0}/{u.Nozzle.ReserveMax:0}" : u.TankMax > 0 ? $" · citerne {UnitManager.AgentName(u.SupplyAgent)} {u.TankReserve:0}/{u.TankMax:0}" : "")}{(u.Seats > 0 ? $" · à bord {u.Passengers.Count}/{u.Seats}" : "")}", new SN.Vector4(0.45f, 0.75f, 1, 1)));
+            lines.Add(($"  {UnitLabel(u)} : {StatusShown(u.Status)}{UnitExtra(u)}", new SN.Vector4(0.45f, 0.75f, 1, 1)));
         if (_debugAi)
         {
             // commandes de débogage (seulement dans ce mode)
             lines.Add(("", txt));
-            lines.Add(("Débogage (Ctrl + D)", accent));
+            lines.Add((Hud("DebugTitle"), accent));
             foreach (string dh in DebugHelp)
-                lines.Add((dh, (_debugExtinguish && dh.StartsWith("F4")) || (_debugTeleport && dh.StartsWith("F5")) || (_debugSave && dh.StartsWith("F6")) ? accent : muted));
+                lines.Add((Hud(dh), (_debugExtinguish && dh == "DebugF4") || (_debugTeleport && dh == "DebugF5") || (_debugSave && dh == "DebugF6") ? accent : muted));
         }
         if (_help)
         {
             lines.Add(("", txt));
-            lines.Add(("Espace : pause · 1 2 3 4 : vitesse ×1 ×4 ×16 ×64", muted));
-            lines.Add(("Tab : carte / 3D · M : mini-carte · V : manche à air · I : objectifs · Ctrl + D : débogage", muted));
-            lines.Add(("S : couper / remettre le son", muted));
-            lines.Add(("P : caméra aperçu · Alt : suivi caméra", muted));
-            lines.Add(("Ctrl + A : choisir tous les pompiers · D : mode défense · A : comportement normal", muted));
-            lines.Add(("F5 : sauvegarder · F9 : charger la dernière sauvegarde", muted));
-            lines.Add(("H : masquer l'aide · Échap : menu des missions", muted));
+            for (int i = 1; i <= 7; i++)
+                lines.Add((Hud("HelpKeys" + i), muted));
         }
         if (_shadowMap != null && Environment.GetEnvironmentVariable("FD3_VOIR_OMBRES") != null)
             _ui.Image(_shadowMap, _fbW - 410, 10, 400, 400, SN.Vector4.One);
@@ -3307,16 +3303,31 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         RenderSenseButton();
     }
 
-    private static string UnitLabel(Unit u) => u.ClassPath.ToLowerInvariant() switch
+    private string UnitLabel(Unit u) => u.ClassPath.ToLowerInvariant() switch
     {
-        string c when c.Contains("medic") => "Médecin",
-        string c when c.Contains("ambulance") => "Ambulance",
-        string c when c.Contains("pumper") => "Autopompe",
-        string c when c.Contains("aerial") => "Grande échelle",
-        string c when c.Contains("franc") => "Chef d'équipe",
-        string c when c.Contains("fireman") => "Pompier",
+        string c when c.Contains("medic") => Hud("UnitMedic"),
+        string c when c.Contains("ambulance") => Hud("UnitAmbulance"),
+        string c when c.Contains("pumper") => Hud("UnitPumper"),
+        string c when c.Contains("aerial") => Hud("UnitAerial"),
+        string c when c.Contains("franc") => Hud("UnitChief"),
+        string c when c.Contains("fireman") => Hud("UnitFireman"),
         _ => u.Name,
     };
+
+    /// <summary>Fin de la ligne d'une unité choisie : canon relié ou non, agent et réserve, citerne, places à bord.</summary>
+    private string UnitExtra(Unit u)
+    {
+        string s = "";
+        if (u.IsCanon)
+            s = " · " + Hud(u.FeedTruck != null ? "HudLinked" : "HudNoTruck");
+        else if (u.Nozzle != null)
+            s = $" · {AgentShown(UnitManager.AgentName(u.Nozzle.Agent))} {u.Nozzle.Reserve:0}/{u.Nozzle.ReserveMax:0}";
+        else if (u.TankMax > 0)
+            s = " · " + Hud("HudTank", AgentShown(UnitManager.AgentName(u.SupplyAgent)), u.TankReserve.ToString("0"), u.TankMax.ToString("0"));
+        if (u.Seats > 0)
+            s += " · " + Hud("HudAboard", u.Passengers.Count, u.Seats);
+        return s;
+    }
 
     // capture d'écran (essais) : image TGA 32 bits
     private void Capture(string path)

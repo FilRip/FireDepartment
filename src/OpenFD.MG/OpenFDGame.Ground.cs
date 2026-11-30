@@ -74,6 +74,45 @@ public sealed partial class OpenFDGame
             }
     }
 
+    /// <summary>
+    /// Seuil des portes : le sol d'une pièce de l'étage peut déborder sur la ligne du mur (Fireworks, salle de contrôle :
+    /// dalle à 833 au-dessus d'une porte à 409), et les cases du mur de part et d'autre de la porte ont la hauteur du haut
+    /// du mur (un pompier qui coupe le coin y passe un instant). Ces cases, plus hautes que leurs voisines des deux côtés
+    /// du mur, prennent la hauteur de ces voisines : sinon le pompier saute au-dessus de la porte en la passant.
+    /// </summary>
+    private HashSet<int> DoorwayFloors(OpenFD.Formats.Grid g, float[] surf)
+    {
+        HashSet<int> lowered = new HashSet<int>();   // cases abaissées (même sous la hauteur de la grille)
+        float H(int cx, int cy)
+        {
+            int k = g.Index(cx, cy);
+            return !float.IsNaN(surf[k]) ? MathF.Max(surf[k], g.GroundHeight[k]) : g.GroundHeight[k];
+        }
+        HashSet<int> around = new HashSet<int>();   // cases des portes et celles qui les touchent (montants, mur voisin)
+        foreach (OpenFD.Game.Opening d in _session.Units.Openings.Where(o => !o.IsWindow))
+            foreach (int c in d.Cells)
+                for (int dy = -1; dy <= 1; dy++)
+                    for (int dx = -1; dx <= 1; dx++)
+                        if (g.Inside(c % g.Width + dx, c / g.Width + dy))
+                            around.Add(g.Index(c % g.Width + dx, c / g.Width + dy));
+        foreach (int k in around)
+        {
+            int cx = k % g.Width, cy = k / g.Width;
+            if (cx < 1 || cy < 1 || cx >= g.Width - 1 || cy >= g.Height - 1)
+                continue;
+            float h = H(cx, cy);
+            // de part et d'autre de la porte : à gauche et à droite, ou devant et derrière
+            foreach ((float a, float b) in new[] { (H(cx - 1, cy), H(cx + 1, cy)), (H(cx, cy - 1), H(cx, cy + 1)) })
+                if (h > a + 40 && h > b + 40 && MathF.Abs(a - b) < 60)
+                {
+                    surf[k] = MathF.Max(a, b);
+                    lowered.Add(k);
+                    break;
+                }
+        }
+        return lowered;
+    }
+
     private void BuildSurface(string mission, IReadOnlyList<SceneAssets.Node> scenery)
     {
         if (_session.Grid is not { } g)
@@ -165,7 +204,8 @@ public sealed partial class OpenFDGame
         for (int k = 0; k < n; k++)
             if (float.IsNaN(surf[k]) && !float.IsNaN(low[k]) && low[k] > g.GroundHeight[k] + 20)
                 surf[k] = low[k];
-        _session.Units.SetSurface(surf);
+        HashSet<int> doorway = DoorwayFloors(g, surf);
+        _session.Units.SetSurface(surf, doorway);
         if (Environment.GetEnvironmentVariable("FD3_SANS_CLOISONS") == null)
             _session.Units.AddWallCells(wallCells);
         int raised = 0;

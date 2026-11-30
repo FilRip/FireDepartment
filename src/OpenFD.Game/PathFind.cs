@@ -32,11 +32,15 @@ public sealed class PathFind
         if (!g.Inside(cx, cy))
             return 0;
         int k = g.Index(cx, cy);
+        if (Surface != null && SurfaceWins.Contains(k))
+            return Surface[k];
         return Surface != null && !float.IsNaN(Surface[k]) ? MathF.Max(Surface[k], g.GroundHeight[k]) : g.GroundHeight[k];
     }
 
     // hauteur du sol dessiné, case par case (relevée sur les maillages du décor) ; NaN : celle de la grille
     public float[]? Surface;
+    /// <summary>Cases où le sol dessiné l'emporte même sous la grille (bords des portes : la grille y a la hauteur du haut du mur).</summary>
+    public readonly HashSet<int> SurfaceWins = new();
 
     // case libre ; pour un véhicule conduit par le joueur, il faut aussi la place autour (gabarit de 3 × 3 cases)
     public bool Free(int cx, int cy)
