@@ -1422,12 +1422,18 @@ public sealed partial class UnitManager
             // lance à l'avant, orientable de ± XSprinklerAngleMax (0,9 rad) : au-delà, le camion manœuvre pour se tourner
             float diff = MathF.IEEERemainder(want - u.Heading, 2 * MathF.PI);
             float d = Vector2.Distance(new(u.Position.X, u.Position.Y), new(h.Position.X, h.Position.Y));
-            if (d > u.Nozzle.RangeMax * 1.05f)
+            if (u.PlayerDriven)
+            {
+                // vue FPS : le joueur conduit le camion, qui ne roule ni ne manœuvre de lui-même pour atteindre le feu
+                if (d > u.Nozzle.RangeMax * 1.05f || MathF.Abs(diff) > CannonAngle)
+                    return;
+            }
+            else if (d > u.Nozzle.RangeMax * 1.05f)
             {
                 VehicleAttack(u, h);
                 return;
             }
-            if (VehicleAim(u, h, diff, dt))
+            else if (VehicleAim(u, h, diff, dt))
                 return;   // voir VehicleAI.cs
         }
         else

@@ -427,6 +427,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         }
         if (_menu)
         {
+            FpsAfterInput();   // vue FPS : la souris revient pour le menu
             MenuCursor();
             if (!_inGame && _screen != 3)
                 UpdateMenuVideo(dt);
@@ -450,8 +451,10 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
             base.Update(gameTime);
             return;
         }
+        FpsTestHook();
         if (IsActive)
             HandleInput(dt);
+        FpsAfterInput();
         if (_session != null)
         {
             _session.Units.PlayerCommand = false;   // les décisions de l'IA qui suivent restent muettes
@@ -1260,6 +1263,9 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     private void LoadMission(string mission, string difficulty)
     {
         StopMenuVideo();
+        _fps = null;   // vue FPS : finie avec la partie
+        _fpsDrivenBody = null;
+        IsMouseVisible = true;
         _mission = mission;
         _difficulty = difficulty;
         if (CapturePath == null && !EditorMode && (!mission.Equals(_settings.LastMission, StringComparison.OrdinalIgnoreCase) || difficulty != _settings.LastDifficulty))
@@ -2048,11 +2054,24 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         gd.SamplerStates[1] = SamplerState.AnisotropicWrap;
         gd.SamplerStates[2] = SamplerState.LinearWrap;
         gd.SamplerStates[3] = SamplerState.PointClamp;
-        _eye = _target + _dist * new SN.Vector3(MathF.Cos(_pitch) * MathF.Cos(_yaw), MathF.Cos(_pitch) * MathF.Sin(_yaw), MathF.Sin(_pitch));
         SN.Vector3 shake = ShakeOffset();
-        _eye += shake;
-        _view = SN.Matrix4x4.CreateLookAt(_eye, _target + shake, SN.Vector3.UnitZ);
-        _proj = SN.Matrix4x4.CreatePerspectiveFieldOfView(50f * MathF.PI / 180, (float)_fbW / _fbH, 20f, 80000f);
+        if (_fps != null)
+        {
+            // vue FPS : caméra calculée par FpsCamera (dans la tête, ou en retrait pour un véhicule), recalculée ici
+            // d'après la position dessinée de l'unité, après les pas de simulation de cette image
+            FpsCamera(0);
+            _eye = _fpsEye + shake;
+            _view = SN.Matrix4x4.CreateLookAt(_eye, _fpsLook + shake, SN.Vector3.UnitZ);
+            _proj = SN.Matrix4x4.CreatePerspectiveFieldOfView((FpsFirst ? FpsFov : 55f) * MathF.PI / 180, (float)_fbW / _fbH, 10f, 80000f);
+            FpsTestMeasure();
+        }
+        else
+        {
+            _eye = _target + _dist * new SN.Vector3(MathF.Cos(_pitch) * MathF.Cos(_yaw), MathF.Cos(_pitch) * MathF.Sin(_yaw), MathF.Sin(_pitch));
+            _eye += shake;
+            _view = SN.Matrix4x4.CreateLookAt(_eye, _target + shake, SN.Vector3.UnitZ);
+            _proj = SN.Matrix4x4.CreatePerspectiveFieldOfView(50f * MathF.PI / 180, (float)_fbW / _fbH, 20f, 80000f);
+        }
         _viewProj = _view * _proj;
         Matrix view = _view.X();
         Matrix proj = _proj.X();
@@ -2646,6 +2665,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
                 P(dp, 35 + 45 * t, new SN.Vector4(0.82f, 0.93f, 1f, 0.7f * (1 - 0.5f * t)), right, up);
             }
         }
+        FpsFreeJet(time, right, up);   // vue FPS : l'eau lancée devant soi
         AirDropRain(time, right, up);
         ExplosionSmoke(right, up);
         if (_smokeOn)
@@ -3208,6 +3228,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         RenderSelectionPanel();
         _ui.End();
         RenderPreviewHud();
+        RenderFpsCrosshair();
         _ui.Begin();
         RenderObjectives();
         RenderMessages();

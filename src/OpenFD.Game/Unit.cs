@@ -149,7 +149,11 @@ public sealed class Unit
     public float LadderWaitSince;
     public bool LadderHold;
     /// <summary>En marche pour l'affichage : il a un chemin et n'attend pas, arrêté, devant une échelle.</summary>
-    public bool ShownMoving => Moving && !LadderHold;
+    public bool ShownMoving => (Moving || ManualMove) && !LadderHold;
+    /// <summary>Vue FPS (touche F) : unité conduite par le joueur ; elle n'attaque plus les feux d'elle-même.</summary>
+    public bool PlayerDriven;
+    /// <summary>Vue FPS : l'unité avance au clavier en ce moment (animation de marche sans chemin).</summary>
+    public bool ManualMove;
     /// <summary>Retenu par le script (IA_CmdStop, répété par la boucle de la mission) jusqu'à cet instant : l'IA ne le fait pas arroser.</summary>
     public float ScriptHold = -1;
     /// <summary>Portes fermées sur le chemin d'un IA_CmdMoveTo : il les ouvre en arrivant devant.</summary>

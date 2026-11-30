@@ -75,7 +75,8 @@ public partial class OpenFDGame
         if (_map || _session == null || _cineOn)
             return;
         UnitManager um = _session.Units;
-        IsMouseVisible = !_airTargeting;
+        if (_fps == null)
+            IsMouseVisible = !_airTargeting;   // vue FPS : le curseur est géré par FpsInput
         SN.Vector2? at = null;
         float alpha = 1;
         if (_airTargeting)

@@ -25,6 +25,8 @@ public sealed partial class UnitManager
     /// <summary>À chaque pas : chaque unité inoccupée regarde s'il y a un feu à éteindre (pompier ou véhicule à lance).</summary>
     private void AutoAttack(Unit u)
     {
+        if (u.PlayerDriven)
+            return;   // vue FPS : c'est le joueur qui choisit le feu
         if (u.IsVehicle)
             VehicleAutoAttack(u);
         else if (u.IsCanon)
@@ -98,13 +100,7 @@ public sealed partial class UnitManager
             float d = Vector2.Distance(me, f);
             if (d > range || d < (minRange ?? u.Nozzle!.RangeMin))
                 continue;
-            // hauteur : un pompier à pied, son étage ; la lance d'un véhicule et le canon portent aussi en hauteur (toits, étages)
-            bool high = u.IsVehicle || u.IsCanon;
-            float dz = h.Position.Z - u.Position.Z;
-            // lance d'un véhicule ou canon : un feu posé sur une pente (plus bas ou plus haut, sans marche d'étage entre les
-            // deux) se voit comme un feu au même niveau (WineMansion : la pente d'herbe en feu sous le camion)
-            bool slope = (u.IsVehicle || u.IsCanon) && MathF.Abs(dz) > 350 && OnSlope(me, f, h.Position.Z);
-            if (!slope && (high ? dz < -350 || dz > VehicleFireHeight : MathF.Abs(dz) > 350))
+            if (!JetHeightOk(u, me, h, out bool slope))
                 continue;
             if (angle < MathF.PI && MathF.Abs(MathF.IEEERemainder(MathF.Atan2(f.Y - me.Y, f.X - me.X) - u.Heading, 2 * MathF.PI)) > angle)
                 continue;
@@ -114,22 +110,48 @@ public sealed partial class UnitManager
             float score = nearest ? rank : rank - 200 * MathF.Min(1, h.Intensity / MathF.Max(1, h.Class.IntensityMax));
             if (score >= bs)
                 continue;
-            bool saved = Paths.PathingVehicle;
-            int savedClear = Paths.Clearance;
-            Paths.PathingVehicle = true;
-            Paths.Clearance = 0;
-            Vector2 end = f - Vector2.Normalize(f - me + new Vector2(0.01f, 0)) * 120;
-            // feu en hauteur (sur un toit) : le jet passe au-dessus du bâtiment qui le porte (le bout de la ligne peut y être)
-            // en contrebas sur une pente : le jet part d'en haut et passe au-dessus des objets, jamais à travers un mur
-            bool seen = high || slope ? Paths.WaterLineFree(me, end, elevated: !slope && dz > FloorStep, overObjects: slope && dz < 0) : LineFree(me, end, ignoreFire: true);
-            Paths.PathingVehicle = saved;
-            Paths.Clearance = savedClear;
-            if (!seen)
+            if (!JetLineFree(u, me, h, slope))
                 continue;
             bs = score;
             best = h;
         }
         return best;
+    }
+
+    /// <summary>
+    /// Hauteur du feu permise pour la lance : un pompier à pied, son étage ; la lance d'un véhicule et le canon portent aussi
+    /// en hauteur (toits, étages). <paramref name="slope"/> : feu posé sur une pente, vu comme au même niveau.
+    /// </summary>
+    private bool JetHeightOk(Unit u, Vector2 me, HotPoint h, out bool slope)
+    {
+        bool high = u.IsVehicle || u.IsCanon;
+        float dz = h.Position.Z - u.Position.Z;
+        // lance d'un véhicule ou canon : un feu posé sur une pente (plus bas ou plus haut, sans marche d'étage entre les
+        // deux) se voit comme un feu au même niveau (WineMansion : la pente d'herbe en feu sous le camion)
+        slope = high && MathF.Abs(dz) > 350 && OnSlope(me, new Vector2(h.Position.X, h.Position.Y), h.Position.Z);
+        return slope || (high ? dz >= -350 && dz <= VehicleFireHeight : MathF.Abs(dz) <= 350);
+    }
+
+    /// <summary>
+    /// Le jet de la lance atteint le feu depuis l'unité : l'eau passe par-dessus les véhicules, seuls les murs et les portes
+    /// fermées l'arrêtent.
+    /// </summary>
+    private bool JetLineFree(Unit u, Vector2 me, HotPoint h, bool slope)
+    {
+        bool high = u.IsVehicle || u.IsCanon;
+        float dz = h.Position.Z - u.Position.Z;
+        Vector2 f = new Vector2(h.Position.X, h.Position.Y);
+        bool saved = Paths.PathingVehicle;
+        int savedClear = Paths.Clearance;
+        Paths.PathingVehicle = true;
+        Paths.Clearance = 0;
+        Vector2 end = f - Vector2.Normalize(f - me + new Vector2(0.01f, 0)) * 120;
+        // feu en hauteur (sur un toit) : le jet passe au-dessus du bâtiment qui le porte (le bout de la ligne peut y être)
+        // en contrebas sur une pente : le jet part d'en haut et passe au-dessus des objets, jamais à travers un mur
+        bool seen = high || slope ? Paths.WaterLineFree(me, end, elevated: !slope && dz > FloorStep, overObjects: slope && dz < 0) : LineFree(me, end, ignoreFire: true);
+        Paths.PathingVehicle = saved;
+        Paths.Clearance = savedClear;
+        return seen;
     }
 
     /// <summary>Hauteur maximale (au-dessus de l'unité) d'un feu que la lance d'un véhicule ou un canon arrose d'elle-même (toits, étages).</summary>

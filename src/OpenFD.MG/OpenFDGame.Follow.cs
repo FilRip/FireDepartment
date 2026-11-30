@@ -35,7 +35,7 @@ public sealed partial class OpenFDGame
         return (_fbW - w - m, _fbH - h - m, w, h);
     }
 
-    private bool PreviewShown => _settings.Preview && !_map && !_cineOn && _session != null && PreviewUnit() != null;
+    private bool PreviewShown => _settings.Preview && _fps == null && !_map && !_cineOn && _session != null && PreviewUnit() != null;
 
     /// <summary>Point regardé : l'unité telle qu'elle est affichée (position adoucie entre deux pas de simulation).</summary>
     private SN.Vector3 FollowPoint(Unit u) => PoseOf(u, u.Position, u.Heading).p;
@@ -161,9 +161,9 @@ public sealed partial class OpenFDGame
         }
         if (_bottomNote != null && Environment.TickCount64 > _bottomNoteUntil)
             _bottomNote = null;
-        if ((_bottomNote != null || _follow != null) && !_map && !_cineOn)
+        if ((_bottomNote != null || _follow != null || _fps != null) && !_map && !_cineOn)
         {
-            string s = _bottomNote ?? O("CameraFollow");
+            string s = _bottomNote ?? (_fps != null ? Hud(FpsThird && !FpsAnim ? "FpsThirdView" : "FpsView") : O("CameraFollow"));
             float pad = 10 * _scale, tw = _ui.Measure(s) + 2 * pad, th = _ui.LineHeight + pad;
             float tx = (_fbW - tw) / 2, ty = _fbH - th - 150 * _scale;   // au-dessus de la barre des unités
             _ui.Rect(tx, ty, tw, th, new SN.Vector4(0.09f, 0.09f, 0.11f, 0.8f));

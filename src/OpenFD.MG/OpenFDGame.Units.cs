@@ -278,7 +278,7 @@ public sealed partial class OpenFDGame
         return a.Mask;
     }
 
-    private bool DrawCharacter(CharAnim a, string tag, SN.Vector3 position, float heading, float dt, bool axe, float rate = 1f, bool canon = false, bool mask = true)
+    private bool DrawCharacter(CharAnim a, string tag, SN.Vector3 position, float heading, float dt, bool axe, float rate = 1f, bool canon = false, bool mask = true, bool toolsOnly = false)
     {
         if (a.Rig is not { } rig)
             return false;
@@ -315,6 +315,9 @@ public sealed partial class OpenFDGame
             // pince du désincarcérateur (CH_P_des_scie) : seulement pendant la découpe
             bool saw = axe && tag.Contains("extricate", StringComparison.OrdinalIgnoreCase) && leaf.Contains("scie", StringComparison.OrdinalIgnoreCase);
             if (ToolRx.IsMatch(leaf) && !(axe && leaf.EndsWith("_axe", StringComparison.OrdinalIgnoreCase)) && !nozzle && !canonTool && !saw)
+                continue;
+            // vue FPS : le corps de l'unité n'est pas dessiné (la caméra est dans sa tête), seulement l'outil en main
+            if (toolsOnly && !nozzle && !canonTool && !saw && !(axe && leaf.EndsWith("_axe", StringComparison.OrdinalIgnoreCase)))
                 continue;
             // masque respiratoire (CH_P_masque) : seulement sous un toit ; pas celui de la combinaison (CH_P_bio_masque)
             if (!mask && leaf.Equals("CH_P_masque", StringComparison.OrdinalIgnoreCase))
@@ -412,7 +415,7 @@ public sealed partial class OpenFDGame
     private void RenderGhosts()
     {
         Microsoft.Xna.Framework.Graphics.GraphicsDevice gd = GraphicsDevice;
-        List<Unit> men = _session.Units.Active.Where(u => !u.IsVehicle && !InStairs(u)).ToList();
+        List<Unit> men = _session.Units.Active.Where(u => !u.IsVehicle && !InStairs(u) && !(u == _fps && FpsFirst)).ToList();
         if (men.Count == 0)
             return;
         Microsoft.Xna.Framework.Graphics.DepthStencilState oldDepth = gd.DepthStencilState;
@@ -556,7 +559,7 @@ public sealed partial class OpenFDGame
                 // porté : à la place du porteur, avec son cap et sa cadence (les animations des deux vont ensemble)
                 (SN.Vector3 p, float h) cp = PoseOf(cu, cu.Position, cu.Heading);
                 float ch = _shownHeading.TryGetValue(cu, out float sh) ? sh : cp.h;
-                float cr = cu.Carry == CarryPhase.Walking ? (cu.Moving ? Math.Clamp(cu.Speed * UnitManager.CarrySpeed / WalkAnimSpeed, 0.5f, 1.6f) : 0f) : 1f;
+                float cr = cu.Carry == CarryPhase.Walking ? (cu.ShownMoving ? Math.Clamp(cu.Speed * UnitManager.CarrySpeed / WalkAnimSpeed, 0.5f, 1.6f) : 0f) : 1f;
                 if (!DrawCharacter(a, CivTag(c, false), cp.p, ch, dt, false, cr))
                     still.Add(c);
                 continue;
@@ -591,7 +594,7 @@ public sealed partial class OpenFDGame
                     continue;
                 (SN.Vector3 p, float h) cp = PoseOf(cu, cu.Position, cu.Heading);
                 float ch = _shownHeading.TryGetValue(cu, out float sh) ? sh : cp.h;
-                float cr = cu.Carry == CarryPhase.Walking ? (cu.Moving ? Math.Clamp(cu.Speed * UnitManager.CarrySpeed / WalkAnimSpeed, 0.5f, 1.6f) : 0f) : 1f;
+                float cr = cu.Carry == CarryPhase.Walking ? (cu.ShownMoving ? Math.Clamp(cu.Speed * UnitManager.CarrySpeed / WalkAnimSpeed, 0.5f, 1.6f) : 0f) : 1f;
                 if (!DrawCharacter(a, tag, cp.p, ch, dt, false, cr, false, MaskOn(a, cp.p, dt)))
                     stillUnits.Add(u);
                 continue;
@@ -613,7 +616,7 @@ public sealed partial class OpenFDGame
                 tag = IdleTag(a, dt);
             else
                 IdleReset(a);
-            if (!DrawCharacter(a, tag, PoseOf(u, u.Position, u.Heading).p, SmoothHeading(u, PoseOf(u, u.Position, u.Heading).h, dt), dt, axe, rate, u.IsCanon, MaskOn(a, PoseOf(u, u.Position, u.Heading).p, dt)))
+            if (!DrawCharacter(a, tag, PoseOf(u, u.Position, u.Heading).p, SmoothHeading(u, PoseOf(u, u.Position, u.Heading).h, dt), dt, axe, rate, u.IsCanon, MaskOn(a, PoseOf(u, u.Position, u.Heading).p, dt), toolsOnly: u == _fps && FpsFirst))
                 stillUnits.Add(u);
         }
         // sans squelette : dessin figé (civils couchés s'ils sont inconscients)

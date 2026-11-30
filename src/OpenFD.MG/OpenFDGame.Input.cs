@@ -117,6 +117,14 @@ public sealed partial class OpenFDGame
         }
         if (_debugAi && !_netGame)
             DebugKeys(k);
+        // vue FPS (touche F) : souris pour regarder, Z Q S D pour avancer, clics pour arroser et agir (OpenFDGame.Fps.cs)
+        if (_fps != null)
+        {
+            FpsInput(k, m, dt);
+            _kPrev = k;
+            _mPrev = m;
+            return;
+        }
         HandleArrows(k, dt);
         HandleHeight(k, dt);
         UpdateFollow(k, dt);
@@ -286,24 +294,35 @@ public sealed partial class OpenFDGame
         if (NetText(ch))
             return;
         // S : couper / remettre tout le son, aussi pendant les scènes du jeu
-        if (IsActive && _session != null && char.ToLowerInvariant(ch) == 's')
+        if (IsActive && _session != null && char.ToLowerInvariant(ch) == 's' && _fps == null)
         {
             ToggleMute();
             return;
         }
         if (!IsActive || _session == null || _cineOn)
             return;
+        // Maj + F : fumée (débogage) ; F : vue FPS
+        if (ch == 'F' && _debugAi)
+        {
+            _smokeOn = !_smokeOn;
+            return;
+        }
+        if (char.ToLowerInvariant(ch) == 'f')
+        {
+            ToggleFps();
+            return;
+        }
+        // vue FPS : les lettres de déplacement (Z Q S D, W A S D) ne servent qu'à avancer
+        if (_fps != null && "zqsdwa".Contains(char.ToLowerInvariant(ch)))
+            return;
         switch (char.ToLowerInvariant(ch))
         {
-            // toits, objets, fumée : seulement en débogage (Ctrl + D)
+            // toits, objets : seulement en débogage (Ctrl + D)
             case 't' when _debugAi:
                 _roofs = !_roofs;
                 break;
             case 'o' when _debugAi:
                 _objects = !_objects;
-                break;
-            case 'f' when _debugAi:
-                _smokeOn = !_smokeOn;
                 break;
             case 'm':
                 _miniHidden = !_miniHidden;   // montrer / cacher la mini-carte
@@ -710,7 +729,7 @@ public sealed partial class OpenFDGame
         Unit? veh = _sel.Any(u => !u.IsVehicle) ? VehicleAt(x, y) : null;
         // voiture civile : une unité à pied y monte (Ctrl + clic droit), puis on la conduit comme un véhicule de pompiers
         KeyboardState carKeys = Keyboard.GetState();
-        bool carCtrl = carKeys.IsKeyDown(Keys.LeftControl) || carKeys.IsKeyDown(Keys.RightControl);
+        bool carCtrl = carKeys.IsKeyDown(Keys.LeftControl) || carKeys.IsKeyDown(Keys.RightControl) || _fps != null;   // vue FPS : clic droit seul
         uint? car = carCtrl && veh == null && _sel.Any(u => !u.IsVehicle && !u.Unconscious && !u.OnBoard) ? CivilianCarAt(x, y) : null;
         if (car != null || (carCtrl && veh is { IsCivilianCar: true }))
         {
@@ -734,9 +753,9 @@ public sealed partial class OpenFDGame
         {
             List<Unit> walkers = _sel.Where(u => !u.IsVehicle && !u.Unconscious).ToList();
             KeyboardState kb = Keyboard.GetState();
-            if (kb.IsKeyDown(Keys.LeftControl) || kb.IsKeyDown(Keys.RightControl))
+            if (kb.IsKeyDown(Keys.LeftControl) || kb.IsKeyDown(Keys.RightControl) || _fps != null)
             {
-                // Ctrl + clic droit : monter à bord
+                // Ctrl + clic droit (vue FPS : clic droit seul) : monter à bord
                 if (veh.Seats <= 0)
                 {
                     Log("Ce véhicule n'a pas de place");
@@ -855,6 +874,12 @@ public sealed partial class OpenFDGame
         {
             DoLedge(lt, lg);
             Log($"{UnitLabel(lt)} : {lt.Status}");
+            return;
+        }
+        // vue FPS : les feux s'arrosent au clic gauche, et le clic droit ne fait pas marcher (Z Q S D)
+        if (_fps != null)
+        {
+            _ignoredOrder = true;
             return;
         }
         HotPoint? fire = FireAt(x, y);

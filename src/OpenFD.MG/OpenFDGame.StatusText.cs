@@ -21,6 +21,10 @@ public sealed partial class OpenFDGame
         ["HudTank"] = "citerne {0} {1}/{2}",
         ["HudAboard"] = "à bord {0}/{1}",
         ["GameSaved"] = "Partie sauvegardée",
+        ["FpsView"] = "Vue FPS (F : 3e personne)",
+        ["FpsThirdView"] = "Vue 3e personne (F : vue normale)",
+        ["FpsChoose"] = "Choisissez d'abord une unité",
+        ["FpsEmpty"] = "Réserve vide",
         ["AgentWater"] = "eau",
         ["AgentFoam"] = "mousse",
         ["AgentMetal"] = "anti-métal",
@@ -35,7 +39,7 @@ public sealed partial class OpenFDGame
         ["HelpKeys1"] = "Espace : pause",
         ["HelpKeys2"] = "Tab : carte / 3D · M : mini-carte · V : manche à air · I : objectifs · Ctrl + D : débogage",
         ["HelpKeys3"] = "S : couper / remettre le son",
-        ["HelpKeys4"] = "P : caméra aperçu · Alt : suivi caméra",
+        ["HelpKeys4"] = "P : caméra aperçu · Alt : suivi caméra · F : vue FPS",
         ["HelpKeys5"] = "Ctrl + A : choisir tous les pompiers · D : mode défense · A : comportement normal",
         ["HelpKeys6"] = "F5 : sauvegarder · F9 : charger la dernière sauvegarde",
         ["HelpKeys7"] = "H : masquer l'aide · Échap : menu des missions",
@@ -47,7 +51,7 @@ public sealed partial class OpenFDGame
         ["DebugF4"] = "F4 : éteint le prochain feu cliqué",
         ["DebugF5"] = "F5 : téléporte les unités choisies au prochain clic",
         ["DebugF6"] = "F6 : sauve le prochain civil cliqué",
-        ["DebugView"] = "T : toits · O : objets · F : fumée",
+        ["DebugView"] = "T : toits · O : objets · Maj + F : fumée",
     };
 
     /// <summary>États des unités : (clé dans les .ini, texte français du jeu ; {0}, {1}… : noms ou nombres).</summary>
