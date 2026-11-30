@@ -18,6 +18,9 @@ public sealed partial class OpenFDGame
         public SN.Vector3 LastPos;
         public float MovingFor;
         public bool Deployed;   // pompier « canon » : lance posée (animation DEPLOY jouée), il attend accroupi
+        // masque respiratoire (CH_P_masque) : porté dedans (toit au-dessus), enlevé dehors ; change après un court instant
+        public bool Mask, MaskKnown;
+        public float MaskFor;
         // attente : pose calme, gestes joués de temps en temps (OpenFDGame.IdleAnim.cs)
         public bool IdleReady;
         public string? IdleBase;
@@ -246,7 +249,33 @@ public sealed partial class OpenFDGame
         return once;
     }
 
-    private bool DrawCharacter(CharAnim a, string tag, SN.Vector3 position, float heading, float dt, bool axe, float rate = 1f, bool canon = false)
+    /// <summary>
+    /// Masque du pompier : vrai sous un toit, faux dehors. Le changement attend 0,3 s dans le nouvel état (pas de
+    /// clignotement en passant sous un bord de toit ou une porte).
+    /// </summary>
+    private bool MaskOn(CharAnim a, SN.Vector3 position, float dt)
+    {
+        bool want = UnderRoof(position);
+        if (!a.MaskKnown)
+        {
+            a.Mask = want;
+            a.MaskKnown = true;
+        }
+        if (want == a.Mask)
+        {
+            a.MaskFor = 0;
+            return a.Mask;
+        }
+        a.MaskFor += dt;
+        if (a.MaskFor >= 0.3f)
+        {
+            a.Mask = want;
+            a.MaskFor = 0;
+        }
+        return a.Mask;
+    }
+
+    private bool DrawCharacter(CharAnim a, string tag, SN.Vector3 position, float heading, float dt, bool axe, float rate = 1f, bool canon = false, bool mask = true)
     {
         if (a.Rig is not { } rig)
             return false;
@@ -279,6 +308,9 @@ public sealed partial class OpenFDGame
             // pince du désincarcérateur (CH_P_des_scie) : seulement pendant la découpe
             bool saw = axe && tag.Contains("extricate", StringComparison.OrdinalIgnoreCase) && leaf.Contains("scie", StringComparison.OrdinalIgnoreCase);
             if (ToolRx.IsMatch(leaf) && !(axe && leaf.EndsWith("_axe", StringComparison.OrdinalIgnoreCase)) && !nozzle && !canonTool && !saw)
+                continue;
+            // masque respiratoire (CH_P_masque) : seulement sous un toit
+            if (!mask && leaf.Contains("masque", StringComparison.OrdinalIgnoreCase))
                 continue;
             if (part.Skin != null)
             {
@@ -390,7 +422,7 @@ public sealed partial class OpenFDGame
             _ghostShift = (SN.Vector3.Normalize(toEye) * 70f).X();
             CharAnim a = Char(u, u.Model, "Design\\Unit\\" + u.ClassPath + ".class");
             bool axe = u.Opening != null && u.OpeningBreak && !u.Moving;
-            if (!DrawCharacter(a, a.Tag != "" ? a.Tag : UnitTag(u, u.Moving), pose.p, _shownHeading.TryGetValue(u, out float hh) ? hh : pose.h, 0, axe, 1f, u.IsCanon))
+            if (!DrawCharacter(a, a.Tag != "" ? a.Tag : UnitTag(u, u.Moving), pose.p, _shownHeading.TryGetValue(u, out float hh) ? hh : pose.h, 0, axe, 1f, u.IsCanon, a.Mask))
                 foreach ((MeshGpu? mesh, SN.Matrix4x4 part) in UnitModel(u.Model))
                     DrawMesh(mesh, (part * SN.Matrix4x4.CreateRotationZ(pose.h + CharYaw) * SN.Matrix4x4.CreateTranslation(pose.p)).X());
         }
@@ -553,7 +585,7 @@ public sealed partial class OpenFDGame
                 (SN.Vector3 p, float h) cp = PoseOf(cu, cu.Position, cu.Heading);
                 float ch = _shownHeading.TryGetValue(cu, out float sh) ? sh : cp.h;
                 float cr = cu.Carry == CarryPhase.Walking ? (cu.Moving ? Math.Clamp(cu.Speed * UnitManager.CarrySpeed / WalkAnimSpeed, 0.5f, 1.6f) : 0f) : 1f;
-                if (!DrawCharacter(a, tag, cp.p, ch, dt, false, cr))
+                if (!DrawCharacter(a, tag, cp.p, ch, dt, false, cr, false, MaskOn(a, cp.p, dt)))
                     stillUnits.Add(u);
                 continue;
             }
@@ -561,7 +593,7 @@ public sealed partial class OpenFDGame
                 continue;
             if (usink > 0)
             {
-                DrawCharacter(a, tag, PoseOf(u, u.Position, u.Heading).p - new SN.Vector3(0, 0, usink), SmoothHeading(u, PoseOf(u, u.Position, u.Heading).h, dt), dt, false, 1f, false);
+                DrawCharacter(a, tag, PoseOf(u, u.Position, u.Heading).p - new SN.Vector3(0, 0, usink), SmoothHeading(u, PoseOf(u, u.Position, u.Heading).h, dt), dt, false, 1f, false, a.Mask);
                 continue;
             }
             if (u.IsCanon)
@@ -574,7 +606,7 @@ public sealed partial class OpenFDGame
                 tag = IdleTag(a, dt);
             else
                 IdleReset(a);
-            if (!DrawCharacter(a, tag, PoseOf(u, u.Position, u.Heading).p, SmoothHeading(u, PoseOf(u, u.Position, u.Heading).h, dt), dt, axe, rate, u.IsCanon))
+            if (!DrawCharacter(a, tag, PoseOf(u, u.Position, u.Heading).p, SmoothHeading(u, PoseOf(u, u.Position, u.Heading).h, dt), dt, axe, rate, u.IsCanon, MaskOn(a, PoseOf(u, u.Position, u.Heading).p, dt)))
                 stillUnits.Add(u);
         }
         // sans squelette : dessin figé (civils couchés s'ils sont inconscients)

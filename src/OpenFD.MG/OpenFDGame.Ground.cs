@@ -113,6 +113,50 @@ public sealed partial class OpenFDGame
         return lowered;
     }
 
+    /// <summary>
+    /// Case par case, la plus haute face du décor qui n'est pas un mur (sol, plancher, plafond, toit, même en pente) :
+    /// plus haute que la tête d'un pompier, il a un toit au-dessus de lui (il est dedans). NaN : rien au-dessus de la case.
+    /// </summary>
+    private float[] _roofTop = Array.Empty<float>();
+
+    private static void CoverFace(OpenFD.Formats.Grid g, SN.Vector3 a, SN.Vector3 b, SN.Vector3 c, float[] top)
+    {
+        const float Cell = OpenFD.Formats.Grid.CellSize;
+        float x0 = MathF.Min(a.X, MathF.Min(b.X, c.X)), x1 = MathF.Max(a.X, MathF.Max(b.X, c.X));
+        float y0 = MathF.Min(a.Y, MathF.Min(b.Y, c.Y)), y1 = MathF.Max(a.Y, MathF.Max(b.Y, c.Y));
+        int cx0 = Math.Max(0, (int)MathF.Ceiling(x0 / Cell - 0.5f)), cx1 = Math.Min(g.Width - 1, (int)MathF.Floor(x1 / Cell - 0.5f));
+        int cy0 = Math.Max(0, (int)MathF.Ceiling(y0 / Cell - 0.5f)), cy1 = Math.Min(g.Height - 1, (int)MathF.Floor(y1 / Cell - 0.5f));
+        float d = (b.Y - c.Y) * (a.X - c.X) + (c.X - b.X) * (a.Y - c.Y);
+        if (cx1 < cx0 || cy1 < cy0 || MathF.Abs(d) < 1e-6f)
+            return;
+        for (int cy = cy0; cy <= cy1; cy++)
+            for (int cx = cx0; cx <= cx1; cx++)
+            {
+                float px = (cx + 0.5f) * Cell, py = (cy + 0.5f) * Cell;
+                float l1 = ((b.Y - c.Y) * (px - c.X) + (c.X - b.X) * (py - c.Y)) / d;
+                float l2 = ((c.Y - a.Y) * (px - c.X) + (a.X - c.X) * (py - c.Y)) / d;
+                float l3 = 1 - l1 - l2;
+                if (l1 < -1e-4f || l2 < -1e-4f || l3 < -1e-4f)
+                    continue;
+                float z = l1 * a.Z + l2 * b.Z + l3 * c.Z;
+                int k = g.Index(cx, cy);
+                if (float.IsNaN(top[k]) || z > top[k])
+                    top[k] = z;
+            }
+    }
+
+    /// <summary>Un toit (plafond, étage, auvent) au-dessus de la tête à cet endroit : le pompier est dedans.</summary>
+    private bool UnderRoof(SN.Vector3 p)
+    {
+        if (_session.Grid is not { } g || _roofTop.Length != g.Width * g.Height)
+            return false;
+        (int cx, int cy) = g.CellOf(p);
+        if (!g.Inside(cx, cy))
+            return false;
+        float top = _roofTop[g.Index(cx, cy)];
+        return !float.IsNaN(top) && top > p.Z + 190;
+    }
+
     private void BuildSurface(string mission, IReadOnlyList<SceneAssets.Node> scenery)
     {
         if (_session.Grid is not { } g)
@@ -124,6 +168,9 @@ public sealed partial class OpenFDGame
         // (Eurotunnel : le sol des bâtiments est 4 m au-dessus de la hauteur de la grille)
         float[] low = new float[n];
         Array.Fill(low, float.NaN);
+        float[] roofTop = new float[n];
+        Array.Fill(roofTop, float.NaN);
+        _roofTop = roofTop;
         HashSet<int> wallCells = new HashSet<int>();   // cases traversées par un mur du décor à hauteur d'homme (cloisons)
         const float Cell = OpenFD.Formats.Grid.CellSize;
         string? dbg = Environment.GetEnvironmentVariable("FD3_SOL");
@@ -144,6 +191,8 @@ public sealed partial class OpenFDGame
                 float len = nrm.Length();
                 if (len < 1e-3f)
                     continue;
+                if (MathF.Abs(nrm.Z) / len >= 0.25f)
+                    CoverFace(g, a, b, c, roofTop);   // pas un mur : peut-être un toit au-dessus de quelqu'un
                 if (!isGround && MathF.Abs(nrm.Z) / len < 0.25f)
                 {
                     int before = wallCells.Count;
