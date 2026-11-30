@@ -295,6 +295,10 @@ public sealed partial class OpenFDGame
         a.Time += dt * rate;
         float t = clip == null ? 0 : tag == "FAINT" || tag.StartsWith('@') ? MathF.Min(a.Time, clip.Duration) : a.Time % clip.Duration;
         a.World = rig.Pose(clip, t, a.World.Length == rig.Names.Length ? a.World : null);
+        // casque à visière (officier technique, pompiers FR, GB, GR, UA…) : la visière se pose sur le masque, qui reste
+        // donc toujours là (sans lui, on verrait la visière comme une plaque pleine devant le visage)
+        if (!mask && rig.Parts.Any(p => rig.Names[p.Node].Contains("visiere", StringComparison.OrdinalIgnoreCase)))
+            mask = true;
         SN.Matrix4x4 place = SN.Matrix4x4.CreateRotationZ(heading + CharYaw) * SN.Matrix4x4.CreateTranslation(position);
         foreach (CharacterRig.Part part in rig.Parts)
         {
@@ -309,8 +313,8 @@ public sealed partial class OpenFDGame
             bool saw = axe && tag.Contains("extricate", StringComparison.OrdinalIgnoreCase) && leaf.Contains("scie", StringComparison.OrdinalIgnoreCase);
             if (ToolRx.IsMatch(leaf) && !(axe && leaf.EndsWith("_axe", StringComparison.OrdinalIgnoreCase)) && !nozzle && !canonTool && !saw)
                 continue;
-            // masque respiratoire (CH_P_masque) : seulement sous un toit
-            if (!mask && leaf.Contains("masque", StringComparison.OrdinalIgnoreCase))
+            // masque respiratoire (CH_P_masque) : seulement sous un toit ; pas celui de la combinaison (CH_P_bio_masque)
+            if (!mask && leaf.Equals("CH_P_masque", StringComparison.OrdinalIgnoreCase))
                 continue;
             if (part.Skin != null)
             {
