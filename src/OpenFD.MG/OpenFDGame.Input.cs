@@ -30,6 +30,14 @@ public sealed partial class OpenFDGame
         KeyboardState k = Keyboard.GetState();
         MouseState m = Mouse.GetState();
         _sel.RemoveWhere(u => u.OnBoard || u.Unconscious);   // pompiers montés dans un véhicule, ou tombés inconscients
+        // replay : pause, vitesse, ±30 s, boutons et barre (OpenFDGame.Replay.cs) ; la souris sur son panneau ne va pas au jeu
+        if (ReplayInput(k, m))
+        {
+            _dragL = _dragR = _dragM = _dragMini = false;
+            _kPrev = k;
+            _mPrev = m;
+            return;
+        }
         // cinématique : le joueur regarde (Échap, Entrée ou Espace la passent)
         if (CinemaKeys(k))
         {
@@ -55,29 +63,29 @@ public sealed partial class OpenFDGame
             _mPrev = m;
             return;
         }
-        if (Pressed(k, Keys.Escape) || Pressed(k, Keys.Space))
+        if (Pressed(k, Keys.Escape) || (Pressed(k, Keys.Space) && _replay == null))   // replay : Espace met en pause la lecture
         {
             OpenPause();
             _kPrev = k;
             _mPrev = m;
             return;
         }
-        if ((Pressed(k, Keys.D1) || Pressed(k, Keys.NumPad1)) && NetCanControlTime && _debugAi)
+        if ((Pressed(k, Keys.D1) || Pressed(k, Keys.NumPad1)) && NetCanControlTime && _debugAi && _replay == null)
         {
             _speed = 1;
             _paused = false;
         }
-        if ((Pressed(k, Keys.D2) || Pressed(k, Keys.NumPad2)) && NetCanControlTime && _debugAi)
+        if ((Pressed(k, Keys.D2) || Pressed(k, Keys.NumPad2)) && NetCanControlTime && _debugAi && _replay == null)
         {
             _speed = 4;
             _paused = false;
         }
-        if ((Pressed(k, Keys.D3) || Pressed(k, Keys.NumPad3)) && NetCanControlTime && _debugAi)
+        if ((Pressed(k, Keys.D3) || Pressed(k, Keys.NumPad3)) && NetCanControlTime && _debugAi && _replay == null)
         {
             _speed = 16;
             _paused = false;
         }
-        if ((Pressed(k, Keys.D4) || Pressed(k, Keys.NumPad4)) && NetCanControlTime && _debugAi)
+        if ((Pressed(k, Keys.D4) || Pressed(k, Keys.NumPad4)) && NetCanControlTime && _debugAi && _replay == null)
         {
             _speed = 64;
             _paused = false;
@@ -426,6 +434,8 @@ public sealed partial class OpenFDGame
     private void HandleArrows(KeyboardState k, float dt)
     {
         float x = (k.IsKeyDown(Keys.Right) ? 1 : 0) - (k.IsKeyDown(Keys.Left) ? 1 : 0);
+        if (_replay != null && !(k.IsKeyDown(Keys.LeftControl) || k.IsKeyDown(Keys.RightControl)))
+            x = 0;   // replay : les flèches gauche et droite reculent ou avancent de 30 s (Ctrl + flèche tourne toujours la vue)
         // Ctrl + flèche droite : la caméra tourne autour du point visé dans le sens des aiguilles d'une montre ; Ctrl + gauche : en sens inverse
         if (k.IsKeyDown(Keys.LeftControl) || k.IsKeyDown(Keys.RightControl))
         {

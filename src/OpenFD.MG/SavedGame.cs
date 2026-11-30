@@ -17,4 +17,7 @@ public sealed class SavedGame
     public int Steps { get; set; }
     public List<JournalEntry> Journal { get; set; } = new();
     public float[] Camera { get; set; } = Array.Empty<float>();   // cible x y z, cap, inclinaison, distance
+    public bool? Won { get; set; }   // replay : mission gagnée ou perdue (null : une sauvegarde)
+    public string? Gameplay { get; set; }   // replay : réglages de jeu de la partie (GameplaySettings en JSON ; en réseau, ceux du serveur)
+    public int Players { get; set; }   // replay d'une partie en réseau : nombre de joueurs (0 : partie seul)
 }

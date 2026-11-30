@@ -812,8 +812,27 @@ public sealed class PathFind
         return result;
     }
 
+    /// <summary>
+    /// Empreintes déjà calculées, par fichiers du jeu (modèle, hauteurs) : une nouvelle partie de la même mission (replay
+    /// qui recule) ne relit pas les modèles. Le calcul ne dépend que des fichiers : le résultat est le même.
+    /// </summary>
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameFiles, System.Collections.Concurrent.ConcurrentDictionary<(string path, float low, float high), Vector2[]>> _footprints = new();
+
     /// <summary>Empreinte au sol d'un modèle (repère du modèle) : points tous les 25 cm sous ses faces à hauteur d'homme.</summary>
     public static List<Vector2> Footprint(SceneAssets assets, string path, float Low = 30, float High = 170, Func<string, Matrix4x4, Matrix4x4>? pose = null)
+    {
+        if (pose != null)
+            return FootprintOf(assets, path, Low, High, pose);   // pièces déplacées : calculée à chaque fois
+        System.Collections.Concurrent.ConcurrentDictionary<(string path, float low, float high), Vector2[]> known = _footprints.GetOrCreateValue(assets.Files);
+        if (!known.TryGetValue((path, Low, High), out Vector2[]? pts))
+        {
+            pts = FootprintOf(assets, path, Low, High, null).ToArray();
+            known[(path, Low, High)] = pts;
+        }
+        return new List<Vector2>(pts);
+    }
+
+    private static List<Vector2> FootprintOf(SceneAssets assets, string path, float Low, float High, Func<string, Matrix4x4, Matrix4x4>? pose)
     {
         const float Step = 25;
         HashSet<(int, int)> set = new HashSet<(int, int)>();

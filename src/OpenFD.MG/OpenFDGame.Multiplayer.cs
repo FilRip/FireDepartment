@@ -54,6 +54,8 @@ public sealed partial class OpenFDGame
     /// </summary>
     private bool NetSubmit(string op, long a = 0, long b = 0, float x = 0, float y = 0, string? s = null)
     {
+        if (_replay != null)
+            return true;   // replay : le joueur regarde, ses ordres ne vont nulle part
         if (!_netGame || _net == null || _replaying || _net.State != NetState.Playing)
             return false;
         _net.Submit(new NetCommand { Op = op, A = a, B = b, X = x, Y = y, S = s });
@@ -1099,7 +1101,7 @@ public sealed partial class OpenFDGame
             StartBriefing(_net.Mission, _net.Difficulty, BriefingOf(_net.Mission));
         }
         if (_frame % 120 == 0)
-            Console.WriteLine($"ESSAI réseau (suivi) : {(_net.IsServer ? "serveur" : "client")} état {_net.State}, partie {_netGame}, pas {_session?.Steps}, autorisé {_net.AllowedStep}, plus lent {_net.SlowestStep}, chargés {_net.AllLoaded}, pause {_paused}, menu {_menu}");
+            Console.WriteLine($"ESSAI réseau (suivi) : {(_net.IsServer ? "serveur" : "client")} état {_net.State}, partie {_netGame}, pas {_session?.Steps}, autorisé {_net.AllowedStep}, plus lent {_net.SlowestStep}, chargés {_net.AllLoaded}, pause {_paused}, menu {_menu}, écran {_screen}, joueurs {_net.Players.Count}, prêts {_net.AllReady}");
         if (!_netGame || _session == null || _net.State != NetState.Playing)
             return;
         int step = _session.Steps;
@@ -1148,6 +1150,8 @@ public sealed partial class OpenFDGame
             if (step == end)
             {
                 Console.WriteLine($"ESSAI réseau : {(_net.IsServer ? "serveur" : "client")} pas {step} : {StateHash()} ; journal {_journal.Count} ordres");
+                if (Environment.GetEnvironmentVariable("FD3_NET_REPLAY") != null)
+                    SaveReplay(true);   // essai : le replay de cette partie en réseau (à revoir avec FD3_REPLAY_FICHIER)
                 foreach (Unit u in men.Take(4))
                     Console.WriteLine($"   {u.Name} ({u.Position.X:0.00},{u.Position.Y:0.00}) {u.Status}");
             }

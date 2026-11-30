@@ -12,7 +12,7 @@ namespace OpenFD.MG;
 public sealed partial class OpenFDGame
 {
     /// <summary>Numéro de la livraison (openfdN) : mention du menu principal et titre de l'éditeur.</summary>
-    internal const string BuildNumber = "296";
+    internal const string BuildNumber = "298";
 
     private Settings _settings = new();
     private int _screen;          // 0 menu principal, 1 choix de la mission, 2 options, 3 pause, 4 sauvegardes, 9 choix du jeu
@@ -485,6 +485,7 @@ public sealed partial class OpenFDGame
         new(O("OtherMissions"), null, true, _ => OpenGameFor(5)),
         new(L("&Multiplayer", "Multijoueur"), null, true, _ => OpenMultiplayer()),
         new(L("&LoadSavedGame", "Charger une sauvegarde"), null, true, _ => OpenLoadScreen(0)),
+        new(Hud("ReplayMenu"), null, true, _ => OpenReplayScreen()),
         new(L("&Options", "Options"), null, true, _ =>
         {
             _optionsFrom = 0;
@@ -509,7 +510,7 @@ public sealed partial class OpenFDGame
     private List<Row> SoloPauseRows() => new()
     {
         new(L("&ResumeGame", "Reprendre"), null, true, _ => ClosePause()),
-        new(_savedNote ? L("&Save", "Sauver") + " - OK" : L("&Save", "Sauver"), null, !_ended, _ => { _savedNote = SaveGame() != null; }),
+        new(_savedNote ? L("&Save", "Sauver") + " - OK" : L("&Save", "Sauver"), null, !_ended && _replay == null, _ => { _savedNote = SaveGame() != null; }),
         new(L("&Load", "Charger"), null, true, _ => OpenLoadScreen(3)),
         new(L("&Options", "Options"), null, true, _ =>
         {
@@ -536,7 +537,7 @@ public sealed partial class OpenFDGame
     private List<Row> NetPauseRows() => new()
     {
         new(L("&ResumeGame", "Reprendre"), null, true, _ => ClosePause()),
-        new(_savedNote ? L("&Save", "Sauver") + " - OK" : L("&Save", "Sauver"), null, !_ended, _ => { _savedNote = SaveGame() != null; }),
+        new(_savedNote ? L("&Save", "Sauver") + " - OK" : L("&Save", "Sauver"), null, !_ended && _replay == null, _ => { _savedNote = SaveGame() != null; }),
         new(L("&Options", "Options"), null, true, _ =>
         {
             _optionsFrom = 3;

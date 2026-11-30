@@ -31,6 +31,7 @@ public sealed partial class OpenFDGame
     // ---------------------------------------------------------------- menu
     private void OpenMenu()
     {
+        ReplayStop();   // retour au menu principal : le replay est fini
         _menu = true;
         _ended = false;
         _screen = 0;
@@ -290,8 +291,9 @@ public sealed partial class OpenFDGame
             }
         }
         h.ObjectiveEvents.Clear();
-        if (h.Outcome != null && !_ended)
+        if (h.Outcome != null && !_ended && _replay == null)   // replay : sa fin est celle de la partie revue (pas d'écran de fin)
         {
+            SaveReplay(h.Outcome == true);
             _ended = true;
             _paused = true;
             _sel.Clear();

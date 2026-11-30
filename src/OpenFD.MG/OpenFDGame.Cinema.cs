@@ -227,8 +227,8 @@ public sealed partial class OpenFDGame
 
     private bool CinemaKeys(KeyboardState k)
     {
-        if (!_cineOn)
-            return false;
+        if (!_cineOn || _replay != null)
+            return false;   // replay : la cinématique est passée (ou non) comme dans la partie revue
         if (Pressed(k, Keys.Escape) || Pressed(k, Keys.Enter) || Pressed(k, Keys.Space))
         {
             // en réseau : seul le serveur passe la cinématique, au même pas chez tous

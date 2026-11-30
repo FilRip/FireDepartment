@@ -575,6 +575,10 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         }
         if (_frame == 4 && Environment.GetEnvironmentVariable("FD3_SAUVE_TEST") != null && _session != null)
             SaveSelfTest();
+        if (_frame == 4 && Environment.GetEnvironmentVariable("FD3_REPLAY_TEST") != null && _session != null)
+            ReplaySelfTest();
+        if (_frame == 4 && Environment.GetEnvironmentVariable("FD3_REPLAY_FICHIER") is { } replayFile && _session != null)
+            ReplayFileTest(replayFile);
         // essai : FD3_MENU_ECRAN=6 (multijoueur) ou 7 (serveur créé) (avec --menu)
         if (_frame == 4 && _menu && Environment.GetEnvironmentVariable("FD3_MENU_ECRAN") is { } me && int.TryParse(me, out int men))
         {
@@ -1263,6 +1267,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     private void LoadMission(string mission, string difficulty)
     {
         StopMenuVideo();
+        ReplayStop();   // une partie revue s'arrête (StartReplay la remet après le chargement)
         _fps = null;   // vue FPS : finie avec la partie
         _fpsDrivenBody = null;
         IsMouseVisible = true;
@@ -1789,6 +1794,8 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         int before = _session.Fire.ExtinguishLog.Count;
         for (int i = 0; i < n; i++)
         {
+            if (!ReplayBeforeStep())
+                break;   // replay fini
             if (i == n - 1)
                 SnapshotPoses();
             _session.Step();
@@ -3200,6 +3207,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     {
         RenderHudCore();
         RenderNetHud();
+        RenderReplayBar();
     }
 
     private void RenderHudCore()

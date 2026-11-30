@@ -423,7 +423,7 @@ public sealed partial class OpenFDGame
     // ---- touches rapides : F5 sauvegarde, F9 recharge la dernière sauvegarde ----
     private bool QuickSaveKeys(KeyboardState k)
     {
-        if (Pressed(k, Keys.F5) && !_ended && SaveGame() != null)
+        if (Pressed(k, Keys.F5) && !_ended && _replay == null && SaveGame() != null)
         {
             Log(L("&Save", "Sauver") + " : OK");
             BottomNote(Hud("GameSaved"));   // une fois la sauvegarde écrite
@@ -440,17 +440,24 @@ public sealed partial class OpenFDGame
     private void OpenLoadScreen(int from)
     {
         _saves = null;
+        _replayList = null;
         _loadFrom = from;
         _loadIndex = 0;
         _screen = 4;
     }
 
+    // replays (« Revoir une partie ») : même écran, la liste vient de leur dossier
+    private List<(string path, SavedGame game)>? _replayList;
+
+    private List<(string path, SavedGame game)> ScreenList() => _listReplays ? _replayList ??= Replays() : Saves();
+
     private void LoadScreenInput(KeyboardState k, MouseState m)
     {
-        List<(string path, SavedGame game)> list = Saves();
+        List<(string path, SavedGame game)> list = ScreenList();
         if (MenuBack(k, m, _loadFrom != 3))   // ouvert depuis la pause : Échap seulement
         {
             _screen = _loadFrom;
+            _listReplays = false;
             return;
         }
         if (Pressed(k, Keys.Down))
@@ -475,6 +482,7 @@ public sealed partial class OpenFDGame
                 // croix rouge : la sauvegarde est effacée
                 try { File.Delete(list[first + i].path); } catch { }
                 _saves = null;
+                _replayList = null;
                 _loadIndex = Math.Clamp(first + i, 0, Math.Max(0, list.Count - 2));
                 return;
             }
@@ -486,6 +494,7 @@ public sealed partial class OpenFDGame
         if (click && mx >= lx && mx <= lx + lw && my >= by && my <= by + lh)
         {
             _screen = _loadFrom;
+            _listReplays = false;
             return;
         }
         if (list.Count == 0)
@@ -495,10 +504,13 @@ public sealed partial class OpenFDGame
         {
             try { File.Delete(list[_loadIndex].path); } catch { }
             _saves = null;
+            _replayList = null;
             _loadIndex = Math.Max(0, _loadIndex - 1);
             return;
         }
-        if (go)
+        if (go && _listReplays)
+            StartReplay(list[_loadIndex].game);
+        else if (go)
             LoadGame(list[_loadIndex].game);
     }
 
@@ -519,7 +531,7 @@ public sealed partial class OpenFDGame
 
     private void RenderLoadScreen()
     {
-        List<(string path, SavedGame game)> list = Saves();
+        List<(string path, SavedGame game)> list = ScreenList();
         if (!_inGame)
             GraphicsDevice.Clear(new Color(0.05f, 0.05f, 0.06f));
         _ui.Begin();
@@ -531,14 +543,14 @@ public sealed partial class OpenFDGame
         SN.Vector4 accent = new SN.Vector4(1f, 0.48f, 0.18f, 1);
         SN.Vector4 txt = new SN.Vector4(0.93f, 0.92f, 0.9f, 1);
         SN.Vector4 muted = new SN.Vector4(0.6f, 0.6f, 0.6f, 1);
-        string title = L("&LoadSavedGame", "Charger une sauvegarde");
+        string title = _listReplays ? Hud("ReplayMenu") : L("&LoadSavedGame", "Charger une sauvegarde");
         float ts = _scale * 2f;
         _ui.Rect(0, ly - lh * 2.4f, _fbW, _font.LineHeight * ts + 16 * _scale, new SN.Vector4(0, 0, 0, 0.55f));
         _ui.Text((_fbW - _font.Measure(title) * ts) / 2, ly - lh * 2.4f + 8 * _scale, title, accent, ts);
         _ui.Rect(lx - 12 * _scale, ly - 8 * _scale, lw + 24 * _scale, (n + 1) * lh + 26 * _scale, new SN.Vector4(0.07f, 0.07f, 0.09f, 0.82f));
         if (list.Count == 0)
         {
-            string none = O("NoSave");
+            string none = _listReplays ? Hud("NoReplay") : O("NoSave");
             _ui.Text(lx + (lw - _ui.Measure(none)) / 2, ly + (lh - _ui.LineHeight) / 2, none, muted);
         }
         int first = Math.Clamp(_loadIndex - n + 1, 0, Math.Max(0, list.Count - n));
@@ -549,6 +561,10 @@ public sealed partial class OpenFDGame
             if (first + i == _loadIndex)
                 _ui.Rect(lx, y, lw, lh - 4 * _scale, new SN.Vector4(0.85f, 0.35f, 0.1f, 0.55f));
             string left = $"{g.Mission}", right = $"{g.Steps / 600}:{g.Steps / 10 % 60:00}   {g.Date:dd/MM/yyyy HH:mm}";
+            if (g.Won is bool won)
+                left += "  ·  " + Hud(won ? "ReplayWon" : "ReplayLost");   // replay : mission gagnée ou perdue
+            if (g.Players > 0)
+                left += "  ·  " + Hud("ReplayNet", g.Players);   // partie en réseau
             _ui.Text(lx + 14 * _scale, ty, left, txt);
             (float cx, float cy, float cs) = DeleteCross(lx, lw, y, lh);
             _ui.Text(cx - 14 * _scale - _ui.Measure(right), ty, right, muted);
@@ -560,7 +576,7 @@ public sealed partial class OpenFDGame
         float by = ly + n * lh + 10 * _scale;
         string back = L("&Back", "Retour");
         _ui.Text(lx + (lw - _ui.Measure(back)) / 2, by + (lh - _ui.LineHeight) / 2, back, txt);
-        string help = O("HelpLoad");
+        string help = _listReplays ? Hud("HelpReplay") : O("HelpLoad");
         _ui.Rect((_fbW - MathF.Max(lw, _ui.Measure(help) + 32 * _scale)) / 2, by + lh + 14 * _scale, MathF.Max(lw, _ui.Measure(help) + 32 * _scale), _ui.LineHeight * 1.6f, new SN.Vector4(0, 0, 0, 0.7f));
         _ui.Text((_fbW - _ui.Measure(help)) / 2, by + lh + 22 * _scale, help, new SN.Vector4(0.65f, 0.65f, 0.65f, 1));
         _ui.End();

@@ -61,7 +61,7 @@ public sealed partial class OpenFDGame
                 _fpsThirdChosen = true;   // passage doux de la tête à la vue de derrière (FpsCamera)
             return;
         }
-        if (_session == null || _netGame || _map || _cineOn || _ended)
+        if (_session == null || _netGame || _map || _cineOn || _ended || _replay != null)
             return;
         Unit? u = _sel.FirstOrDefault(s => !s.Destroyed && !s.Unconscious);
         if (u == null)
