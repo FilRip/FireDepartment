@@ -1,4 +1,4 @@
-using OpenFD.Fire;
+﻿using OpenFD.Fire;
 using OpenFD.Game;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -118,6 +118,7 @@ public sealed partial class OpenFDGame
             DebugKeys(k);
         HandleArrows(k, dt);
         HandleHeight(k, dt);
+        UpdateFollow(k, dt);
 
         // molette : zoom
         int wheel = m.ScrollWheelValue - _mPrev.ScrollWheelValue;
@@ -186,6 +187,10 @@ public sealed partial class OpenFDGame
             else
                 Log("Débogage : pas de feu à cet endroit");
         }
+        if (pressL && PreviewPress(m.X, m.Y, true))
+            pressL = false;   // aperçu en bas à droite : la vue va sur l'unité
+        if (pressR && PreviewPress(m.X, m.Y, false))
+            pressR = false;
         if (pressL && SelectionPanelPress(m.X, m.Y))
             pressL = false;
         if (pressL && ObjButtonPress(m.X, m.Y))
@@ -308,6 +313,10 @@ public sealed partial class OpenFDGame
             case 'v':
                 _windSockHidden = !_windSockHidden;   // montrer / cacher la manche à air
                 break;
+            case 'p':
+                _settings.Preview = !_settings.Preview;   // montrer / cacher la caméra aperçu (comme dans les options)
+                _settings.Save();
+                break;
             case 'h':
                 _help = !_help;
                 break;
@@ -429,6 +438,7 @@ public sealed partial class OpenFDGame
         }
         if (x == 0 && y == 0)
             return;
+        StopFollow();   // la vue change de place : le suivi caméra s'arrête
         // Maj : défilement plus rapide (options : Gameplay.ArrowShiftSpeed, 4,8 fois par défaut)
         if (k.IsKeyDown(Keys.LeftShift) || k.IsKeyDown(Keys.RightShift))
             dt *= _arrowShift;
@@ -477,6 +487,7 @@ public sealed partial class OpenFDGame
         }
         else
         {
+            StopFollow();   // bouton droit glissé : la vue change de place, le suivi caméra s'arrête
             SN.Vector3 fwd = SN.Vector3.Normalize(new SN.Vector3(MathF.Cos(_yaw), MathF.Sin(_yaw), 0));
             SN.Vector3 right = new SN.Vector3(-fwd.Y, fwd.X, 0);
             float s = _dist * 0.0012f;

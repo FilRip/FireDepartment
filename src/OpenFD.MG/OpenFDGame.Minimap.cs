@@ -1,4 +1,4 @@
-using OpenFD.Fire;
+﻿using OpenFD.Fire;
 using OpenFD.Game;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -271,6 +271,7 @@ public sealed partial class OpenFDGame
 
     private void MiniLook(SN.Vector2 w)
     {
+        StopFollow();
         _target.X = w.X;
         _target.Y = w.Y;
     }

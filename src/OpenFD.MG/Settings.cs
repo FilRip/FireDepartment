@@ -24,6 +24,7 @@ public sealed class Settings
     /// <summary>Réglages du jeu sans place dans le menu : modifiables à la main dans ce fichier.</summary>
     public GameplaySettings Gameplay { get; set; } = new();
     public string Textures { get; set; } = "high";  // high, med, low
+    public bool Preview { get; set; } = true;       // caméra aperçu : petite vue 3D de l'unité choisie, en bas à droite (touche P)
     public bool Shadows { get; set; } = true;       // ombres du soleil (au sol, et sur les objets et unités dans l'ombre du décor)
     public int Antialiasing { get; set; } = 8;      // anticrénelage : 0 (non), 2, 4, 8 échantillons (limité par la carte) ; au démarrage du jeu
     public string Language { get; set; } = "";      // vide : celle des voix installées ; sinon FRA, ENG…

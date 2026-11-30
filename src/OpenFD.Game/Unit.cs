@@ -1,4 +1,4 @@
-using System.Numerics;
+﻿using System.Numerics;
 using OpenFD.Fire;
 using OpenFD.Formats;
 
@@ -131,6 +131,7 @@ public sealed class Unit
     public bool CanRepair;                                // technicien : répare les objets CouldBeRepair
     public UsableObject? UseTarget;                       // objet sur lequel agir (armoire électrique…)
     public float BreakPower = 1;
+    public float DoorBlowSeconds = UnitManager.BlowSeconds;   // durée d'un coup sur une porte : celle de son animation BREAKDOOR
     public Opening? Opening;                              // porte ou fenêtre à casser / ouvrir
     public bool OpeningBreak;
     public float ActionTimer;

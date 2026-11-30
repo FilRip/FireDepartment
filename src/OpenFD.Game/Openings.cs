@@ -1,4 +1,4 @@
-using System.Numerics;
+﻿using System.Numerics;
 using OpenFD.Fire;
 using OpenFD.Formats;
 
@@ -1081,7 +1081,7 @@ public sealed partial class UnitManager
                 return;
             }
             u.Status = $"casse {d.Name} ({d.Life / d.MaxLife:P0})";
-            if (u.ActionTimer < BlowSeconds)
+            if (u.ActionTimer < (d.IsWindow ? BlowSeconds : u.DoorBlowSeconds))
                 return;
             u.ActionTimer = 0;
             d.Life -= d.HitCoef * u.BreakPower * BlowFactor;

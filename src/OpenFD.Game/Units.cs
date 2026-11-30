@@ -1,4 +1,4 @@
-using System.Numerics;
+﻿using System.Numerics;
 using OpenFD.Fire;
 using OpenFD.Formats;
 
@@ -512,6 +512,10 @@ public sealed partial class UnitManager
             SetupWaterTower(u, c);
         u.ClimbSpeed = c.GetFloat("MOVING", "ClimbGrapplinSpeed", c.GetFloat("CAPACITIES_PROPS", "ClimbGrapplinSpeed", 133));
         u.BreakPower = c.GetFloat("CAPACITIES_PROPS", "BreakPower", 1);
+        // un coup par geste de l'animation (sc_break_door : 2,3 s) : la porte tombe en 3 ou 4 gestes, comme dans le jeu
+        if (!vehicle && CharacterRig.AnimTags(c).TryGetValue("BREAKDOOR", out string? doorAnim)
+            && _files.TryRead("Gfx\\Anim\\" + doorAnim + ".anim") is { } doorBytes)
+            u.DoorBlowSeconds = MathF.Max(BlowSeconds, AnimClip.Parse(doorBytes).Duration);
         u.IsAmbulance = vehicle && classRel.Contains("ambulance", StringComparison.OrdinalIgnoreCase);
         if (vehicle)
         {

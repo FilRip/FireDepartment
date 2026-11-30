@@ -1,4 +1,4 @@
-using OpenFD.Fire;
+﻿using OpenFD.Fire;
 using OpenFD.Formats;
 using OpenFD.Game;
 using Microsoft.Xna.Framework;
@@ -537,6 +537,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
                 RenderMap();
             else
             {
+                RenderPreview(time);
                 RenderShadowMap();
                 Render3D(time);
             }
@@ -551,6 +552,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
                 RenderMap();
             else
             {
+                RenderPreview(time);
                 RenderShadowMap();
                 Render3D(time);
             }
@@ -3205,6 +3207,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         _ui.Begin();
         RenderSelectionPanel();
         _ui.End();
+        RenderPreviewHud();
         _ui.Begin();
         RenderObjectives();
         RenderMessages();
@@ -3251,6 +3254,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
             lines.Add(("Espace : pause · 1 2 3 4 : vitesse ×1 ×4 ×16 ×64", muted));
             lines.Add(("Tab : carte / 3D · M : mini-carte · V : manche à air · I : objectifs · Ctrl + D : débogage", muted));
             lines.Add(("S : couper / remettre le son", muted));
+            lines.Add(("P : caméra aperçu · Alt : suivi caméra", muted));
             lines.Add(("Ctrl + A : choisir tous les pompiers · D : mode défense · A : comportement normal", muted));
             lines.Add(("F5 : sauvegarder · F9 : charger la dernière sauvegarde", muted));
             lines.Add(("H : masquer l'aide · Échap : menu des missions", muted));
