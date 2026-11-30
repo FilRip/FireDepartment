@@ -176,6 +176,9 @@ public sealed partial class OpenFDGame
         // désincarcérateur : il met sa pince en place (sc_extricate_init) puis coupe en boucle (EXTRICATE)
         : u.Opening is { Extricate: true } && u.OpeningBreak ? (u.ActionTimer < UnitManager.ExtricateStart ? "@SingleChar\\sc_extricate_init" : "EXTRICATE")
         : u.Opening != null && u.OpeningBreak ? (u.Opening.IsWindow ? "BREAKWINDOW" : "BREAKDOOR")
+        // ouvrir ou fermer une porte à la main : le geste du jeu (ItemChar\ic_open_door_user_$use1…), une fois, devant elle
+        : u.Opening is { Extricate: false, IsObstacle: false } uo && u.ActionTimer > 0
+            && (uo.State == OpeningState.Closed ? uo.UserOpenAnim : uo.UserCloseAnim) is { } useAnim ? "@" + useAnim
         : u.Target != null ? "ATTACKFIRE"
         : u.GoTo != null && u.HealTimer > 0 ? "HEAL"
         : "WAIT1";

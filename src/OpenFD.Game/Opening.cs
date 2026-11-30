@@ -44,6 +44,12 @@ public sealed class Opening
     /// <summary>Portail coulissant : cases sous le bâti, de part et d'autre du passage (caissons des battants) — toujours fermées.</summary>
     public readonly HashSet<int> FrameCells = new();
     public string? OpenAnim, CloseAnim;
+    /// <summary>
+    /// Geste du pompier qui ouvre ou ferme la porte à la main ([LOGICAL_STATE] S02_USER_ANIM « Open », S01_USER_ANIM
+    /// « Close » : ItemChar\ic_open_door_user_$use1…) et sa durée : la porte s'ouvre (ou se ferme) à la fin du geste.
+    /// </summary>
+    public string? UserOpenAnim, UserCloseAnim;
+    public float UserOpenSeconds, UserCloseSeconds;
     public Vector2? Lever;          // mécanisme d'ouverture (repère « mechanism_symbol », les rouages) : l'unité s'y arrête   // animations du modèle (portail coulissant) ; sinon la porte pivote de 90°  // emprise du modèle au sol (clic sur tout le portail)
     public bool Passable => IsWindow || State != OpeningState.Closed;
     public bool LetsSmokeOut => State != OpeningState.Closed;

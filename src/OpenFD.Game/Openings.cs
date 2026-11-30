@@ -117,6 +117,7 @@ public sealed partial class UnitManager
             };
             d.Life = c.GetFloat("DAMAGE", "LifePoints", d.MaxLife);
             d.SoundLabel = c.Get("SOUND", "Label")?.Trim('"', ' ');
+            UserAnims(d, c);
             d.State = InitialState(o) == 1 ? OpeningState.Open : OpeningState.Closed;
             // vie propre à cette ouverture dans la carte (composant A024, lu comme pour les objets explosifs) : 0 = déjà cassée
             // au départ (Factory : window_break_villa2153… ; le jeu les montre brisées dès le début)
@@ -1105,7 +1106,9 @@ public sealed partial class UnitManager
         else
         {
             u.Status = d.State == OpeningState.Closed ? $"ouvre {d.Name}" : $"ferme {d.Name}";
-            if (u.ActionTimer < UseSeconds)
+            // le temps du geste du pompier (animation du jeu), sinon UseSeconds
+            float need = d.State == OpeningState.Closed ? d.UserOpenSeconds : d.UserCloseSeconds;
+            if (u.ActionTimer < (need > 0 ? need : UseSeconds))
                 return;
             d.State = d.State == OpeningState.Closed ? OpeningState.Open : OpeningState.Closed;
             Log.Add($"{_s.Time,6:0} s : {d.Name} {(d.State == OpeningState.Open ? "ouverte" : "fermée")}");
@@ -1115,6 +1118,34 @@ public sealed partial class UnitManager
             u.Opening = null;
             u.Status = "attend les ordres";
             RefreshDoorCells();
+        }
+    }
+
+    /// <summary>
+    /// Gestes du pompier pour ouvrir et fermer cette porte : états logiques de sa classe nommés « Open » et « Close »
+    /// ([LOGICAL_STATE] Snn__NAME), animation Snn_USER_ANIM et sa durée (Gfx\Anim\….anim).
+    /// </summary>
+    private void UserAnims(Opening d, ClassFile c)
+    {
+        for (int k = 1; k <= 9; k++)
+        {
+            string? name = c.Get("LOGICAL_STATE", $"S{k:00}__NAME")?.Trim('"', ' ');
+            if (string.IsNullOrEmpty(name))
+                break;
+            string? anim = c.Get("LOGICAL_STATE", $"S{k:00}_USER_ANIM")?.Trim('"', ' ').Replace('/', '\\');
+            if (string.IsNullOrEmpty(anim) || _files.TryRead("Gfx\\Anim\\" + anim + ".anim") is not { } bytes)
+                continue;
+            float seconds = AnimClip.Parse(bytes).Duration;
+            if (name.Equals("Open", StringComparison.OrdinalIgnoreCase))
+            {
+                d.UserOpenAnim = anim;
+                d.UserOpenSeconds = seconds;
+            }
+            else if (name.Equals("Close", StringComparison.OrdinalIgnoreCase))
+            {
+                d.UserCloseAnim = anim;
+                d.UserCloseSeconds = seconds;
+            }
         }
     }
 }
