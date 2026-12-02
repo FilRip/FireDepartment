@@ -338,7 +338,7 @@ public sealed partial class OpenFDGame
         List<MissionHost.Objective> owners = new List<MissionHost.Objective>();   // objectif de chaque ligne (clic : la caméra y va)
         foreach (MissionHost.Objective o in h.Objectives)
         {
-            SN.Vector4 col = o.Status == 2 ? new SN.Vector4(0.45f, 0.95f, 0.45f, 1) : o.Status == 0 ? new SN.Vector4(1f, 0.4f, 0.35f, 1) : new SN.Vector4(0.98f, 0.92f, 0.45f, 1);
+            SN.Vector4 col = o.Status == 2 ? new SN.Vector4(0.45f, 0.95f, 0.45f, 1) : o.Status == 3 ? new SN.Vector4(1f, 0.4f, 0.35f, 1) : new SN.Vector4(0.98f, 0.92f, 0.45f, 1);
             float? frac = o.Progress && o.Status == 1 ? Math.Clamp((o.Value - o.Min) / MathF.Max(1e-3f, o.Max - o.Min), 0, 1) : null;
             List<string> lines = Wrap(_loc.Get(o.Text), maxW - 2 * pad - gap, _scale);
             for (int k = 0; k < lines.Count; k++)

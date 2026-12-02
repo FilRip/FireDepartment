@@ -564,13 +564,66 @@ public sealed class PathFind
                     return false;
                 // entre deux pièces (zones B différentes) : pas une pente du terrain dehors
                 int za = g.ZoneB[g.Index(x - dx, y - dy)], zb = g.ZoneB[g.Index(x + dx, y + dy)];
-                if (za == 0 || zb == 0 || za == zb)
-                    return false;
                 if (a > b)
                     (a2, a, b, b2) = (b2, b, a, a2);   // toujours en montant : a2, a, h, b, b2
-                return Rise(a, h) && Rise(h, b) && (Rise(b, b2) || Rise(a2, a));
+                if (za == 0 || zb == 0 || za == zb)
+                {
+                    // ses voisines en zone B 0 : un vrai escalier seulement, quatre marches de suite au moins, cette case
+                    // comprise, d'une pièce en bas à une autre pièce en haut (TMI, salles du réacteur : l'escalier de 4 m
+                    // à 7,9 m qui monte de la salle à la passerelle des ingénieurs ; ses marches sont en zone B 0)
+                    return FlightBetweenRooms(x, y, dx, dy);
+                }
+                // (ou la dernière marche d'un escalier qui monte d'une pièce à l'autre : TMI, le haut de l'escalier du réacteur,
+                // entre la marche et la passerelle, qu'une fenêtre proche fermait à pied)
+                return (Rise(a, h) && Rise(h, b) && (Rise(b, b2) || Rise(a2, a))) || FlightBetweenRooms(x, y, dx, dy);
             }
             return Slope(1, 0) || Slope(0, 1);
+        }
+        // marches de suite depuis (x, y) dans le sens (dx, dy), chacune de 40 cm à 1,1 m (la dernière d'un escalier est
+        // parfois plus basse que les autres), toujours dans le même sens ; puis, sur le palier (même hauteur, 2 cases au
+        // plus), la première pièce trouvée (zone B, 0 s'il n'y en a pas)
+        (int steps, int sign, int room, float end) Flight(int x, int y, int dx, int dy)
+        {
+            // les marches dans la même zone A que la case (un même bâtiment)
+            int za0 = g.ZoneA[g.Index(x, y)];
+            float H(int cx, int cy) => g.Inside(cx, cy) && g.ZoneA[g.Index(cx, cy)] != 0 ? g.GroundHeight[g.Index(cx, cy)] : float.NaN;
+            int n = 0, sign = 0, k = 1;
+            float h = H(x, y);
+            for (; k <= 8; k++)
+            {
+                float next = H(x + dx * k, y + dy * k);
+                if (float.IsNaN(next) || g.ZoneA[g.Index(x + dx * k, y + dy * k)] != za0)
+                    break;
+                float d = next - h;
+                int s = MathF.Sign(d);
+                if (MathF.Abs(d) < 40 || MathF.Abs(d) > 110 || (sign != 0 && s != sign))
+                    break;
+                sign = s;
+                n++;
+                h = next;
+            }
+            // la pièce au bout : la case d'arrêt ou les deux suivantes, au niveau de la dernière marche
+            for (int e = 0; e < 3; e++, k++)
+            {
+                float hh = H(x + dx * k, y + dy * k);
+                if (float.IsNaN(hh) || MathF.Abs(hh - h) >= 40)
+                    break;
+                int zb = g.ZoneB[g.Index(x + dx * k, y + dy * k)];
+                if (zb != 0)
+                    return (n, sign, zb, h);
+            }
+            return (n, sign, 0, h);
+        }
+        // escalier en zone B 0 qui relie deux pièces d'un même bâtiment : 4 marches au moins en tout (en montant d'un côté,
+        // en descendant de l'autre), une pièce en bas, une autre pièce en haut, un étage au moins (3 m) entre les deux ;
+        // une pente du terrain ou une rampe dehors n'en est pas un
+        bool FlightBetweenRooms(int x, int y, int dx, int dy)
+        {
+            (int n1, int s1, int r1, float e1) = Flight(x, y, dx, dy);
+            (int n2, int s2, int r2, float e2) = Flight(x, y, -dx, -dy);
+            if (n1 + n2 < 4 || (n1 > 0 && n2 > 0 && s1 == s2))
+                return false;
+            return r1 != 0 && r2 != 0 && r1 != r2 && MathF.Abs(e1 - e2) >= 300;
         }
         HashSet<int> walkways = Walkways(g);
         int m = 0;

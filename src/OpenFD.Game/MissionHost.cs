@@ -53,7 +53,7 @@ public sealed class MissionHost : IScriptHost
         public required string Text { get; init; }      // clé de traduction (« &Bank_Obj1 »)
         public bool Progress;                            // objectif chiffré (LEV_AddObjectiveProgress)
         public float Value, Min, Max;
-        public int Status = 1;                           // 1 en cours, 2 réussi, 0 échoué
+        public int Status = 1;                           // 1 en cours, 2 réussi, 3 échoué (comme le jeu : TMI teste « == 3 »)
         public readonly List<(float x, float y)> Positions = new();
     }
     public List<Objective> Objectives { get; } = new();
@@ -507,7 +507,7 @@ public sealed class MissionHost : IScriptHost
             case "LEV_VALIDATEOBJECTIVE":
                 if (Obj(V(0).AsInt) is { } ov && ov.Status == 1)
                 {
-                    ov.Status = V(1).AsInt != 0 ? 2 : 0;
+                    ov.Status = V(1).AsInt != 0 ? 2 : 3;
                     ObjectiveEvents.Add((ov.Text, ov.Status == 2));
                 }
                 return Value.Zero;
