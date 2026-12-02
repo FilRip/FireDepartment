@@ -918,9 +918,44 @@ public sealed partial class OpenFDGame
             Log(n > 0 ? $"{n} unité(s) envoyée(s) sur {fire.Name}" : "Ces unités ne peuvent pas éteindre un feu");
             return;
         }
+        // icône verte d'un escalier : tous les pompiers choisis y vont et le prennent (pas de dispersion en cercle autour)
+        if (StairIconAt(x, y) is { } stair)
+        {
+            foreach (Unit u in _sel.Where(u => !u.IsVehicle))
+                if (!DoOrder(u, stair))
+                    Log($"{UnitLabel(u)} : {u.Status}");
+            return;
+        }
         if (Ground(x, y) is not { } g)
             return;
         MoveSelection(g);
+    }
+
+    /// <summary>
+    /// Icône d'escalier visée par le curseur : la plus proche à l'écran (à moins de 45 pixels de son centre, un peu au-dessus
+    /// du plancher, où elle est dessinée), sinon celle près du point du sol visé. Rend la position de l'icône.
+    /// </summary>
+    private SN.Vector2? StairIconAt(double x, double y)
+    {
+        if (_session == null)
+            return null;
+        SN.Vector2? best = null;
+        float bd = Tol(45);
+        foreach (SN.Vector3 e in _session.Units.UsableTeleportEnds())
+        {
+            // l'icône (et son pied) : le clic peut tomber sur l'une ou l'autre selon l'angle de la caméra
+            foreach (float up in new[] { 0f, 60f })
+                if (Project(e + new SN.Vector3(0, 0, up)) is { } s && SN.Vector2.Distance(s, new SN.Vector2((float)x, (float)y)) < bd)
+                {
+                    bd = SN.Vector2.Distance(s, new SN.Vector2((float)x, (float)y));
+                    best = new SN.Vector2(e.X, e.Y);
+                }
+        }
+        if (best != null)
+            return best;
+        if (Ground(x, y) is { } p && _session.Units.TeleportEndNear(p))
+            return p;
+        return null;
     }
 
     /// <summary>Ordre refusé : ces pompiers portent un civil sur leur dos (voix « VOCAL_CARRYING_VICTIM »).</summary>
@@ -1448,7 +1483,7 @@ public sealed partial class OpenFDGame
             want = Cur.Ladder;      // fenêtre d'étage : dresser l'échelle
         else if (_sel.Any(u => u.IsAerial && !u.Destroyed) && (CivilianAt(x, y) is { } lc ? (walkers.Count == 0 ? LedgeTruck(new SN.Vector2(lc.Position.X, lc.Position.Y)) : null) : Ground(x, y) is { } lp ? LedgeTruck(lp) : null) != null)
             want = Cur.Ladder;      // haut lieu sans fenêtre : dresser l'échelle
-        else if (walkers.Count > 0 && Ground(x, y) is { } stairAt && _session.Units.TeleportEndNear(stairAt))
+        else if (walkers.Count > 0 && StairIconAt(x, y) != null)
             want = Cur.Enter;       // icône d'escalier : y entrer (il ressort par l'autre)
         else if (walkers.Count == 0)
             want = UnitAt(x, y) != null ? Cur.Unit : Cur.Normal;

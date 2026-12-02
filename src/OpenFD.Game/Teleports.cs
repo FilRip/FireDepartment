@@ -206,8 +206,56 @@ public sealed partial class UnitManager
     /// <summary>Vitesse dans un escalier extérieur (unités par seconde, le long de la volée).</summary>
     private const float StairsWalkSpeed = 180f;
 
+    /// <summary>Distance (au sol) en dessous de laquelle un clic vise l'icône d'un escalier.</summary>
+    public const float StairClickRadius = 180f;
+
     /// <summary>Icône d'un escalier utilisable sous ce point (curseur « entrer »).</summary>
-    public bool TeleportEndNear(Vector2 p) => Teleports.Any(t => TeleportUsable(t) && (Vector2.Distance(p, t.EndA) < 130 || Vector2.Distance(p, t.EndB) < 130));
+    public bool TeleportEndNear(Vector2 p) => StairEndNear(p) != null;
+
+    /// <summary>Icônes des escaliers utilisables (position, hauteur de leur plancher) : le curseur les vise à l'écran.</summary>
+    public IEnumerable<Vector3> UsableTeleportEnds()
+    {
+        foreach (Teleport t in Teleports.Where(TeleportUsable))
+        {
+            yield return new Vector3(t.EndA, t.HeightA);
+            if (!t.Fake)
+                yield return new Vector3(t.EndB, t.HeightB);
+        }
+    }
+
+    /// <summary>Bout d'escalier utilisable le plus proche de ce point (à moins de StairClickRadius) : l'escalier, et vrai pour le bout A.</summary>
+    private (Teleport t, bool a)? StairEndNear(Vector2 p)
+    {
+        (Teleport t, bool a)? best = null;
+        float bd = StairClickRadius;
+        foreach (Teleport t in Teleports.Where(TeleportUsable))
+        {
+            float da = Vector2.Distance(p, t.EndA), db = t.Fake ? float.MaxValue : Vector2.Distance(p, t.EndB);
+            if (da < bd)
+            {
+                bd = da;
+                best = (t, true);
+            }
+            if (db < bd)
+            {
+                bd = db;
+                best = (t, false);
+            }
+        }
+        return best;
+    }
+
+    /// <summary>
+    /// Ordre donné sur (ou près de) l'icône d'un escalier : la case d'entrée de ce bout, où le chemin doit finir pour que
+    /// le pompier entre (sinon il s'arrête à côté de l'icône, sur la case libre la plus proche du clic). Null : pas un escalier.
+    /// </summary>
+    private Vector2? StairEntry(Unit u, Vector2 dest)
+    {
+        if (u.IsVehicle || _s.Grid is not { } g || StairEndNear(dest) is not { } e)
+            return null;
+        int cell = e.a ? e.t.CellA : e.t.CellB;
+        return cell >= 0 ? CellCenter(g, cell) : null;
+    }
 
     /// <summary>ENT_ActivateTeleport(escalier, 1/0) (Tutorial).</summary>
     public void ActivateTeleport(long id, bool on)
@@ -296,6 +344,9 @@ public sealed partial class UnitManager
         if (u.IsVehicle || _s.Grid is not { } g)
             return;
         int cell = CellIndex(g, dest);
+        // clic près de l'icône (pas forcément sur sa case) : le bout le plus proche
+        if (StairEndNear(dest) is { } near)
+            cell = near.a ? near.t.CellA : near.t.CellB;
         foreach (Teleport t in Teleports.Where(TeleportUsable))
         {
             if (t.Fake)

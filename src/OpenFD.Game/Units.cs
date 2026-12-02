@@ -823,7 +823,8 @@ public sealed partial class UnitManager
         Vector2 from = u.OnLadder != null ? LadderExit(u, Walkable(dest)) : u.Stairs != null ? u.StairsTo : new Vector2(u.Position.X, u.Position.Y);
         try
         {
-            List<Vector2> path = FindPath(from, Walkable(dest), out partial);
+            // ordre près de l'icône d'un escalier : le chemin finit sur sa case d'entrée (il y entre, quel que soit le côté d'où il arrive)
+            List<Vector2> path = FindPath(from, StairEntry(u, dest) ?? Walkable(dest), out partial);
             foreach (Vector2 p in path)
                 u.Path.Enqueue(p);
             u.PathDrops = Paths.LastPathDrops;
