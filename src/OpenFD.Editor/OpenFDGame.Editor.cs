@@ -587,7 +587,7 @@ public sealed partial class OpenFDGame
     private void EdInterface()
     {
         // une fenêtre de question (ou celle des casernes) ouverte : le reste de l'interface ne reçoit rien
-        bool press = _edPressL;
+        bool press = _edPressL, pressR = _edPressR;
         int wheel = _edWheel;
         if (_edDialog != null || _edStOpen)
         {
@@ -607,6 +607,7 @@ public sealed partial class OpenFDGame
         if (_edStOpen && _edDialog == null)
         {
             _edPressL = press;
+            _edPressR = pressR && _edPopup == null;   // clic droit : liste des agents d'un pompier
             _edWheel = wheel;
             // liste ouverte depuis la fenêtre (choix d'une caserne du jeu) : elle reçoit les clics et passe par-dessus
             bool popup = _edPopup != null;

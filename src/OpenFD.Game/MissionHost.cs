@@ -171,7 +171,7 @@ public sealed class MissionHost : IScriptHost
     /// ENT_SetVisibility : le groupe lui-même (comme avant), et, pour un groupe du niveau, chacun de ses objets du décor
     /// (sous-groupes compris) ; un groupe créé par le script : ses membres ; l'entité seule sinon.
     /// </summary>
-    private IEnumerable<long> VisibilityMembers(long id)
+    private IEnumerable<long> VisibilityMembers(long id, bool show = false)
     {
         if (_groups.ContainsKey(id))
             return Members(id);
@@ -192,6 +192,8 @@ public sealed class MissionHost : IScriptHost
                     all.Add(m);   // seulement les objets du décor : les unités et les civils d'un groupe restent comme avant
                 else if (mo.Kind == EntityKind.FireVehicle && Units?.ById(m) == null)
                     all.Add(m);   // véhicule factice (poste de soins, dévidoir) : Subway, groupes « Ravit_3 », « Ravit_4 »
+                else if (show && mo.Kind == EntityKind.Civilian)
+                    all.Add(m);   // civil caché au départ, montré avec son groupe (TMI : « civils », les ingénieurs du réacteur)
             }
         return all;
     }
@@ -574,7 +576,7 @@ public sealed class MissionHost : IScriptHost
                 return Value.Zero;
             case "ENT_SETVISIBILITY":
                 // un groupe du niveau (Street : « CCTrash », les débris du tramway renversé) : chacun de ses membres
-                foreach (long id in VisibilityMembers(V(0).AsInt))
+                foreach (long id in VisibilityMembers(V(0).AsInt, V(1).AsInt != 0))
                     if (Units?.ById(id) is { } vu)
                         Units.SetUnitVisible(vu, V(1).AsInt != 0);   // (hélicoptère : il atterrit ou repart, voir Helicopters.cs)
                     else if (Units?.CivilianById(id) is { } vc)

@@ -405,6 +405,18 @@ public sealed class PathFind
         if (Blocked.Length != g.Width * g.Height)
             Blocked = new bool[g.Width * g.Height];
         HashSet<int> doorCells = new HashSet<int>(openings.SelectMany(d => d.Cells));
+        // seuil d'une porte dans un mur épais (TMI, le poste médical : la case devant la porte, côté rue, est entre les deux
+        // pans du mur, hauts des deux côtés) : c'est le passage de la porte, pas une cloison. Les voisines d'une porte à
+        // hauteur de marche ne sont jamais fermées par la règle des cloisons ; un mur, lui, est bien plus haut que le seuil.
+        foreach (Opening d in openings.Where(d => !d.IsWindow))
+            foreach (int c in d.Cells)
+            {
+                int cx = c % g.Width, cy = c / g.Width;
+                foreach ((int dx, int dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+                    if (g.Inside(cx + dx, cy + dy) && g.ZoneA[g.Index(cx + dx, cy + dy)] != 0
+                        && MathF.Abs(g.GroundHeight[g.Index(cx + dx, cy + dy)] - g.GroundHeight[c]) <= MaxStep)
+                        doorCells.Add(g.Index(cx + dx, cy + dy));
+            }
         WindowCell = new bool[g.Width * g.Height];
         _windowOf = new int[g.Width * g.Height];
         Dictionary<Opening, int> slot = new Dictionary<Opening, int>();
