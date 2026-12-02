@@ -1,3 +1,4 @@
 FD3.zip filter=lfs diff=lfs merge=lfs -text
 FD1[[:space:]]missions.zip filter=lfs diff=lfs merge=lfs -text
 FD2.zip filter=lfs diff=lfs merge=lfs -text
+FD3_Localization.zip filter=lfs diff=lfs merge=lfs -text
