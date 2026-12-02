@@ -179,6 +179,27 @@ public sealed partial class UnitManager
     }
 
     /// <summary>
+    /// Fenêtre d'étage tout près d'un point visé à son niveau (balcon devant une porte-fenêtre, appui) : la plus proche, à
+    /// 2,6 m au plus. Le camion échelle y dresse son échelle plutôt que contre le bord du balcon, juste à côté. null : aucune.
+    /// </summary>
+    public Opening? HighWindowNear(Vector2 p)
+    {
+        float h = Ground(p);
+        Opening? best = null;
+        float bd = 260;
+        foreach (Opening o in Openings.Where(o => o.IsWindow && o.Model != null && o.Center.Z > h - 50 && o.Center.Z < h + 350))
+        {
+            float d = Vector2.Distance(p, new Vector2(o.Center.X, o.Center.Y));
+            if (d < bd && IsHighWindow(o))
+            {
+                bd = d;
+                best = o;
+            }
+        }
+        return best;
+    }
+
+    /// <summary>
     /// « Fenêtre » sans modèle posée au bord d'un haut lieu (FindLedge), pour y dresser l'échelle : ouverte, on y monte et on
     /// en descend comme par une fenêtre. La même pour un même bord (son numéro vient de la case). null : pas de bord ici.
     /// </summary>

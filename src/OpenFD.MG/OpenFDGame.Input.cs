@@ -882,6 +882,13 @@ public sealed partial class OpenFDGame
         // haut lieu sans fenêtre (le haut des gradins de Stadium) : le camion échelle choisi y dresse son échelle
         if (Ground(x, y) is { } lg && LedgeTruck(lg) is { } lt)
         {
+            // clic sur le balcon ou l'appui d'une fenêtre d'étage (à côté de son centre) : l'échelle va devant la fenêtre
+            if (_session.Units.HighWindowNear(lg) is { } near)
+            {
+                DoLadder(lt, near);
+                Log($"{UnitLabel(lt)} : {lt.Status}");
+                return;
+            }
             DoLedge(lt, lg);
             Log($"{UnitLabel(lt)} : {lt.Status}");
             return;
@@ -1220,7 +1227,10 @@ public sealed partial class OpenFDGame
         SN.Vector2 m = new SN.Vector2(sx, sy);
         Opening? best = null;
         float bd = Tol(26);
-        foreach (Opening o in _session.Units.Openings.Where(o => (o.State != OpeningState.Broken || _session.Units.LadderAt(o) != null) && (o.OnGround || o.IsWindow) && ShownOpening(o)))
+        // fenêtre d'étage déjà cassée : le camion échelle choisi peut encore y dresser son échelle
+        bool aerial = _sel.Any(u => u.IsAerial && !u.Destroyed);
+        foreach (Opening o in _session.Units.Openings.Where(o => (o.State != OpeningState.Broken || _session.Units.LadderAt(o) != null
+            || (aerial && o.IsWindow && o.Model != null && _session.Units.IsHighWindow(o))) && (o.OnGround || o.IsWindow) && ShownOpening(o)))
         {
             if (Project(o.Center - new SN.Vector3(0, 0, 90)) is not { } a || Project(o.Center + new SN.Vector3(0, 0, 90)) is not { } b)
                 continue;

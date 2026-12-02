@@ -701,6 +701,10 @@ public sealed partial class UnitManager
         {
             List<Vector2> pts = new List<Vector2> { new(u.Position.X, u.Position.Y) };
             pts.AddRange(u.Path);
+            // scout en route vers le grappin : le trait par-dessus le mur n'est pas à refaire, il est remis au bout
+            Vector2? climb = PendingClimb(u);
+            if (climb != null)
+                pts.RemoveAt(pts.Count - 1);
             bool crosses = false;
             for (int i = 0; i + 1 < pts.Count && !crosses; i++)
                 crosses = !LineFree(pts[i], pts[i + 1], ignoreFire: true);
@@ -711,6 +715,8 @@ public sealed partial class UnitManager
             u.Path.Clear();
             foreach (Vector2 p in path)
                 u.Path.Enqueue(p);
+            if (climb is Vector2 over)
+                u.Path.Enqueue(over);
         }
     }
 
@@ -1153,7 +1159,11 @@ public sealed partial class UnitManager
     /// </summary>
     private bool Repath(Unit u, Vector2 step)
     {
-        Vector2 goal = u.Path.Last();
+        // scout en route vers le grappin : le chemin est refait jusqu'au pied du mur, et le passage remis au bout
+        Vector2? climb = PendingClimb(u);
+        Vector2 goal = climb != null && u.Path.Count >= 2 ? u.Path.ElementAt(u.Path.Count - 2) : u.Path.Last();
+        if (climb != null && u.Path.Count < 2)
+            climb = null;
         Vector2 next = u.Path.Peek();
         Vector2 here = new Vector2(u.Position.X, u.Position.Y);
         bool again = u.RepathStep >= _s.Steps - 1;
@@ -1168,8 +1178,12 @@ public sealed partial class UnitManager
             {
                 List<Vector2> path = FindPath(here, goal, out bool partial);
                 if (!partial && !Paths.LastPathDrops)
+                {
                     foreach (Vector2 q in path)
                         u.Path.Enqueue(q);
+                    if (climb is Vector2 over)
+                        u.Path.Enqueue(over);
+                }
             }
             finally
             {

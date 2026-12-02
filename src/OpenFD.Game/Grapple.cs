@@ -141,6 +141,28 @@ public sealed partial class UnitManager
         return true;
     }
 
+    /// <summary>
+    /// Scout en route vers un passage au grappin : le dernier trait de son chemin passe par-dessus le mur (GrappleOver). Ce
+    /// point (de l'autre côté) est rendu ; le reste du chemin peut être refait sans lui, puis il y est remis. Sinon (chemin
+    /// refait jusqu'à lui sans le grappin) il n'irait que jusqu'au pied du mur et s'y arrêterait.
+    /// </summary>
+    private Vector2? PendingClimb(Unit u)
+    {
+        if (!u.CanGrapple || u.Path.Count == 0 || _s.Grid is not { } g || Grapples.Count == 0)
+            return null;
+        Vector2 last = u.Path.Last();
+        Vector2 before = u.Path.Count >= 2 ? u.Path.ElementAt(u.Path.Count - 2) : new Vector2(u.Position.X, u.Position.Y);
+        float len = Vector2.Distance(before, last);
+        for (float s = 0; s <= len; s += 20)
+        {
+            Vector2 q = len > 0 ? Vector2.Lerp(before, last, s / len) : last;
+            (int qx, int qy) = g.CellOf(new Vector3(q, 0));
+            if (g.Inside(qx, qy) && IsGrappleCell(g.Index(qx, qy)))
+                return last;
+        }
+        return null;
+    }
+
     /// <summary>Ordre du joueur sur la flèche du grappin : le scout va au pied du mur, de son côté, puis passe de l'autre.</summary>
     public bool GrappleOver(Unit u, GrapplePoint gp)
     {
