@@ -9,6 +9,8 @@ namespace OpenFD.MG;
 // briefing de la mission, joué une fois la mission chargée (avant qu'elle commence) : Data\Video\<mission>_briefing.bik (nom donné par VIDEOFEEDFILE du fichier .mis), avec ses
 // sous-titres (<même nom>.subtitle : début et fin en millisecondes, puis la clé du texte dans MISSION_xxx.loc) et la voix
 // de chaque sous-titre (<clé>.wav, voix de la langue choisie d'abord). Échap : passer et commencer la mission.
+// Sans vidéo de briefing : les vidéos <mission>1.mpg, <mission>2.mpg… (nom court de la mission, numéros à la suite depuis 1)
+// passent l'une après l'autre, dans l'ordre, puis la mission commence.
 public sealed partial class OpenFDGame
 {
     private VideoScreen? _briefing;
@@ -16,6 +18,10 @@ public sealed partial class OpenFDGame
     private int _briefNext;
     private (string dir, string difficulty)? _briefGo;
     private bool _briefFrozen;   // essais (captures) : la vidéo reste sur l'image choisie
+    // vidéos suivantes du briefing (<mission>2.mpg, <mission>3.mpg…), jouées à la fin de la vidéo en cours
+    private readonly Queue<string> _briefQueue = new();
+    // les lignes jaunes ont déjà été écrites pendant une vidéo précédente : elles restent affichées en entier
+    private bool _briefAllTyped;
     // cadres d'informations à droite de la vidéo : titre (blanc) et lignes (jaune)
     private readonly List<(string title, List<string> lines)> _briefInfo = new();
     // les lignes jaunes s'écrivent lettre par lettre, cadre après cadre, avec le son UI_BRIEFING_TEXT_DISPLAY ; tout est
@@ -25,7 +31,7 @@ public sealed partial class OpenFDGame
     private int _briefChars;                  // nombre de lettres des lignes jaunes
 
     /// <summary>Nombre de lettres jaunes déjà écrites, au temps t du briefing.</summary>
-    private int BriefTyped(double t) => (int)Math.Min(_briefChars, t * MathF.Max(BriefTypeRate, _briefChars / BriefTypeMax));
+    private int BriefTyped(double t) => _briefAllTyped ? _briefChars : (int)Math.Min(_briefChars, t * MathF.Max(BriefTypeRate, _briefChars / BriefTypeMax));
 
     /// <summary>
     /// Informations du briefing, tirées du fichier .mis ([BRIEFING] OBJECTIVEn, LocationDatan, FireTypen, SpecificHazardn ;
@@ -173,20 +179,66 @@ public sealed partial class OpenFDGame
         else
             BeginMission(dir, difficulty);
         _audio?.StopAll();
-        string? path = BriefingPath(video ?? dir + "_briefing", dir);
-        if (path == null || Environment.GetEnvironmentVariable("FD3_SANS_BRIEFING") != null)
+        _briefQueue.Clear();
+        _briefAllTyped = false;
+        if (Environment.GetEnvironmentVariable("FD3_SANS_BRIEFING") != null)
         {
             FinishBriefing(dir, difficulty);
             return;
         }
-        _briefing = VideoScreen.Open(GraphicsDevice, path, false, VideoVolume);
-        if (_briefing == null)
+        // la vidéo de briefing, sinon la suite <mission>1.mpg, <mission>2.mpg…
+        string? path = BriefingPath(video ?? dir + "_briefing", dir);
+        if (path != null)
+            _briefQueue.Enqueue(path);
+        else
+            foreach (string p in BriefingSequence(dir))
+                _briefQueue.Enqueue(p);
+        if (!OpenNextBriefingVideo())
         {
             FinishBriefing(dir, difficulty);
             return;
         }
         _briefGo = (dir, difficulty);
         LoadBriefingInfo(dir);
+    }
+
+    /// <summary>Ouvre la vidéo suivante de la file du briefing (et ses sous-titres) ; false s'il n'y en a plus.</summary>
+    private bool OpenNextBriefingVideo()
+    {
+        while (_briefQueue.Count > 0)
+        {
+            string path = _briefQueue.Dequeue();
+            _briefing = VideoScreen.Open(GraphicsDevice, path, false, VideoVolume);
+            if (_briefing == null)
+                continue;
+            LoadBriefingSubtitles(path);
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Vidéos <mission>1.mpg, <mission>2.mpg… de Data\Video (nom court de la mission), dans l'ordre ; la suite s'arrête
+    /// au premier numéro manquant.
+    /// </summary>
+    private List<string> BriefingSequence(string dir)
+    {
+        List<string> list = new List<string>();
+        for (int i = 1; i < 100; i++)
+        {
+            string? p = VideoPath(dir + i + ".mpg");
+            if (p == null)
+                break;
+            list.Add(p);
+        }
+        if (list.Count > 0)
+            Console.WriteLine($"Briefing : {list.Count} vidéo(s) {dir}1 à {dir}{list.Count}, à la suite");
+        return list;
+    }
+
+    /// <summary>Sous-titres d'une vidéo de briefing (<même nom>.subtitle), s'il y en a.</summary>
+    private void LoadBriefingSubtitles(string path)
+    {
         _briefSubs.Clear();
         _briefNext = 0;
         string subtitles = Path.ChangeExtension(path, ".subtitle");
@@ -279,6 +331,14 @@ public sealed partial class OpenFDGame
             return true;
         _briefing.Dispose();
         _briefing = null;
+        // vidéo suivante de la suite (Échap passe tout le briefing)
+        if (!skip)
+        {
+            _briefAllTyped = true;
+            if (OpenNextBriefingVideo())
+                return true;
+        }
+        _briefQueue.Clear();
         _audio?.StopAll();
         if (_briefGo is { } go)
         {

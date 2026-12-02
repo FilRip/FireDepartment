@@ -67,7 +67,18 @@ public sealed partial class OpenFDGame
     private string? VideoPath(string name)
     {
         string? dir = Directory.Exists(_files.DataDir) ? Directory.EnumerateDirectories(_files.DataDir).FirstOrDefault(d => Path.GetFileName(d).Equals("Video", StringComparison.OrdinalIgnoreCase)) : null;
-        return dir == null ? null : Directory.EnumerateFiles(dir).FirstOrDefault(f => Path.GetFileName(f).Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (dir == null)
+            return null;
+        string? found = Directory.EnumerateFiles(dir).FirstOrDefault(f => Path.GetFileName(f).Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (found != null)
+            return found;
+        // même vidéo dans l'autre format : .mpg (MPEG-1, lu par OpenFD.Mpeg) à la place d'un .bik, ou l'inverse
+        string ext = Path.GetExtension(name);
+        string? other = ext.Equals(".bik", StringComparison.OrdinalIgnoreCase) ? ".mpg" : ext.Equals(".mpg", StringComparison.OrdinalIgnoreCase) ? ".bik" : null;
+        if (other == null)
+            return null;
+        string alt = Path.ChangeExtension(name, other);
+        return Directory.EnumerateFiles(dir).FirstOrDefault(f => Path.GetFileName(f).Equals(alt, StringComparison.OrdinalIgnoreCase));
     }
 
     private float VideoVolume => _muted ? 0 : Math.Clamp(_settings.Volume, 0, 100) / 100f;

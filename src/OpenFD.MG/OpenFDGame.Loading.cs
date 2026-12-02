@@ -54,6 +54,33 @@ public sealed partial class OpenFDGame
         }
     }
 
+    /// <summary>
+    /// Image de chargement d'une mission sans image dans campaign.ini (« Autres missions ») : Overlay\Textures\
+    /// BACKGROUND_LOADING_&lt;mission&gt;_800.png (nom court de la mission, sans tenir compte des majuscules), sinon une image
+    /// dont le nom finit par _&lt;mission&gt;_800.png (BACKGROUND_LOADING_FRA_PARIS_800.png pour « Paris »). null : aucune.
+    /// </summary>
+    private Texture2D? MissionLoadingImage(string mission)
+    {
+        if (string.IsNullOrEmpty(mission))
+            return null;
+        string exact = $"BACKGROUND_LOADING_{mission}_800.png";
+        string? name = null;
+        try
+        {
+            string dir = CasePath.Combine(_files.DataDir, "Overlay", "Textures");
+            if (Directory.Exists(dir))
+            {
+                List<string> files = Directory.EnumerateFiles(dir, "BACKGROUND_LOADING_*_800.png", CasePath.NoCase).Select(f => Path.GetFileName(f)).ToList();
+                name = files.FirstOrDefault(f => f.Equals(exact, StringComparison.OrdinalIgnoreCase))
+                    ?? files.FirstOrDefault(f => f.EndsWith($"_{mission}_800.png", StringComparison.OrdinalIgnoreCase));
+            }
+        }
+        catch
+        {
+        }
+        return name != null ? OverlayTexture(name) : null;
+    }
+
     /// <summary>Écran de chargement : dessiné et affiché tout de suite (le chargement bloque la boucle du jeu).</summary>
     private void Status(string text, float progress = -1)
     {
@@ -79,7 +106,9 @@ public sealed partial class OpenFDGame
         float ox = (_fbW - 800 * s) / 2, oy = (_fbH - 600 * s) / 2;
         (float x, float y, float w, float h) Box(Rectangle r) => (ox + r.X * s, oy + r.Y * s, r.Width * s, r.Height * s);
         LoadingHint? hint = HintOf(_mission);
-        if (hint?.Image != null && OverlayTexture(hint.Image + ".png") is { } img)
+        Texture2D? img = hint?.Image != null ? OverlayTexture(hint.Image + ".png") : null;
+        img ??= MissionLoadingImage(_mission);
+        if (img != null)
             _ui.Image(img, ox, oy, 800 * s, 600 * s, SN.Vector4.One);
         SN.Vector4 white = new(0.95f, 0.95f, 0.93f, 1);
         if (hint?.TitleKey != null)

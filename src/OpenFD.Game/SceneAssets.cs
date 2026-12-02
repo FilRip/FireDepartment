@@ -417,6 +417,9 @@ public sealed class SceneAssets
                 throw new FileNotFoundException(prefix + baseName + (meshBytes == null ? ".mesh" : ".meshdata"));
             }
             Mesh m = Mesh.Load(meshBytes, dataBytes, baseName);
+            // objets posés : triangles exactement superposés écartés (sinon morceaux qui changent avec la caméra)
+            if (src != null)
+                CoplanarFix.Separate(m);
             List<Group> groups = m.Groups.Select(gr =>
             {
                 byte[]? matBytes = _files.TryRead(prefix + "Shaders\\" + gr.material);

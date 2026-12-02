@@ -1,16 +1,18 @@
 using System.Runtime.InteropServices;
 using System.Text;
+using OpenFD.Mpeg;
 
 namespace OpenFD.Video;
 
 /// <summary>
 /// Décodeur de vidéo (Bink .bik du jeu) : images RGBA et son 16 bits entrelacé, dans l'ordre du fichier.
 /// S'appuie sur la bibliothèque native « openfdvideo » (FFmpeg) ; si elle manque, <see cref="Open"/> renvoie null
-/// et le jeu continue sans vidéo.
+/// et le jeu continue sans vidéo. Les vidéos MPEG-1 (.mpg) sont lues en C# par OpenFD.Mpeg, sans bibliothèque native.
 /// </summary>
 public sealed class VideoDecoder : IDisposable
 {
     private IntPtr _h;
+    private readonly MpegPlayer? _mpeg;
     private readonly string _path;
     public int Width { get; }
     public int Height { get; }
@@ -34,12 +36,34 @@ public sealed class VideoDecoder : IDisposable
         AudioChannels = Native.fv_audio_channels(h);
     }
 
+    private VideoDecoder(MpegPlayer mpeg, string path)
+    {
+        _mpeg = mpeg;
+        _path = path;
+        Width = mpeg.Width;
+        Height = mpeg.Height;
+        Fps = mpeg.Fps;
+        Duration = mpeg.Duration;
+        AudioRate = mpeg.AudioRate;
+        AudioChannels = mpeg.AudioChannels;
+    }
+
     public static VideoDecoder? Open(string path)
     {
         if (!File.Exists(path))
         {
             LastError = "fichier introuvable : " + path;
             return null;
+        }
+        if (MpegPlayer.IsMpeg(path))
+        {
+            MpegPlayer? m = MpegPlayer.Open(path);
+            if (m == null)
+            {
+                LastError = MpegPlayer.LastError;
+                return null;
+            }
+            return new VideoDecoder(m, path);
         }
         try
         {
@@ -75,6 +99,8 @@ public sealed class VideoDecoder : IDisposable
     {
         pts = 0;
         samples = 0;
+        if (_mpeg != null)
+            return (Item)(int)_mpeg.Next(rgba, audio, out pts, out samples);
         if (_h == IntPtr.Zero)
             return Item.End;
         fixed (byte* p = rgba) fixed (short* a = audio)
@@ -91,6 +117,8 @@ public sealed class VideoDecoder : IDisposable
     /// <summary>Retour au début (lecture en boucle) ; à défaut, le fichier est rouvert.</summary>
     public bool Rewind()
     {
+        if (_mpeg != null)
+            return _mpeg.Rewind();
         if (_h == IntPtr.Zero)
             return false;
         if (Native.fv_rewind(_h) == 0)
@@ -102,6 +130,7 @@ public sealed class VideoDecoder : IDisposable
 
     public void Dispose()
     {
+        _mpeg?.Dispose();
         if (_h != IntPtr.Zero)
         {
             Native.fv_close(_h);

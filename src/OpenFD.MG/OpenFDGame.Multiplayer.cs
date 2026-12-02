@@ -250,6 +250,7 @@ public sealed partial class OpenFDGame
                     _briefing = null;
                     _audio?.StopAll();
                 }
+                _briefQueue.Clear();
                 _briefWaiting = false;
                 n.MissionLoaded();   // mission chargée avant le briefing : le serveur peut compter sur ce joueur
                 break;
@@ -283,6 +284,7 @@ public sealed partial class OpenFDGame
                     _briefing.Dispose();
                     _briefing = null;
                 }
+                _briefQueue.Clear();
                 OpenMenu();
                 _screen = 6;
                 _netNote = why;
