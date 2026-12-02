@@ -571,7 +571,12 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
                 _screen = 2;
             }
             if (ecn == 4)
+            {
                 OpenLoadScreen(3);
+                // essai : FD3_EFFACER → la confirmation d'effacement de la première sauvegarde est ouverte
+                if (Environment.GetEnvironmentVariable("FD3_EFFACER") != null && ScreenList().Count > 0)
+                    _deleteAsk = 0;
+            }
         }
         if (_frame == 4 && Environment.GetEnvironmentVariable("FD3_SAUVE_TEST") != null && _session != null)
             SaveSelfTest();

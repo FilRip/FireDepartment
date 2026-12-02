@@ -439,6 +439,7 @@ public sealed partial class OpenFDGame
     // ---- écran 4 : liste des sauvegardes ----
     private void OpenLoadScreen(int from)
     {
+        _deleteAsk = -1;
         _saves = null;
         _replayList = null;
         _loadFrom = from;
@@ -451,9 +452,83 @@ public sealed partial class OpenFDGame
 
     private List<(string path, SavedGame game)> ScreenList() => _listReplays ? _replayList ??= Replays() : Saves();
 
+    // effacement demandé (croix rouge ou Suppr) : la ligne attend la confirmation (Effacer / Annuler), -1 sinon
+    private int _deleteAsk = -1;
+
+    /// <summary>Fenêtre de confirmation de l'effacement : Effacer (Entrée, clic) ou Annuler (Échap, clic droit, clic).</summary>
+    private void DeleteAskInput(KeyboardState k, MouseState m, List<(string path, SavedGame game)> list)
+    {
+        if (_deleteAsk < 0 || _deleteAsk >= list.Count)
+        {
+            _deleteAsk = -1;
+            return;
+        }
+        (float mx, float my) = Fb(m.X, m.Y);
+        bool click = m.LeftButton == ButtonState.Pressed && _mPrev.LeftButton == ButtonState.Released;
+        (_, _, _, _, (float x, float y, float w, float h) yes, (float x, float y, float w, float h) no) = DeleteAskLayout();
+        bool onYes = click && mx >= yes.x && mx <= yes.x + yes.w && my >= yes.y && my <= yes.y + yes.h;
+        bool onNo = click && mx >= no.x && mx <= no.x + no.w && my >= no.y && my <= no.y + no.h;
+        if (Pressed(k, Keys.Enter) || onYes)
+        {
+            int at = _deleteAsk;
+            _deleteAsk = -1;
+            try { File.Delete(list[at].path); } catch { }
+            _saves = null;
+            _replayList = null;
+            _loadIndex = Math.Clamp(at, 0, Math.Max(0, list.Count - 2));
+            return;
+        }
+        if (MenuBack(k, m) || onNo)
+            _deleteAsk = -1;
+    }
+
+    /// <summary>Fenêtre de confirmation : cadre, puis boutons Effacer et Annuler.</summary>
+    private (float x, float y, float w, float h, (float x, float y, float w, float h) yes, (float x, float y, float w, float h) no) DeleteAskLayout()
+    {
+        float lh = _ui.LineHeight;
+        float w = MathF.Min(_fbW * 0.9f, 460 * _scale), h = lh * 6.5f + 30 * _scale;
+        float x = (_fbW - w) / 2, y = (_fbH - h) / 2;
+        float bw = MathF.Max(MathF.Max(_ui.Measure(Hud("DeleteYes")), _ui.Measure(Hud("DeleteNo"))) + 40 * _scale, 120 * _scale), bh = lh * 1.7f;
+        float by = y + h - bh - 14 * _scale, gap = 24 * _scale;
+        return (x, y, w, h, ((_fbW - gap) / 2 - bw, by, bw, bh), ((_fbW + gap) / 2, by, bw, bh));
+    }
+
+    private void DrawDeleteAsk(List<(string path, SavedGame game)> list)
+    {
+        if (_deleteAsk < 0 || _deleteAsk >= list.Count)
+            return;
+        SavedGame g = list[_deleteAsk].game;
+        (float x, float y, float w, float h, (float x, float y, float w, float h) yes, (float x, float y, float w, float h) no) = DeleteAskLayout();
+        float lh = _ui.LineHeight;
+        SN.Vector4 accent = new SN.Vector4(1f, 0.48f, 0.18f, 1), txt = new SN.Vector4(0.93f, 0.92f, 0.9f, 1), muted = new SN.Vector4(0.6f, 0.6f, 0.6f, 1);
+        _ui.Rect(0, 0, _fbW, _fbH, new SN.Vector4(0, 0, 0, 0.55f));
+        _ui.Rect(x, y, w, h, new SN.Vector4(0.09f, 0.09f, 0.11f, 0.97f));
+        _ui.Frame(x, y, w, h, accent, MathF.Max(1, 2 * _scale));
+        string ask = Hud(_listReplays ? "DeleteReplayAsk" : "DeleteSaveAsk");
+        string what = $"{g.Mission}   {g.Steps / 600}:{g.Steps / 10 % 60:00}   {g.Date:dd/MM/yyyy HH:mm}";
+        string keys = Hud("DeleteKeys");
+        float ty = y + 14 * _scale;
+        _ui.Text((_fbW - _ui.Measure(ask)) / 2, ty, ask, accent);
+        _ui.Text((_fbW - _ui.Measure(what)) / 2, ty + lh * 1.5f, what, txt);
+        _ui.Text((_fbW - _ui.Measure(keys)) / 2, ty + lh * 3f, keys, muted);
+        (float mx, float my) = Fb(Mouse.GetState().X, Mouse.GetState().Y);
+        foreach (((float x, float y, float w, float h) b, string label, SN.Vector4 col) in new[] {
+            (yes, Hud("DeleteYes"), new SN.Vector4(0.75f, 0.2f, 0.12f, 0.95f)), (no, Hud("DeleteNo"), new SN.Vector4(0.25f, 0.25f, 0.28f, 0.95f)) })
+        {
+            bool over = mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h;
+            _ui.Rect(b.x, b.y, b.w, b.h, over ? col * new SN.Vector4(1.3f, 1.3f, 1.3f, 1) : col);
+            _ui.Text(b.x + (b.w - _ui.Measure(label)) / 2, b.y + (b.h - lh) / 2, label, txt);
+        }
+    }
+
     private void LoadScreenInput(KeyboardState k, MouseState m)
     {
         List<(string path, SavedGame game)> list = ScreenList();
+        if (_deleteAsk >= 0)
+        {
+            DeleteAskInput(k, m, list);
+            return;
+        }
         if (MenuBack(k, m, _loadFrom != 3))   // ouvert depuis la pause : Échap seulement
         {
             _screen = _loadFrom;
@@ -479,11 +554,9 @@ public sealed partial class OpenFDGame
             (float cx, float cy, float cs) = DeleteCross(lx, lw, y, lh);
             if (click && mx >= cx - 4 * _scale && mx <= cx + cs + 4 * _scale && my >= cy - 4 * _scale && my <= cy + cs + 4 * _scale)
             {
-                // croix rouge : la sauvegarde est effacée
-                try { File.Delete(list[first + i].path); } catch { }
-                _saves = null;
-                _replayList = null;
-                _loadIndex = Math.Clamp(first + i, 0, Math.Max(0, list.Count - 2));
+                // croix rouge : la sauvegarde sera effacée après confirmation
+                _loadIndex = first + i;
+                _deleteAsk = first + i;
                 return;
             }
             if (click)
@@ -502,10 +575,7 @@ public sealed partial class OpenFDGame
         _loadIndex = Math.Clamp(_loadIndex, 0, list.Count - 1);
         if (Pressed(k, Keys.Delete))
         {
-            try { File.Delete(list[_loadIndex].path); } catch { }
-            _saves = null;
-            _replayList = null;
-            _loadIndex = Math.Max(0, _loadIndex - 1);
+            _deleteAsk = _loadIndex;   // effacée après confirmation
             return;
         }
         if (go && _listReplays)
@@ -579,6 +649,7 @@ public sealed partial class OpenFDGame
         string help = _listReplays ? Hud("HelpReplay") : O("HelpLoad");
         _ui.Rect((_fbW - MathF.Max(lw, _ui.Measure(help) + 32 * _scale)) / 2, by + lh + 14 * _scale, MathF.Max(lw, _ui.Measure(help) + 32 * _scale), _ui.LineHeight * 1.6f, new SN.Vector4(0, 0, 0, 0.7f));
         _ui.Text((_fbW - _ui.Measure(help)) / 2, by + lh + 22 * _scale, help, new SN.Vector4(0.65f, 0.65f, 0.65f, 1));
+        DrawDeleteAsk(list);
         _ui.End();
     }
 

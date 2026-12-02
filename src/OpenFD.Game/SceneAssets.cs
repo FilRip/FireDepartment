@@ -417,8 +417,10 @@ public sealed class SceneAssets
                 throw new FileNotFoundException(prefix + baseName + (meshBytes == null ? ".mesh" : ".meshdata"));
             }
             Mesh m = Mesh.Load(meshBytes, dataBytes, baseName);
-            // objets posés : triangles exactement superposés écartés (sinon morceaux qui changent avec la caméra)
-            if (src != null)
+            // objets posés : triangles exactement superposés écartés (sinon morceaux qui changent avec la caméra). Pas les
+            // modèles animés (pompiers, civils…) : leur peau (os de chaque sommet) suit les sommets d'origine, un sommet
+            // ajouté la rendrait illisible et le personnage resterait figé, bras écartés, avec toutes ses pièces
+            if (src != null && Skin.Parse(meshBytes, m.VertexCount) == null)
                 CoplanarFix.Separate(m);
             List<Group> groups = m.Groups.Select(gr =>
             {
