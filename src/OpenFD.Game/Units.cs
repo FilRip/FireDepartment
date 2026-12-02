@@ -266,9 +266,10 @@ public sealed partial class UnitManager
             Log.Add($"Équipe introuvable : {cfgName}");
             return;
         }
-        List<string> list = Enumerable.Range(1, 20).Select(i => cfg.Get("FIRESTATION", $"UNIT{i:00}")?.Trim('"', ' ')).Where(x => !string.IsNullOrEmpty(x)).Select(x => x!).ToList();
+        List<(string cls, string? agent)> slots = StationSlots(cfg);
+        List<string> list = slots.Select(x => x.cls).ToList();
         List<string> vehicles = list.Where(x => x.StartsWith("Firevehicle", StringComparison.OrdinalIgnoreCase)).ToList();
-        List<string> crew = list.Where(x => !x.StartsWith("Firevehicle", StringComparison.OrdinalIgnoreCase)).ToList();
+        List<(string cls, string? agent)> crew = slots.Where(x => !x.cls.StartsWith("Firevehicle", StringComparison.OrdinalIgnoreCase)).ToList();
         Unit? lead = null;
         int k = 1;
         foreach (string v in vehicles)
@@ -293,8 +294,15 @@ public sealed partial class UnitManager
         {
             // l'équipage monte dans les véhicules (répartis à tour de rôle, les camions d'abord) et descend à l'arrivée
             List<Unit> order = trucks.OrderBy(t => t.IsAmbulance ? 1 : 0).ToList();
+            // agent de l'équipage : celui choisi dans la caserne (UNITnnAGENT), sinon celui du premier camion de l'équipe
+            // pour les pompiers à l'eau (TMI : l'autopompe à mousse de départ, tous les pompiers arrivent à la mousse)
+            string? teamAgent = order.FirstOrDefault(t => !t.IsAmbulance) is { } main ? SupplyAgentOf(main) : null;
             for (int i = 0; i < crew.Count; i++)
-                order[i % order.Count].Crew.Add(crew[i]);
+            {
+                order[i % order.Count].Crew.Add(crew[i].cls);
+                order[i % order.Count].CrewAgent.Add(crew[i].agent ?? (teamAgent != "WATER" ? teamAgent : null));
+                order[i % order.Count].CrewChosen.Add(crew[i].agent != null);
+            }
             foreach (Unit t in trucks)
                 t.TeamName = team;
             Log.Add($"{_s.Time,6:0} s : l'équipe {team} est en route ({list.Count} unités)");
@@ -303,7 +311,7 @@ public sealed partial class UnitManager
         Vector2 basePos = Walkable(Wp($"locend{spawn}_1") ?? Center());
         List<Vector2> spots = FootSpots(basePos, crew.Count);
         int n = 0;
-        foreach (string c in crew)
+        foreach ((string c, string? agent) in crew)
         {
             Unit? u = Create(c, false, n < spots.Count ? spots[n] : basePos);
             n++;
@@ -311,11 +319,44 @@ public sealed partial class UnitManager
             {
                 u.Status = "attend les ordres";
                 u.TeamName = team;
+                GiveAgent(u, agent, true);
             }
         }
         if (_s.Time > 1)
             Sounds.Add(("VOCAL_REINFORCEMENT_ARRIVED", null));
         Log.Add($"{_s.Time,6:0} s : arrivée de l'équipe {team} ({list.Count} unités)");
+    }
+
+    /// <summary>
+    /// Unités d'une caserne dans l'ordre (UNIT01 à UNIT20), avec l'agent choisi pour chacune dans l'éditeur
+    /// (UNITnnAGENT = WATER, FOAM ou METAL ; absent : celui de sa classe).
+    /// </summary>
+    public static List<(string cls, string? agent)> StationSlots(ClassFile cfg)
+    {
+        List<(string cls, string? agent)> res = new List<(string cls, string? agent)>();
+        for (int i = 1; i <= 20; i++)
+        {
+            string? cls = cfg.Get("FIRESTATION", $"UNIT{i:00}")?.Trim('"', ' ');
+            if (string.IsNullOrEmpty(cls))
+                continue;
+            string? agent = cfg.Get("FIRESTATION", $"UNIT{i:00}AGENT")?.Trim('"', ' ').ToUpperInvariant();
+            res.Add((cls, Extinguisher.Agents.Contains(agent) ? agent : null));
+        }
+        return res;
+    }
+
+    /// <summary>
+    /// Agent d'un pompier qui arrive : <paramref name="chosen"/> vrai, l'agent choisi dans la caserne (toujours appliqué) ;
+    /// sinon l'agent du camion de l'équipe, seulement pour un pompier à l'eau (le bio garde son anti-métal).
+    /// </summary>
+    private void GiveAgent(Unit u, string? agent, bool chosen)
+    {
+        if (agent == null || u.Nozzle == null || u.IsCanon || u.IsVehicle || u.Nozzle.Agent == agent)
+            return;
+        if (!chosen && u.Nozzle.Agent != "WATER")
+            return;
+        u.Nozzle.Agent = agent;
+        Log.Add($"{_s.Time,6:0} s : {u.Name} arrive avec l'agent {AgentName(agent)}");
     }
 
     /// <summary>
@@ -360,18 +401,24 @@ public sealed partial class UnitManager
         List<Vector2> spots = DropSpots(v, v.Crew.Count);
         Vector2 me = new Vector2(v.Position.X, v.Position.Y);
         int n = 0;
-        foreach (string cls in v.Crew)
+        for (int c = 0; c < v.Crew.Count; c++)
         {
+            string cls = v.Crew[c];
             Vector2 spot = n < spots.Count ? spots[n] : Walkable(me);
             Unit? u = Create(cls, false, spot);
             if (u == null)
                 continue;
+            // agent choisi dans la caserne (toujours), ou celui du camion de l'équipe (pompiers à l'eau seulement)
+            string? agent = c < v.CrewAgent.Count ? v.CrewAgent[c] : null;
+            GiveAgent(u, agent, c < v.CrewChosen.Count && v.CrewChosen[c]);
             u.Heading = MathF.Atan2(spot.Y - me.Y, spot.X - me.X);
             u.Status = "attend les ordres";
             u.TeamName = v.TeamName;
             n++;
         }
         v.Crew.Clear();
+        v.CrewAgent.Clear();
+        v.CrewChosen.Clear();
         Sounds.Add(("VOCAL_REINFORCEMENT_ARRIVED", null));
         Log.Add($"{_s.Time,6:0} s : arrivée de l'équipe {v.TeamName} ({n} pompier(s) descendent du véhicule)");
     }

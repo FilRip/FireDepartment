@@ -21,6 +21,7 @@ public sealed partial class OpenFDGame
     private readonly ScrollBar _edStBar = new();
     private readonly ScrollBar _edStPickBar = new();
     private float _edStUsed;
+    private (int row, int unit)? _edStAgentTest;              // essai : liste des agents ouverte pour cette unité
 
     /// <summary>Casernes écrites par l'éditeur pour la mission : nom du fichier → texte (écrites à la sauvegarde).</summary>
     private readonly Dictionary<string, string> _edStationCfgs = new(StringComparer.OrdinalIgnoreCase);
@@ -85,7 +86,11 @@ public sealed partial class OpenFDGame
         st.Air = c.GetBool(StationSection, "AirSupport");
         for (int i = 1; i <= MaxStationUnits; i++)
             if (c.Get(StationSection, $"UNIT{i:00}")?.Trim('"', ' ') is { Length: > 0 } u)
+            {
                 st.Units.Add(u);
+                string? agent = c.Get(StationSection, $"UNIT{i:00}AGENT")?.Trim('"', ' ').ToUpperInvariant();
+                st.Agents.Add(EdAgents.Contains(agent) ? agent : null);
+            }
         return st;
     }
 
@@ -140,7 +145,12 @@ public sealed partial class OpenFDGame
         if (st.Icon.Length > 0)
             b.AppendLine($"Icon = {st.Icon}");
         for (int i = 0; i < st.Units.Count && i < MaxStationUnits; i++)
+        {
             b.AppendLine($"UNIT{i + 1:00} = {st.Units[i]}");
+            // agent choisi dans l'éditeur (clic droit sur l'unité) : lu par OpenFD à l'arrivée de l'équipe
+            if (st.AgentAt(i) is { } agent)
+                b.AppendLine($"UNIT{i + 1:00}AGENT = {agent}");
+        }
         return b.ToString();
     }
 
@@ -382,22 +392,103 @@ public sealed partial class OpenFDGame
             bool over = EdHit(tx0, ty0, tw, iconH);
             _ui.Rect(tx0, ty0, tw, iconH, over ? EdHover : new SN.Vector4(0.2f, 0.2f, 0.24f, 1));
             EdUnitIcon(cls, tx0, ty0, tw, iconH);
+            bool foot = !cls.StartsWith("Firevehicle", StringComparison.OrdinalIgnoreCase);
+            string? agent = foot && !st.Air ? EdUnitAgent(st, i) : null;
+            if (agent != null)
+                EdAgentTag(agent, tx0, ty0, tw, iconH);
             if (over)
-                hoverName = EdUnitLabel(cls) + "  (" + cls + ")";
+                hoverName = EdUnitLabel(cls) + "  (" + cls + ")" + (agent != null ? "  ·  " + Tr("AgentHover", "agent : {0} (clic droit pour le changer)", EdAgentName(agent)) : "");
             if (st.Air)
                 continue;
             float m = 18 * s;
             int idx = i;
+            // clic droit sur un pompier : son agent au départ (eau, mousse, anti-métal), coché dans la liste
+            if (agent != null && ((over && _edPressR) || _edStAgentTest == (row, i)))
+            {
+                _edPressR = false;
+                _edStAgentTest = null;
+                string label = EdUnitLabel(cls);
+                EdOpenPopup(Tr("AgentTitle", "Agent de : {0}", label), EdAgents.Select(EdAgentName).ToList(), k => EdStationsChange(l =>
+                {
+                    if (row >= l.Count || idx >= l[row].Units.Count)
+                        return;
+                    l[row].SetAgent(idx, EdAgents[k]);
+                    l[row].Changed = true;
+                }), tx0, ty0 + iconH, 260 * s, Array.IndexOf(EdAgents, agent));
+                if (_edPopup != null)
+                    _edPopup.Check = true;
+            }
             if (EdButton(tx0 + tw - m, ty0, m, m, "-"))
                 EdStationsChange(l =>
                 {
                     if (row < l.Count && idx < l[row].Units.Count)
                     {
-                        l[row].Units.RemoveAt(idx);
+                        l[row].RemoveUnit(idx);
                         l[row].Changed = true;
                     }
                 });
         }
+    }
+
+    // ---- agent de départ des pompiers ----
+
+    /// <summary>Agents proposés pour les pompiers (clic droit sur l'unité).</summary>
+    private static readonly string[] EdAgents = { "WATER", "FOAM", "METAL" };
+
+    private static string EdAgentName(string agent) => agent switch
+    {
+        "FOAM" => Tr("AgentFoam", "Mousse (feux de carburant)"),
+        "METAL" => Tr("AgentMetal", "Anti-métal (feux chimiques)"),
+        _ => Tr("AgentWater", "Eau"),
+    };
+
+    /// <summary>
+    /// Agent avec lequel le pompier i arrive, comme dans le jeu : celui choisi ici, sinon celui de sa classe, sinon (classe
+    /// à l'eau) celui du premier camion de l'équipe (hors ambulance).
+    /// </summary>
+    private string EdUnitAgent(EdStation st, int i)
+    {
+        if (st.AgentAt(i) is { } chosen)
+            return chosen;
+        string own = EdClassAgent(st.Units[i]);
+        if (own != "WATER")
+            return own;
+        string? truck = st.Units.FirstOrDefault(u => u.StartsWith("Firevehicle", StringComparison.OrdinalIgnoreCase) && !u.Contains("ambulance", StringComparison.OrdinalIgnoreCase));
+        return truck != null ? EdClassAgent(truck) : "WATER";
+    }
+
+    /// <summary>[CAPACITIES_RESERVE] FireAgent d'une classe (version de la nationalité choisie d'abord, comme le jeu).</summary>
+    private string EdClassAgent(string cls)
+    {
+        ClassFile? c = null;
+        if (OpenFD.Game.UnitManager.Nationality.Length > 0)
+            c = EdClass("design\\unit\\" + (cls + "_" + OpenFD.Game.UnitManager.Nationality).ToLowerInvariant());
+        c ??= EdClass("design\\unit\\" + cls.ToLowerInvariant());
+        string agent = (c?.Get("CAPACITIES_RESERVE", "FireAgent") ?? "WATER").Trim('"', ' ').ToUpperInvariant();
+        return agent.Length > 0 ? agent : "WATER";
+    }
+
+    /// <summary>Petite étiquette de l'agent en bas de l'image du pompier (couleur de l'agent).</summary>
+    private void EdAgentTag(string agent, float x, float y, float w, float h)
+    {
+        float s = _scale, th = _ui.LineHeight * 0.95f;
+        string text = agent switch
+        {
+            "FOAM" => Tr("AgentFoamShort", "Mousse"),
+            "METAL" => Tr("AgentMetalShort", "Métal"),
+            _ => Tr("AgentWaterShort", "Eau"),
+        };
+        SN.Vector4 col = agent switch
+        {
+            "FOAM" => new SN.Vector4(0.85f, 0.65f, 0.1f, 0.9f),
+            "METAL" => new SN.Vector4(0.2f, 0.65f, 0.3f, 0.9f),
+            _ => new SN.Vector4(0.15f, 0.4f, 0.8f, 0.9f),
+        };
+        // texte réduit s'il dépasse l'image (« Mousse » sur une petite case)
+        float k = MathF.Min(1, (w - 12 * s) / MathF.Max(1, _ui.Measure(text)));
+        float tw = _ui.Measure(text) * k + 8 * s;
+        _ui.Rect(x + 2 * s, y + h - th - 2 * s, tw, th, col);
+        _ui.Text(x + 6 * s, y + h - th - 2 * s + (th - _ui.LineHeight * k) / 2, text, new SN.Vector4(1, 1, 1, 1), k);
     }
 
     /// <summary>Caserne du jeu dans la liste : son fichier, son code et ses unités (« bank1 - E9 : 1 véhicule(s), 4 à pied »).</summary>
@@ -582,7 +673,9 @@ public sealed partial class OpenFDGame
             {
                 if (row < l.Count && l[row].Units.Count < MaxStationUnits)
                 {
+                    l[row].SetAgent(l[row].Units.Count, null);
                     l[row].Units.Add(add);
+                    l[row].Agents.Add(null);
                     l[row].Changed = true;
                 }
             });

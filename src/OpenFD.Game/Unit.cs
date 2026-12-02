@@ -181,6 +181,10 @@ public sealed class Unit
     public bool OnBoard => InVehicle != null;
     /// <summary>Véhicule : équipage à bord (classes), qui descend quand le véhicule est arrivé.</summary>
     public readonly List<string> Crew = new();
+    /// <summary>Agent de chaque membre de l'équipage (même ordre que Crew), null : celui de sa classe.</summary>
+    public readonly List<string?> CrewAgent = new();
+    /// <summary>Agent choisi dans la caserne (vrai) ou repris du camion de l'équipe (faux), même ordre que Crew.</summary>
+    public readonly List<bool> CrewChosen = new();
     public string? TeamName;                              // nom de l'équipe (« H7 ») : journal, ligne du panneau des unités
     public bool InFire;                                   // dans le rayon de chaleur d'un feu (icône du feu sur son image)
     /// <summary>Endurance (pompiers : [CAPACITIES_PROPS] StaminaPoints/Max/Regen) : la chaleur des feux la fait baisser ;

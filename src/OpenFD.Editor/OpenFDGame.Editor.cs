@@ -112,7 +112,7 @@ public sealed partial class OpenFDGame
     /// <summary>
     /// Essais (captures) : FD3_EDITEUR_TEST=ordre;ordre… — « choisir:nom » (objet choisi, vue sur lui), « carte »,
     /// « mini », « onglet:n », « poser:élément » (posé au centre de la vue), « sauver:nom », « feux », « vue:x,y,z,lacet,tangage,dist »,
-    /// « gauche » (liste de gauche), « nouveau:nom,l,h », « nouveaufen » (fenêtre « Nouveau »), « monter:x,y,n » (case relevée n crans), « dialogue », « casernes » (fenêtre des casernes), « choixunite:n » (ajout d'une unité à la ligne n), « ajouteunite:n,classe », « equipement:clé », « case:x,y » (case choisie), « zonea:x,y,v », « decoupe:gauche,droite,liste » (barres de séparation).
+    /// « gauche » (liste de gauche), « nouveau:nom,l,h », « nouveaufen » (fenêtre « Nouveau »), « monter:x,y,n » (case relevée n crans), « dialogue », « casernes » (fenêtre des casernes), « agent:ligne,unité » (liste des agents d'un pompier), « choixunite:n » (ajout d'une unité à la ligne n), « ajouteunite:n,classe », « equipement:clé », « case:x,y » (case choisie), « zonea:x,y,v », « decoupe:gauche,droite,liste » (barres de séparation).
     /// </summary>
     private void EdTestHooks(string orders)
     {
@@ -145,6 +145,13 @@ public sealed partial class OpenFDGame
                     break;
                 case "casernes":
                     _edStOpen = true;
+                    break;
+                case "agent":
+                    // agent:ligne,unité → fenêtre des casernes, liste des agents de cette unité ouverte (comme au clic droit)
+                    _edStOpen = true;
+                    string[] agentArgs = arg.Split(',');
+                    if (agentArgs.Length == 2 && int.TryParse(agentArgs[0], out int agentRow) && int.TryParse(agentArgs[1], out int agentUnit))
+                        _edStAgentTest = (agentRow, agentUnit);
                     break;
                 case "choixunite":
                     _edStOpen = true;
@@ -828,6 +835,8 @@ public sealed partial class OpenFDGame
         public readonly ScrollBar Bar = new();
         public int Current = -1;
         public HashSet<int> Dim = new();
+        /// <summary>Coche devant la ligne choisie (Current) au lieu du fond orange.</summary>
+        public bool Check;
     }
 
     private EdPopupList? _edPopup;
@@ -905,11 +914,23 @@ public sealed partial class OpenFDGame
             if (ry + EdRowH < top || ry > top + area)
                 continue;
             bool hover = EdHit(x, ry, iw, EdRowH) && _edMy >= top && _edMy < top + area;
-            if (i == p.Current)
+            if (i == p.Current && !p.Check)
                 _ui.Rect(x + 2 * _scale, ry, iw - 4 * _scale, EdRowH - 2 * _scale, new SN.Vector4(0.85f, 0.35f, 0.1f, 0.45f));
             else if (hover && !p.Dim.Contains(i))
                 _ui.Rect(x + 2 * _scale, ry, iw - 4 * _scale, EdRowH - 2 * _scale, EdHover);
-            _ui.Text(x + 10 * _scale, ry + 4 * _scale, EdFit(p.Items[i], iw - 20 * _scale), p.Dim.Contains(i) ? EdMuted : EdText);
+            float tx = x + 10 * _scale;
+            if (p.Check)
+            {
+                // coche (deux traits) devant la ligne choisie ; les autres lignes sont alignées sur elle
+                float c = EdRowH * 0.5f, cx = tx, cy = ry + (EdRowH - c) / 2, t = MathF.Max(1.5f, 2 * _scale);
+                if (i == p.Current)
+                {
+                    _ui.Line(cx, cy + c * 0.55f, cx + c * 0.38f, cy + c * 0.92f, EdAccent, t);
+                    _ui.Line(cx + c * 0.38f, cy + c * 0.92f, cx + c, cy + c * 0.05f, EdAccent, t);
+                }
+                tx += c + 8 * _scale;
+            }
+            _ui.Text(tx, ry + 4 * _scale, EdFit(p.Items[i], x + iw - 10 * _scale - tx), p.Dim.Contains(i) ? EdMuted : EdText);
         }
         _ui.End();
     }
