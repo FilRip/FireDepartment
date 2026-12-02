@@ -2173,10 +2173,54 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     /// <summary>Arbres (_treeDraw) dont la sphère touche la vue : la caméra, ou la zone de la carte d'ombres.</summary>
     private void DrawTrees(BoundingFrustum view)
     {
-        foreach ((MeshGpu mesh, List<(Matrix world, BoundingSphere bounds)> at) in _treeDraw)
+        for (int m = 0; m < _treeDraw.Count; m++)
+        {
+            (MeshGpu mesh, List<(Matrix world, BoundingSphere bounds)> at) = _treeDraw[m];
+            bool leaves = m % 2 == 1;   // par paires : écorce, puis feuillage (TreeVariant)
             foreach ((Matrix world, BoundingSphere bounds) in at)
                 if (view.Intersects(bounds))
-                    DrawMesh(mesh, world);
+                    DrawMesh(mesh, _settings.TreeWind ? world * TreeSway(bounds, leaves) : world);
+        }
+    }
+
+    // ---- arbres dans une petite brise ----
+
+    /// <summary>Inclinaison moyenne et balancement (part de la hauteur dont la cime se déplace) : quelques centimètres.</summary>
+    private const float TreeLean = 0.004f, TreeSwing = 0.007f, TreeSide = 0.0025f, TreeFlutter = 0.0018f;
+
+    /// <summary>
+    /// Balancement d'un arbre : il penche autour de son pied, d'autant plus qu'on monte (la cime bouge de quelques
+    /// centimètres, le tronc presque pas). Chaque arbre a sa phase (sa position), les rafales passent lentement ; le
+    /// feuillage frémit un peu en plus. Dans le sens du vent de la mission (manche à air), sinon une brise fixe. Même
+    /// mouvement pour l'image et pour la carte d'ombres (les deux passent par DrawTrees).
+    /// </summary>
+    private Matrix TreeSway(BoundingSphere b, bool leaves)
+    {
+        float h = b.Radius / 0.75f;   // sphère de LoadTrees : centre à mi-hauteur, rayon 0,75 × hauteur
+        Vector3 foot = new Vector3(b.Center.X, b.Center.Y, b.Center.Z - h / 2);
+        bool wind = Host?.HasWind == true;
+        SN.Vector3 d3 = wind ? _session.Fire.Settings.WindDirection : new SN.Vector3(0.71f, 0.71f, 0);
+        SN.Vector2 dir = new SN.Vector2(d3.X, d3.Y);
+        dir = dir.LengthSquared() > 1e-4f ? SN.Vector2.Normalize(dir) : new SN.Vector2(0.71f, 0.71f);
+        SN.Vector2 side = new SN.Vector2(-dir.Y, dir.X);
+        // vent fort de la mission (ENT_SetWindPower 2 ou 3) : un peu plus de mouvement, sans excès
+        float power = wind ? Math.Clamp(0.8f + 0.25f * (_session.Fire.Settings.WindPower - 1f), 0.8f, 1.5f) : 1f;
+        float phase = b.Center.X * 0.0013f + b.Center.Y * 0.0021f;
+        float t = _visTime;
+        float gust = 0.65f + 0.35f * MathF.Sin(t * 0.21f + phase * 0.5f);
+        float along = (TreeLean + TreeSwing * MathF.Sin(t * 1.35f + phase)) * gust * power;
+        float across = TreeSide * MathF.Sin(t * 0.93f + phase * 1.7f) * gust * power;
+        if (leaves)
+        {
+            along += TreeFlutter * MathF.Sin(t * 4.7f + phase * 3.1f);
+            across += TreeFlutter * MathF.Sin(t * 5.9f + phase * 2.3f);
+        }
+        SN.Vector2 k = dir * along + side * across;
+        // cisaillement autour du pied : x += kx · (z - pied), y += ky · (z - pied)
+        Matrix shear = Matrix.Identity;
+        shear.M31 = k.X;
+        shear.M32 = k.Y;
+        return Matrix.CreateTranslation(-foot) * shear * Matrix.CreateTranslation(foot);
     }
 
     private void DrawMesh(MeshGpu mesh, Matrix world)

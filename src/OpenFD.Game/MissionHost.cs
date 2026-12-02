@@ -769,7 +769,10 @@ public sealed class MissionHost : IScriptHost
                     Explosions.SetLife((uint)id, life + v, _fire, _fire.Time);
                     return Value.Zero;
                 }
-                ExtraDamage[(uint)id] = (ExtraDamage.TryGetValue((uint)id, out double cur) ? cur : 100.0) + v;
+                // jamais sous 0 (objet détruit) : Sawmill retire chaque seconde à chaque maison les dégâts de ses feux, et la
+                // santé du village (« town_health », la somme des maisons) ne doit pas continuer de baisser pour une maison
+                // déjà brûlée (sinon le village est perdu bien trop vite, et la mission ne peut plus être gagnée)
+                ExtraDamage[(uint)id] = Math.Max(0.0, (ExtraDamage.TryGetValue((uint)id, out double cur) ? cur : 100.0) + v);
                 return Value.Zero;
             }
             // ENT_SetFireDamageCoef(entité, coef) : sensibilité au feu (0 : insensible)

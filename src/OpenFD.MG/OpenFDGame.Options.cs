@@ -12,7 +12,7 @@ namespace OpenFD.MG;
 public sealed partial class OpenFDGame
 {
     /// <summary>Numéro de la livraison (openfdN) : mention du menu principal et titre de l'éditeur.</summary>
-    internal const string BuildNumber = "319";
+    internal const string BuildNumber = "321";
 
     private Settings _settings = new();
     private int _screen;          // 0 menu principal, 1 choix de la mission, 2 options, 3 pause, 4 sauvegardes, 9 choix du jeu
@@ -284,7 +284,7 @@ public sealed partial class OpenFDGame
         ["Textures"] = "Qualité des textures", ["Shadows"] = "Ombres", ["Language"] = "Langue",
         ["Antialiasing"] = "Anticrénelage", ["RestartNote"] = "Relancez le jeu pour appliquer les changements",
         ["TabSound"] = "Sons", ["TabGraphics"] = "Graphiques", ["TabGame"] = "Jeu",
-        ["CameraFollow"] = "Suivi caméra", ["Preview"] = "Caméra aperçu (touche P)", ["FireParticles"] = "Feu en particules",
+        ["CameraFollow"] = "Suivi caméra", ["Preview"] = "Caméra aperçu (touche P)", ["FireParticles"] = "Feu en particules", ["TreeWind"] = "Arbres dans la brise",
         ["Nationality"] = "Nationalité des unités",
         ["Yes"] = "Oui", ["No"] = "Non", ["High"] = "Haute", ["Medium"] = "Moyenne", ["Low"] = "Basse",
         ["Auto"] = "Automatique (langue installée)", ["MissionNat"] = "Celle de la mission",
@@ -649,6 +649,11 @@ public sealed partial class OpenFDGame
                 {
                     _settings.FireParticles = !_settings.FireParticles;
                     ClearFireParticles();
+                    Changed();
+                }),
+                new(O("TreeWind"), YN(_settings.TreeWind), true, _ =>
+                {
+                    _settings.TreeWind = !_settings.TreeWind;
                     Changed();
                 }),
                 // au prochain lancement du jeu (RestartNote)
