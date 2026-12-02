@@ -21,7 +21,7 @@
     "StaminaLoss": 0.25,
     "CarrySpeed": 0.6,
     "ArrowShiftSpeed": 4.8,
-    "FlameSpeed": 10,
+    "FlameSpeed": 5,
     "FlameSpeedVariation": 4,
     "ObjectiveTimeFactor": 2,
     "OnlyOneOnLadder": false,
