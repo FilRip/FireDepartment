@@ -20,7 +20,7 @@ public sealed class GameplaySettings
     public float StaminaLoss { get; set; } = 0.25f;        // vitesse de la perte d'endurance des pompiers (chaleur + fumée), multiplie HeatFactor et SmokeFactor
     public float CarrySpeed { get; set; } = 0.6f;          // pompier qui porte un civil inconscient : part de sa vitesse normale
     public float ArrowShiftSpeed { get; set; } = 4.8f;     // flèches + Maj : vitesse du défilement de la vue (× la vitesse normale)
-    public float FlameSpeed { get; set; } = 10f;           // animation des flammes : images par seconde
+    public float FlameSpeed { get; set; } = 5f;           // animation des flammes : images par seconde
     public float FlameSpeedVariation { get; set; } = 4f;   // écart d'une flamme à l'autre (images par seconde en plus, au hasard)
     public float ObjectiveTimeFactor { get; set; } = 2f;   // objectifs « vie d'un objet » (Mriya : générateur, 2 min en facile dans le jeu d'origine) : durée × ce facteur
     public bool OnlyOneOnLadder { get; set; }              // une seule personne à la fois sur l'échelle d'un camion : les autres attendent leur tour devant

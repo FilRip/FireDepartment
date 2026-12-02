@@ -149,6 +149,15 @@ public sealed class SmokeSystem
                 b.Active = true;
         }
 
+        // 2 ter. ouverture vers le dehors (fenêtre cassée, porte ouverte sur la rue) : la fumée des points de la pièce tout
+        //        près s'échappe (une part de ce qu'ils ont, chaque seconde) et se perd dehors ; la diffusion amène le reste
+        foreach ((int i, float w) in _vents)
+        {
+            SmokePoint p = Points[i];
+            if (p.Intensity > 0)
+                p.Intensity = Math.Max(0, p.Intensity - VentRate * w * p.Intensity * dt);
+        }
+
         // 3. extraction
         foreach (SmokePoint p in Points)
             if (p.Class.Extractor && p.Intensity > 0)
@@ -184,6 +193,9 @@ public sealed class SmokeSystem
     public float Total => Points.Sum(p => p.Intensity);
 
     private List<(int i, int j, float w)> _openingPairs = new();
+    private List<(int i, float w)> _vents = new();
+    /// <summary>Part de sa fumée qu'un point tout près d'une ouverture vers le dehors perd chaque seconde (poids 1).</summary>
+    public float VentRate = 0.25f;
     /// <summary>
     /// Ouvertures (portes ouvertes, fenêtres cassées) : les points de fumée de pièces différentes situés à moins de
     /// leur InfluenceRange de l'ouverture échangent à travers elle, avec un poids (1 − da/Ra)(1 − db/Rb).
@@ -193,6 +205,7 @@ public sealed class SmokeSystem
     public void SetOpenings(IEnumerable<Vector3> openings)
     {
         _openingPairs = new();
+        _vents = new();
         HashSet<(int, int)> seen = new HashSet<(int, int)>();
         foreach (Vector3 o in openings)
         {
@@ -210,6 +223,10 @@ public sealed class SmokeSystem
             if (near.Count > 0 && near.Select(n => Points[n.idx].Room).Distinct().Count() == 1)
             {
                 string room = Points[near[0].idx].Room;
+                // pièce (pas le dehors) : l'ouverture donne dehors, sa fumée s'y échappe et s'y perd (2 ter)
+                if (room.Length > 0)
+                    foreach ((int idx, float w) in near)
+                        _vents.Add((idx, w));
                 int best = -1;
                 float bd = 1500;
                 for (int k = 0; k < Points.Count; k++)

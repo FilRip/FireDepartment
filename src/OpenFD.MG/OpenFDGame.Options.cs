@@ -12,7 +12,7 @@ namespace OpenFD.MG;
 public sealed partial class OpenFDGame
 {
     /// <summary>Numéro de la livraison (openfdN) : mention du menu principal et titre de l'éditeur.</summary>
-    internal const string BuildNumber = "299";
+    internal const string BuildNumber = "306";
 
     private Settings _settings = new();
     private int _screen;          // 0 menu principal, 1 choix de la mission, 2 options, 3 pause, 4 sauvegardes, 9 choix du jeu
@@ -284,7 +284,7 @@ public sealed partial class OpenFDGame
         ["Textures"] = "Qualité des textures", ["Shadows"] = "Ombres", ["Language"] = "Langue",
         ["Antialiasing"] = "Anticrénelage", ["RestartNote"] = "Relancez le jeu pour appliquer les changements",
         ["TabSound"] = "Sons", ["TabGraphics"] = "Graphiques", ["TabGame"] = "Jeu",
-        ["CameraFollow"] = "Suivi caméra", ["Preview"] = "Caméra aperçu (touche P)",
+        ["CameraFollow"] = "Suivi caméra", ["Preview"] = "Caméra aperçu (touche P)", ["FireParticles"] = "Feu en particules",
         ["Nationality"] = "Nationalité des unités",
         ["Yes"] = "Oui", ["No"] = "Non", ["High"] = "Haute", ["Medium"] = "Moyenne", ["Low"] = "Basse",
         ["Auto"] = "Automatique (langue installée)", ["MissionNat"] = "Celle de la mission",
@@ -463,9 +463,8 @@ public sealed partial class OpenFDGame
             if (click)
             {
                 go = true;
-                dir = mx > lx + lw * 0.6f ? 1 : 0;
-                if (rows[i].Value != null && mx < lx + lw * 0.6f)
-                    dir = 0;
+                // option à valeur : clic sur la moitié gauche de la ligne, la valeur descend ; sur la moitié droite, elle monte
+                dir = rows[i].Value == null ? 1 : mx < lx + lw / 2 ? -1 : 1;
             }
         }
         if (rows.Count == 0)
@@ -644,6 +643,12 @@ public sealed partial class OpenFDGame
                 new(O("Shadows"), YN(_settings.Shadows), true, _ =>
                 {
                     _settings.Shadows = !_settings.Shadows;
+                    Changed();
+                }),
+                new(O("FireParticles"), YN(_settings.FireParticles), true, _ =>
+                {
+                    _settings.FireParticles = !_settings.FireParticles;
+                    ClearFireParticles();
                     Changed();
                 }),
                 // au prochain lancement du jeu (RestartNote)

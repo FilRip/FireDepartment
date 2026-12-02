@@ -68,7 +68,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     private float _speed = 1;
     private bool _paused = true;
     private double _owed;
-    private float _flameFps = 10f, _flameFpsVar = 4f;   // vitesse des flammes (options : Gameplay.FlameSpeed)
+    private float _flameFps = 5f, _flameFpsVar = 4f;   // vitesse des flammes (options : Gameplay.FlameSpeed)
     private float _visTime;   // temps des animations (flammes, fumée…) : avance seulement quand la partie tourne
     private bool _altEnterDown;
     private readonly List<(string text, bool error)> _log = new();   // journal de débogage (touche D) ; les erreurs s'affichent en rouge
@@ -575,6 +575,8 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         }
         if (_frame == 4 && Environment.GetEnvironmentVariable("FD3_SAUVE_TEST") != null && _session != null)
             SaveSelfTest();
+        if (_frame == 4 && Environment.GetEnvironmentVariable("FD3_VOIR_FEU") is { } voirFeu && _session != null)
+            FireViewTest(voirFeu);
         if (_frame == 4 && Environment.GetEnvironmentVariable("FD3_REPLAY_TEST") != null && _session != null)
             ReplaySelfTest();
         if (_frame == 4 && Environment.GetEnvironmentVariable("FD3_REPLAY_FICHIER") is { } replayFile && _session != null)
@@ -1268,6 +1270,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     {
         StopMenuVideo();
         ReplayStop();   // une partie revue s'arrête (StartReplay la remet après le chargement)
+        ClearFireParticles();
         _fps = null;   // vue FPS : finie avec la partie
         _fpsDrivenBody = null;
         IsMouseVisible = true;
@@ -2625,7 +2628,19 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
                 float k = Math.Min(1, s.Intensity / s.Max);
                 float hs = s.Class.InfluenceRange * (0.95f + k);
                 SN.Vector3 hp = s.Position + new SN.Vector3(0, 0, 250);
-                P(hp, hs, new SN.Vector4(0.36f, 0.36f, 0.38f, (0.32f * k + 0.1f) * NearFade(hp, hs)), right, up);
+                if (s.Room.Length == 0)
+                {
+                    P(hp, hs, new SN.Vector4(0.36f, 0.36f, 0.38f, (0.32f * k + 0.1f) * NearFade(hp, hs)), right, up);
+                    continue;
+                }
+                // dans une pièce : plus sombre et plus opaque à mesure qu'elle se remplit, et une seconde couche plus basse
+                // (la fumée descend du plafond vers le sol quand la pièce s'enfume)
+                P(hp, hs, new SN.Vector4(0.3f, 0.3f, 0.32f, (0.5f * k + 0.12f) * NearFade(hp, hs)), right, up);
+                if (k > 0.25f)
+                {
+                    SN.Vector3 low = s.Position + new SN.Vector3(0, 0, 250 - 140 * k);
+                    P(low, hs * 0.85f, new SN.Vector4(0.27f, 0.27f, 0.29f, 0.4f * (k - 0.25f) / 0.75f * NearFade(low, hs)), right, up);
+                }
             }
         // cercle d'action sous les rouages d'un portail (clic droit dessus : ouvrir / fermer)
         foreach (Opening o in _session.Units.Openings.Where(o => o.Lever != null && o.State != OpeningState.Broken))
@@ -2635,6 +2650,9 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         }
         foreach (Civilian c in _session.Units.Civilians.Where(c => !c.Hidden && c.Carrier == null && (c.State == CivilianState.Unconscious || c.Leader != null)))
             P(c.Position + new SN.Vector3(0, 0, 230), 120, c.State == CivilianState.Unconscious ? new SN.Vector4(1f, 0.2f, 0.2f, 0.9f) : new SN.Vector4(0.3f, 1f, 0.4f, 0.9f), right, up);
+        // pompier inconscient (fumée, backdraft) : le même point rouge que pour un civil, en attendant qu'un collègue le ranime
+        foreach (Unit u in _session.Units.Active.Where(u => !u.IsVehicle && u.Unconscious && !u.Destroyed && !u.OnBoard))
+            P(PoseOf(u, u.Position, u.Heading).p + new SN.Vector3(0, 0, 230), 120, new SN.Vector4(1f, 0.2f, 0.2f, 0.9f), right, up);
         foreach (Unit u in _session.Units.Active.Where(u => u.Target != null && !u.Moving))
         {
             // lance : à la main pour un pompier, à l'avant (sur le toit) pour un véhicule
@@ -2685,6 +2703,8 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         int hpIndex = 0;
         foreach (List<VertexPositionColorTexture> batch in _fv.Values.Concat(_fvSoot.Values))
             batch.Clear();
+        bool particles = _settings.FireParticles && flames != null;   // feu en particules (OpenFDGame.FireParticles.cs)
+        float fireDt = FireParticlesDt(time);
         // véhicule à moitié détruit (ou plus) : un petit feu sur la carrosserie, qui grandit avec les dégâts
         if (flames != null)
             foreach (Unit v in _session.Units.Active.Where(v => v.IsVehicle && v.LifeMax > 0 && v.Life > 0 && v.Life <= v.LifeMax * 0.5f))   // détruit : carcasse noire, sans feu
@@ -2692,7 +2712,11 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
                 float dmg = 1 - v.Life / (v.LifeMax * 0.5f);   // 0 à mi-vie, 1 détruit
                 SN.Vector3 vp = PoseOf(v, v.Position, v.Heading).p;
                 P(vp + new SN.Vector3(0, 0, 260), 300 + 200 * dmg, new SN.Vector4(0.9f, 0.35f, 0.08f, 0.06f), right, up);
-                FlamesAt(vp + new SN.Vector3(0, 0, 230), (1000f, SN.Vector2.Zero), 7919 + v.Id, 0.2f + 0.35f * dmg, time, right, up, 'A', 160, VehicleFireVolume, null);   // posé vers le toit, sinon caché dans la carrosserie
+                // posé vers le toit, sinon caché dans la carrosserie
+                if (particles)
+                    FireEmitAt((v, -1), vp + new SN.Vector3(0, 0, 230), (1000f, SN.Vector2.Zero), 0.2f + 0.35f * dmg, 'A', 160, VehicleFireVolume, null, fireDt, SN.Vector3.Zero);
+                else
+                    FlamesAt(vp + new SN.Vector3(0, 0, 230), (1000f, SN.Vector2.Zero), 7919 + v.Id, 0.2f + 0.35f * dmg, time, right, up, 'A', 160, VehicleFireVolume, null);
                 // d'autres feux ailleurs sur la carrosserie : un de plus à 40 %, 30 %, 20 % et 10 % de vie
                 float cos = MathF.Cos(v.Heading), sin = MathF.Sin(v.Heading);
                 for (int k = 0; k < VehicleExtraFlames.Length; k++)
@@ -2702,13 +2726,20 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
                         break;
                     SN.Vector3 off = new SN.Vector3(fx * cos - fy * sin, fx * sin + fy * cos, 210);
                     float grow = Math.Clamp(1 - v.Life / (v.LifeMax * at), 0, 1);
-                    FlamesAt(vp + off, (1000f, SN.Vector2.Zero), 7919 + v.Id * 7 + k + 1, 0.18f + 0.25f * grow, time, right, up, 'A', 140, VehicleFireVolume, null);
+                    if (particles)
+                        FireEmitAt((v, k), vp + off, (1000f, SN.Vector2.Zero), 0.18f + 0.25f * grow, 'A', 140, VehicleFireVolume, null, fireDt, SN.Vector3.Zero);
+                    else
+                        FlamesAt(vp + off, (1000f, SN.Vector2.Zero), 7919 + v.Id * 7 + k + 1, 0.18f + 0.25f * grow, time, right, up, 'A', 140, VehicleFireVolume, null);
                 }
             }
         // jets de flammes (FlameJet.cs : la canalisation de propane de la station-service FD1) : une gerbe en ligne droite
         if (flames != null)
             foreach (FlameJet jet in _session.Units.FlameJets.Where(j => j.Zone.Active))
-                FlameJetFlames(jet, time, right, up);
+            {
+                if (particles)
+                    FireJetEmit(jet, fireDt);
+                FlameJetFlames(jet, time, right, up, !particles);   // la lueur orange, et sans particules les flammes en images
+            }
         foreach (HotPoint h in _session.Fire.HotPoints)
         {
             hpIndex++;
@@ -2722,6 +2753,11 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
                 : foam ? new SN.Vector4(1f, 0.08f, 0.04f, flames != null ? 0.045f : 0.5f)
                 : new SN.Vector4(0.9f, 0.35f, 0.08f, flames != null ? 0.035f : 0.45f);
             P(h.Position + new SN.Vector3(0, 0, 60), MathF.Min(260 + 500 * k, clr0 * 1.6f + 120), glow, right, up);
+            if (particles)
+            {
+                FireEmit(h, k, fireDt);
+                continue;
+            }
             if (flames != null)
             {
                 Flames(h, hpIndex, k, time, right, up);
@@ -2741,6 +2777,8 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
                 P(h.Position + new SN.Vector3(ox, oy, 20 + t * (120 + 380 * k)), (90 + 240 * k) * (1 - 0.7f * t), col, right, up);
             }
         }
+        if (particles)
+            FireParticlesStep(fireDt, time, right, up);
         if (_pv.Count == 0 && _fv.Values.All(b => b.Count == 0))
             return;
         GraphicsDevice gd = GraphicsDevice;
@@ -2792,7 +2830,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
                 gd.DrawUserPrimitives(PrimitiveType.TriangleList, fa, 0, fa.Length / 3);
             }
             gd.BlendState = BlendState.Additive;
-            _part.Alpha = FlameGlow;
+            _part.Alpha = _settings.FireParticles ? FireParticleGlow : FlameGlow;
             foreach (EffectPass pass in _part.CurrentTechnique.Passes)
             {
                 pass.Apply();
@@ -2850,7 +2888,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     /// Gerbe d'un jet de flammes : des flammes posées tout le long, petites à la sortie du tuyau et de plus en plus grosses
     /// jusqu'au bout ; elles avancent le long du jet (le propane qui sort), avec une lueur orange.
     /// </summary>
-    private void FlameJetFlames(FlameJet jet, float time, SN.Vector3 right, SN.Vector3 up)
+    private void FlameJetFlames(FlameJet jet, float time, SN.Vector3 right, SN.Vector3 up, bool flames)
     {
         float len = SN.Vector3.Distance(jet.Start, jet.End);
         int n = Math.Clamp((int)(len / 55), 2, 60);
@@ -2862,7 +2900,8 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
             pos.Z += 12 * MathF.Sin(time * 9 + i * 1.7f) * t;
             float r = Lerp(22, MathF.Max(40, jet.Width / 2), MathF.Sqrt(t));
             FireLook look = new FireLook(DefaultFlameModel, 60, r * 0.7f, r, 0, true);
-            FlamesAt(pos, (1000f, SN.Vector2.Zero), (int)(jet.Id * 131 + i), 0.85f, time, right, up, 'A', r * 0.4f, JetVolume, look);
+            if (flames)
+                FlamesAt(pos, (1000f, SN.Vector2.Zero), (int)(jet.Id * 131 + i), 0.85f, time, right, up, 'A', r * 0.4f, JetVolume, look);
             if (i % 3 == 0)
                 P(pos, 160 + 260 * t, new SN.Vector4(0.95f, 0.45f, 0.1f, 0.05f), right, up);
         }

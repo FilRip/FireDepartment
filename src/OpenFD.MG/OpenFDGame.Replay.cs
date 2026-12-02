@@ -19,7 +19,6 @@ public sealed partial class OpenFDGame
     private List<JournalEntry> _replayTodo = new();
     private int _replayNext;                       // prochain ordre à redonner
     private bool _listReplays;                     // l'écran 4 montre les replays (et non les sauvegardes)
-    private bool _replayFeeding;                   // ordre du replay en cours (SkipCinematic ne le note pas)
     private bool _replayGameplay;                  // réglages de jeu du replay en place (ceux du joueur reviennent après)
 
     private const int ReplayJump = 300;            // ±30 s (pas de 0,1 s)
@@ -144,16 +143,8 @@ public sealed partial class OpenFDGame
 
     private void ReplayFeed()
     {
-        _replayFeeding = true;
-        try
-        {
-            while (_replayNext < _replayTodo.Count && _replayTodo[_replayNext].Step <= _session.Steps)
-                Replay(_replayTodo[_replayNext++]);
-        }
-        finally
-        {
-            _replayFeeding = false;
-        }
+        while (_replayNext < _replayTodo.Count && _replayTodo[_replayNext].Step <= _session.Steps)
+            Replay(_replayTodo[_replayNext++]);
     }
 
     private bool ReplayAtEnd => _replay is { } g && _session != null && _session.Steps >= g.Steps;
@@ -232,6 +223,7 @@ public sealed partial class OpenFDGame
         _chars.Clear();
         _prevPose.Clear();
         _shownHeading.Clear();
+        ClearFireParticles();
         _glide.Clear();
         _fallStart.Clear();
         _doorAnim.Clear();
