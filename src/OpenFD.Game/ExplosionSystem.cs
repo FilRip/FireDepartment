@@ -40,7 +40,7 @@ public sealed class ExplosionSystem
 
     public static ExplosionSystem Load(Level level, GameFiles files, FireWorld fire, IReadOnlySet<uint>? watched = null, IReadOnlySet<uint>? objectives = null)
     {
-        ExplosionSystem sys = new ExplosionSystem();
+        ExplosionSystem sys = new ExplosionSystem { _files = files };
         Dictionary<string, ClassFile> cache = new Dictionary<string, ClassFile>(StringComparer.OrdinalIgnoreCase);
         foreach (LevelObject o in level.Objects.Where(o => o.Kind == EntityKind.Placeable && o.HasTransform))
         {
@@ -264,6 +264,43 @@ public sealed class ExplosionSystem
             return it.MaxLife;
         it.Repaired = false;
         return it.Life;
+    }
+
+    private GameFiles? _files;
+    private uint _nextSpawned = 0x70000000;   // numéros des objets créés par les scripts (loin de ceux de la carte)
+
+    /// <summary>
+    /// ENT_CreatePath(classe, nom, x, y, z) : objet explosif créé par le script à cet endroit, selon sa classe (FD2 :
+    /// Urban, Military, missions en réseau, posent « explo_multi » sur des foyers tirés au hasard puis le font sauter
+    /// avec ENT_AddDamage : c'est ce qui allume leurs feux). Son numéro, ou 0 si la classe n'est pas un explosif.
+    /// </summary>
+    public uint Spawn(string classPath, string name, Vector3 position, FireWorld fire)
+    {
+        if (_files == null)
+            return 0;
+        ClassFile c;
+        try { c = ClassFile.Load(_files, classPath); } catch { return 0; }
+        if (!c.GetBool("EXPLOSION", "CanExplode", false))
+            return 0;
+        uint id = _nextSpawned++;
+        ExplosiveItem it = new ExplosiveItem
+        {
+            Id = id, Name = string.IsNullOrEmpty(name) ? $"{Path.GetFileNameWithoutExtension(classPath)}#{id - 0x70000000}" : name, Position = position,
+            MaxLife = c.GetFloat("DAMAGE", "MaxLifePoints", 100), Life = c.GetFloat("DAMAGE", "LifePoints", 100),
+            FireDamageCoef = c.GetFloat("DAMAGE", "FireDamageCoef", 1),
+            LpPower = c.GetFloat("EXPLOSION", "LP_Explode_Power", 40), LpRadius = c.GetFloat("EXPLOSION", "LP_Explode_Radius", 400),
+            HpPower = c.GetFloat("EXPLOSION", "HP_Explode_Power", 20), HpRadius = c.GetFloat("EXPLOSION", "HP_Explode_Radius", 800),
+            StaminaPower = c.GetFloat("EXPLOSION", "Stamina_Explode_Power", 20), StaminaRadius = c.GetFloat("EXPLOSION", "Stamina_Explode_Radius", 1100),
+            Sound = c.Get("SOUND_EXPLOSION", "Label")?.Trim('"', ' ') is { Length: > 0 } snd ? snd : null,
+            CanExplode = true,
+        };
+        foreach (HotPoint h in fire.HotPoints)
+            if (Vector3.Distance(h.Position, it.Position) < ItemRadius + h.Class.HeatRangeMax + 100)
+                it.NearFires.Add(h);
+        Items.Add(it);
+        ById[id] = it;
+        Log.Add($"créé par le script : {it.Name} en ({position.X:0}, {position.Y:0}, {position.Z:0})");
+        return id;
     }
 
     /// <summary>Scripts : ENT_SetDamage(id, points de vie) ; 0 fait exploser.</summary>

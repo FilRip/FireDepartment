@@ -756,6 +756,15 @@ public sealed class MissionHost : IScriptHost
             // ENT_GetStamina(pompier) : endurance en % (100 = pleine forme)
             case "ENT_GETSTAMINA": return Value.F(Units?.ById(V(0).AsInt) is { } stu && stu.StaminaMax > 0 ? Math.Round(100.0 * stu.Stamina / stu.StaminaMax, 3) : 100.0);
             // ENT_AddDamage(entité, valeur) : ajoute à ses points (négatif : l'abîme) ; véhicule : sa vie, pompier : son endurance
+            // ENT_CreatePath(classe, nom, x, y, z) : objet créé à cet endroit (seuls les explosifs sont pris en charge)
+            case "ENT_CREATEPATH":
+            {
+                string cls = V(0).AsText.Replace('/', '\\');
+                if (cls.StartsWith("Data\\", StringComparison.OrdinalIgnoreCase))
+                    cls = cls[5..];
+                uint made = Explosions?.Spawn(cls, V(1).AsText, new System.Numerics.Vector3((float)V(2).AsNum, (float)V(3).AsNum, (float)V(4).AsNum), _fire) ?? 0;
+                return Value.I(made);
+            }
             case "ENT_ADDDAMAGE":
             {
                 long id = V(0).AsInt;

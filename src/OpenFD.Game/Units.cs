@@ -83,9 +83,23 @@ public sealed partial class UnitManager
             Teams.Add(TeamCode(initial));
             Dispatch(initial, _initial.Value.spawn);
         }
+        // mission sans aucune équipe (FD2 : Urban, Presidio, Military, faites pour le jeu en réseau, où chaque joueur amène
+        // la sienne dans un des emplacements REINFORCEMENTn) : en solo, des équipes génériques du jeu (Design\FireStation\
+        // classic_*.cfg) dans ces emplacements, sinon le joueur n'aurait personne
+        bool noTeam = string.IsNullOrEmpty(initial) && Enumerable.Range(1, 9).All(i => string.IsNullOrEmpty(mission.Get(F, $"Reinforcement{i}")?.Trim('"', ' ')));
+        List<string> generic = noTeam
+            ? new[] { "classic_pumper", "classic_aerial", "classic_tanker" }.Where(t => CrewSize(t) > 0).ToList()
+            : new List<string>();
+        int genericUsed = 0;
         for (int i = 1; i <= 9; i++)
         {
             string? r = mission.Get(F, $"Reinforcement{i}")?.Trim('"', ' ');
+            if (string.IsNullOrEmpty(r) && generic.Count > 0 && mission.Get(F, $"Reinforcement{i}ETA") != null)
+            {
+                r = generic[genericUsed % generic.Count];
+                genericUsed++;
+                Log.Add($"Emplacement de renfort {i} sans équipe (mission en réseau) : {r}");
+            }
             if (string.IsNullOrEmpty(r))
                 continue;
             // (la mission Fireworks écrit « REINFORECEMENT1ETA » : faute de frappe d'origine, valeur par défaut 60 s)
