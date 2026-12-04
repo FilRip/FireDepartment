@@ -1330,6 +1330,38 @@ public sealed partial class OpenFDGame
     private Unit? LedgeTruck(SN.Vector2 p) =>
         _sel.FirstOrDefault(u => u.IsAerial && !u.Destroyed) is { } t && _session.Units.FindLedge(p, out _, out _, out _) ? t : null;
 
+    /// <summary>Ouverture sur laquelle une unité peut agir : la casser, l'ouvrir, la dégager au bulldozer, ou son mécanisme.</summary>
+    private static bool Actionable(Opening o) => o.Breakable || o.Usable || o.Demolish || o.Lever != null;
+
+    /// <summary>Le point est-il dans l'enveloppe convexe de ces points (à l'écran) ?</summary>
+    private static bool InsideHull(List<SN.Vector2> pts, SN.Vector2 m)
+    {
+        // enveloppe (chaîne monotone), puis le point doit être du même côté de chaque bord
+        List<SN.Vector2> sorted = pts.OrderBy(p => p.X).ThenBy(p => p.Y).ToList();
+        static float Cross(SN.Vector2 o, SN.Vector2 a, SN.Vector2 b) => (a.X - o.X) * (b.Y - o.Y) - (a.Y - o.Y) * (b.X - o.X);
+        List<SN.Vector2> hull = new List<SN.Vector2>();
+        foreach (SN.Vector2 p in sorted)
+        {
+            while (hull.Count >= 2 && Cross(hull[^2], hull[^1], p) <= 0)
+                hull.RemoveAt(hull.Count - 1);
+            hull.Add(p);
+        }
+        int lower = hull.Count + 1;
+        for (int i = sorted.Count - 2; i >= 0; i--)
+        {
+            while (hull.Count >= lower && Cross(hull[^2], hull[^1], sorted[i]) <= 0)
+                hull.RemoveAt(hull.Count - 1);
+            hull.Add(sorted[i]);
+        }
+        hull.RemoveAt(hull.Count - 1);
+        if (hull.Count < 3)
+            return false;
+        for (int i = 0; i < hull.Count; i++)
+            if (Cross(hull[i], hull[(i + 1) % hull.Count], m) < 0)
+                return false;
+        return true;
+    }
+
     private Opening? OpeningAt(double x, double y)
     {
         (float sx, float sy) = Fb(x, y);
@@ -1362,22 +1394,19 @@ public sealed partial class OpenFDGame
             if (SN.Vector2.Distance(c, m) < rr)
                 return o;
         }
-        // grand portail sans mécanisme : tout le modèle est cliquable, du sol jusqu'à 3 m
+        // grand portail sans mécanisme : tout le modèle est cliquable, du sol jusqu'à 3 m (la forme du portail vue à
+        // l'écran, pas le rectangle qui l'entoure : un long portail vu en biais couvrirait le sol devant lui). Un portail
+        // sur lequel personne ne peut rien (Mriya : la porte du hangar, ouverte par un interrupteur) n'est pas cliquable.
         if (best == null)
-            foreach (Opening o in _session.Units.Openings.Where(o => o.Lever == null && o.OnGround && !o.IsWindow && o.State != OpeningState.Broken && o.BoxMax.X - o.BoxMin.X + o.BoxMax.Y - o.BoxMin.Y > 400))
+            foreach (Opening o in _session.Units.Openings.Where(o => o.Lever == null && o.OnGround && !o.IsWindow && o.State != OpeningState.Broken && Actionable(o) && o.BoxMax.X - o.BoxMin.X + o.BoxMax.Y - o.BoxMin.Y > 400))
             {
-                float sx0 = float.MaxValue, sy0 = float.MaxValue, sx1 = float.MinValue, sy1 = float.MinValue;
+                List<SN.Vector2> corners = new List<SN.Vector2>(8);
                 foreach (float cx in new[] { o.BoxMin.X, o.BoxMax.X })
                     foreach (float cy in new[] { o.BoxMin.Y, o.BoxMax.Y })
                         foreach (float cz in new[] { o.Center.Z - 100, o.Center.Z + 200 })
                             if (Project(new SN.Vector3(cx, cy, cz)) is { } q)
-                            {
-                                sx0 = MathF.Min(sx0, q.X);
-                                sy0 = MathF.Min(sy0, q.Y);
-                                sx1 = MathF.Max(sx1, q.X);
-                                sy1 = MathF.Max(sy1, q.Y);
-                            }
-                if (m.X >= sx0 && m.X <= sx1 && m.Y >= sy0 && m.Y <= sy1)
+                                corners.Add(q);
+                if (corners.Count == 8 && InsideHull(corners, m))
                 {
                     best = o;
                     break;
@@ -1388,7 +1417,7 @@ public sealed partial class OpenFDGame
         if (best == null && Ground(x, y) is { } g)
         {
             float gd = 90;
-            foreach (Opening o in _session.Units.Openings.Where(o => o.OnGround && !o.IsWindow && o.State != OpeningState.Broken && ShownOpening(o)))
+            foreach (Opening o in _session.Units.Openings.Where(o => o.OnGround && !o.IsWindow && o.State != OpeningState.Broken && ShownOpening(o) && Actionable(o)))
                 if (SN.Vector2.Distance(new(o.Center.X, o.Center.Y), g) is float d && d < gd)
                 {
                     gd = d;

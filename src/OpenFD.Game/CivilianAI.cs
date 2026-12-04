@@ -47,12 +47,15 @@ public sealed partial class UnitManager
         u.Status = $"va chercher {c.Name}";
     }
 
-    /// <summary>Ordre refusé : cette unité ne secourt personne (voix « impossible », comme le jeu d'origine).</summary>
+    /// <summary>
+    /// Ordre refusé : cette unité ne secourt personne (spécialiste chimique, canon, éclaireur…) : voix « je n'ai pas cette
+    /// compétence » (pas « hors d'atteinte » : le civil, lui, est accessible).
+    /// </summary>
     private void NotARescuer(Unit u)
     {
         u.Status = "ne peut pas secourir";
         if (PlayerCommand)
-            Sounds.Add(("VOCAL_IMPOSSIBLE_TO_ACCESS", null));
+            Sounds.Add(("VOCAL_NO_SKILLS_FOR_THIS_ACTION", null));
     }
 
     /// <summary>Unité arrivée près du civil qu'elle venait chercher : le médecin le réanime s'il est inconscient ; conscient,
