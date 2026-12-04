@@ -5,7 +5,8 @@ namespace OpenFD.MG;
 
 /// <summary>
 /// Fenêtre « Enregistrer sous » du système, pour choisir le nom et l'emplacement d'un fichier : celle de Windows
-/// (comdlg32, dans son propre fil STA), ailleurs zenity s'il est installé. Null : annulé (ou pas de fenêtre possible).
+/// (comdlg32, dans son propre fil STA), celle de macOS (AppleScript, osascript), ailleurs zenity s'il est installé. Null :
+/// annulé (ou pas de fenêtre possible).
 /// </summary>
 internal static class FileDialog
 {
@@ -59,6 +60,8 @@ internal static class FileDialog
     {
         if (OperatingSystem.IsWindows())
             return SaveWindows(title, folder, name, ext, kind);
+        if (OperatingSystem.IsMacOS())
+            return MacDialog(title, folder, name, ext, false);
         return SaveZenity(title, Path.Combine(folder, name), ext);
     }
 
@@ -67,6 +70,8 @@ internal static class FileDialog
     {
         if (OperatingSystem.IsWindows())
             return SaveWindows(title, folder, "", ext, kind, true);
+        if (OperatingSystem.IsMacOS())
+            return MacDialog(title, folder, "", ext, true);
         try
         {
             ProcessStartInfo psi = new ProcessStartInfo("zenity")
@@ -129,6 +134,41 @@ internal static class FileDialog
         t.Start();
         t.Join();
         return string.IsNullOrWhiteSpace(result) ? null : result;
+    }
+
+    /// <summary>
+    /// Fenêtre de macOS (AppleScript « choose file name » pour enregistrer, « choose file » pour ouvrir), par osascript.
+    /// </summary>
+    private static string? MacDialog(string title, string folder, string name, string ext, bool open)
+    {
+        static string Q(string s) => "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
+        string where = Directory.Exists(folder) ? $" default location (POSIX file {Q(folder)})" : "";
+        string script = open
+            ? $"POSIX path of (choose file with prompt {Q(title)} of type {{{Q(ext)}}}{where})"
+            : $"POSIX path of (choose file name with prompt {Q(title)} default name {Q(name)}{where})";
+        try
+        {
+            ProcessStartInfo psi = new ProcessStartInfo("osascript")
+            {
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+            };
+            psi.ArgumentList.Add("-e");
+            psi.ArgumentList.Add(script);
+            using Process? p = Process.Start(psi);
+            if (p == null)
+                return null;
+            string res = p.StandardOutput.ReadToEnd().Trim();
+            p.WaitForExit();
+            if (p.ExitCode != 0 || res.Length == 0)
+                return null;   // annulé
+            return open || res.EndsWith("." + ext, StringComparison.OrdinalIgnoreCase) ? res : res + "." + ext;
+        }
+        catch (Exception)
+        {
+            return open ? null : Path.Combine(folder, name);
+        }
     }
 
     private static string? SaveZenity(string title, string path, string ext)

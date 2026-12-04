@@ -1,0 +1,53 @@
+# Version macOS d'OpenFD, compilée par GitHub sur un de ses Mac (le reste du projet se compile sous Windows).
+# Pour la lancer : sur github.com, onglet « Actions », « Version macOS » à gauche, bouton « Run workflow ».
+# À la fin (une vingtaine de minutes), le résultat se télécharge en bas de la page de l'exécution, « Artifacts » :
+# OpenFD-macOS (deux archives : Apple Silicon « osx-arm64 » et Intel « osx-x64 »).
+name: Version macOS
+
+on:
+  workflow_dispatch:
+  push:
+    tags: [ 'v*' ]
+
+jobs:
+  macos:
+    runs-on: macos-14
+    steps:
+      - name: Récupérer le code (sans les données du jeu)
+        uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - name: Récupérer la version de démonstration (dossier Demo, ses gros fichiers sont dans Git LFS)
+        run: git lfs pull --include="Demo/**"
+
+      - name: Bibliothèque vidéo (FFmpeg, Bink), universelle Intel + Apple Silicon
+        run: sh native/OpenFDvideo/build_macos.sh
+
+      - name: Installer .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Compiler le jeu, l'éditeur et le convertisseur FD1
+        run: |
+          set -e
+          for RID in osx-arm64 osx-x64; do
+            OUT="publish/OpenFD-macOS-$RID"
+            dotnet publish src/OpenFD.MG -c Release -r $RID --self-contained true -o "$OUT"
+            dotnet publish src/OpenFD.Editor -c Release -r $RID --self-contained true -o "$OUT"
+            dotnet publish src/OpenFD.ConvFD1 -c Release -r $RID --self-contained true -o "$OUT"
+            cp macos/*.command macos/*.txt "$OUT/"
+            # jeu de démonstration : le dossier « demo » à côté du programme (utilisé quand on le lance sans dossier)
+            if [ -d Demo/Data ]; then cp -R Demo "$OUT/demo"; rm -rf "$OUT/demo/Save"; fi
+            chmod +x "$OUT/OpenFD" "$OUT/OpenFD.Editor" "$OUT/OpenFD.ConvFD1" "$OUT"/*.command
+            ls -l "$OUT/libopenfdvideo.dylib"
+            (cd publish && tar -czf "OpenFD-macOS-$RID.tar.gz" "OpenFD-macOS-$RID")
+          done
+
+      - name: Mettre le résultat à télécharger
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenFD-macOS
+          path: publish/*.tar.gz
+          retention-days: 30

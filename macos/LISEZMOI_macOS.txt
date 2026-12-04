@@ -1,0 +1,27 @@
+OpenFD pour macOS
+=================
+
+Deux versions :
+  - OpenFD-macOS-osx-arm64 : Mac avec puce Apple (M1, M2, M3, M4…)
+  - OpenFD-macOS-osx-x64   : Mac avec processeur Intel
+(menu Pomme, « À propos de ce Mac » : la ligne « Puce » ou « Processeur » le dit.)
+Rien d'autre à installer : .NET est inclus. macOS 11 (Big Sur) ou plus récent.
+
+1. Décompresser l'archive (double-clic sur le .tar.gz).
+
+2. La première fois seulement, autoriser le programme (il n'est pas signé par Apple) :
+   ouvrir le Terminal (Applications > Utilitaires), taper
+       xattr -dr com.apple.quarantine 
+   (avec un espace à la fin), glisser le dossier OpenFD-macOS-… dans la fenêtre du Terminal, puis Entrée.
+
+3. Pour la version de démonstration : rien à faire, elle est fournie (dossier « demo »).
+   Pour le jeu complet : copier sur le Mac le dossier du jeu Fire Department 3 (ou 2), celui qui contient « Data ».
+
+4. Double-cliquer sur « Launch_OpenFD.command » : la première fois, choisir « Démo » ou « Jeu complet… » (et alors
+   son dossier). « Launch_editor.command » lance l'éditeur de missions.
+   Lancé sans dossier (./OpenFD), le programme prend la démo.
+
+Depuis le Terminal, on peut aussi lancer directement :
+    ./OpenFD "/chemin/vers/Fire Department 3"
+    ./OpenFD --fd3 "/chemin/vers/Fire Department 3" --fd2 "/chemin/vers/Fire Department 2"
+Pour changer de choix (démo ou dossier du jeu) : supprimer ~/Library/Application Support/OpenFD/dossier_jeu.txt

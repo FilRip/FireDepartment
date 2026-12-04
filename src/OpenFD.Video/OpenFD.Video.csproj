@@ -16,6 +16,7 @@
   <ItemGroup>
     <None Include="runtimes\win-x64\native\openfdvideo.dll" Link="openfdvideo.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('runtimes\win-x64\native\openfdvideo.dll')" />
     <None Include="runtimes\linux-x64\native\libopenfdvideo.so" Link="libopenfdvideo.so" CopyToOutputDirectory="PreserveNewest" Condition="Exists('runtimes\linux-x64\native\libopenfdvideo.so')" />
-    <None Include="runtimes\osx-x64\native\libopenfdvideo.dylib" Link="libopenfdvideo.dylib" CopyToOutputDirectory="PreserveNewest" Condition="Exists('runtimes\osx-x64\native\libopenfdvideo.dylib')" />
+    <!-- macOS : une seule bibliothèque « universelle » (Intel et Apple Silicon), faite par .github/workflows/macos.yml -->
+    <None Include="runtimes\osx\native\libopenfdvideo.dylib" Link="libopenfdvideo.dylib" CopyToOutputDirectory="PreserveNewest" Condition="Exists('runtimes\osx\native\libopenfdvideo.dylib')" />
   </ItemGroup>
 </Project>
