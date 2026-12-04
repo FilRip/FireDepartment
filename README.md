@@ -23,7 +23,7 @@ Support multi-languages (French, English, German, Italian, Spanish)
 
 No game data is included in this repository but demo version is included (3 missions, 1 for each game)
 
-Nb : Since build 344, now support pipe
+Nb : Since build 344, now implement pipes/hoses between firefighters and vehicles
 
 -----------
 ## The game
