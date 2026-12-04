@@ -9,7 +9,7 @@ Extinguish fire, save all civilians, and much more...
 
 OpenFD — C# re-implementation of Fire Department 2 and 3 and a mission editor (and missions of Fire Department 1 with a converter included) (Original game from MonteCristo game studio)
 
-A new engine that reads files from an original installation of Fire Department 2 and 3. For Windows and Linux (x64)
+A new engine that reads files from an original installation of Fire Department 2 and 3. For Windows and Linux (x64) and MacOS arm64 & x64 since build 351
 
 A converter is now included to convert missions/files of Fire Department 1, to be played in Fire Department 3 and OpenFD.
 
