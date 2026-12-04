@@ -11,7 +11,8 @@ on:
 
 jobs:
   macos:
-    runs-on: macos-14
+    # macos-latest : le Mac (Apple Silicon) le plus récent que GitHub propose (les anciens, comme macos-14, sont retirés)
+    runs-on: macos-latest
     steps:
       - name: Récupérer le code (sans les données du jeu)
         uses: actions/checkout@v4
