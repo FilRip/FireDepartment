@@ -459,7 +459,8 @@ public sealed partial class OpenFDGame
                 float k = u.IsVehicle ? u.Life / Math.Max(1, u.LifeMax) : u.Stamina / Math.Max(1, u.StaminaMax);
                 Bar(x, y + pr.iconH + 3 * _scale, iw, 6 * _scale, Math.Clamp(k, 0, 1), u.IsVehicle ? lifeTex : stamTex,
                     new SN.Vector4(1 - Math.Clamp(k, 0, 1), 0.25f + 0.65f * Math.Clamp(k, 0, 1), 0.2f, 1));
-                if (u.Nozzle is { } n && !n.InfiniteReserve)
+                // (option des tuyaux : pompier sans tuyau, pas d'eau : pas de barre)
+                if (u.Nozzle is { } n && !n.InfiniteReserve && UnitManager.HasHoseWater(u))
                     Bar(x, y + pr.iconH + 11 * _scale, iw, 5 * _scale, Math.Clamp(n.Reserve / Math.Max(1, n.ReserveMax), 0, 1),
                         n.Agent is "WATER" or "" ? waterTex : null, AgentColor(n.Agent));   // autre agent : couleur pleine (l'image de l'eau est bleue)
                 else if (u.Nozzle == null && u.TankMax > 0)   // camion-citerne sans lance : sa citerne

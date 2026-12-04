@@ -24,6 +24,11 @@ public sealed class Unit
     public bool CanHeal;                                  // médecin : peut réanimer un civil inconscient
     public bool Defensive;                                // mode défense (touche D) : il n'arrose que les feux à sa portée, sans bouger de lui-même
     public WaterReel? GoToReel;                           // enrouleur de tuyau où il va remplir sa réserve (WaterReels.cs)
+    public uint? GoToSupply;                              // bouche d'incendie où il va brancher un tuyau (SupplyHoses.cs)
+    public Hose? Hose;                                    // tuyau qu'il tient (option des tuyaux, FireHoses.cs) ; sans tuyau, pas d'eau
+    public WaterReel? HoseReelOrder;                      // enrouleur où il est envoyé (option des tuyaux) : il y prend un tuyau, ou rembobine le sien, une fois arrivé
+    public Unit? HoseTruckOrder;                          // camion où il est envoyé : il y prend un tuyau, ou rembobine le sien, une fois arrivé
+    public Hose? HoseToPick;                              // tuyau à terre qu'il va reprendre
     public float ResupplyPower;                           // véhicule : eau rendue par seconde aux pompiers (0 = aucune)
     public string SupplyAgent = "WATER";                  // véhicule : agent qu'il fournit ([CAPACITIES_RESERVE] FireAgent, voir Agents.cs)
     /// <summary>Camion-citerne ([UNIT] Type=TANKER ou FOAMTANKER) : il ne ravitaille que les camions, pas les pompiers à pied.</summary>

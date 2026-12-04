@@ -55,6 +55,12 @@ public sealed partial class UnitManager
             return;
         u.GoToReel = r;
         u.Status = "va remplir sa réserve";
+        if (NeedsHose(u))
+        {
+            // option des tuyaux : il y prendra un tuyau (ou rembobinera le sien) une fois arrivé
+            u.HoseReelOrder = r;
+            u.Status = u.Hose == null ? "va prendre un tuyau" : "va rembobiner son tuyau";
+        }
     }
 
     /// <summary>

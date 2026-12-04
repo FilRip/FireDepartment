@@ -19,7 +19,7 @@ public sealed partial class OpenFDGame
     private List<JournalEntry> _replayTodo = new();
     private int _replayNext;                       // prochain ordre à redonner
     private bool _listReplays;                     // l'écran 4 montre les replays (et non les sauvegardes)
-    private bool _replayGameplay;                  // réglages de jeu du replay en place (ceux du joueur reviennent après)
+    private bool _replayGameplay;                  // réglages de jeu du replay ou de la partie rechargée en place (ceux du joueur reviennent après)
 
     private const int ReplayJump = 300;            // ±30 s (pas de 0,1 s)
     private static readonly float[] ReplaySpeeds = { 1, 2, 4, 8 };
@@ -39,7 +39,7 @@ public sealed partial class OpenFDGame
         {
             Mission = _mission, Difficulty = _difficulty, Nationality = _gameNationality, Date = DateTime.Now,
             Steps = _session.Steps, Journal = _journal.ToList(), Won = won,
-            Gameplay = net && !string.IsNullOrEmpty(_net!.Settings) ? _net.Settings : JsonSerializer.Serialize(_settings.Gameplay ?? new GameplaySettings()),
+            Gameplay = net && !string.IsNullOrEmpty(_net!.Settings) ? _net.Settings : _activeGameplay,
             Players = net ? _net!.Players.Count + 1 : 0,   // les autres joueurs, et soi-même
         };
         try
@@ -116,7 +116,7 @@ public sealed partial class OpenFDGame
         Log($"Replay : {g.Mission} ({ReplayClock(g.Steps)})");
     }
 
-    /// <summary>Fin du replay (autre partie, menu principal) : les réglages de jeu du joueur reviennent.</summary>
+    /// <summary>Fin du replay ou de la partie rechargée (autre partie, menu principal) : les réglages de jeu du joueur reviennent.</summary>
     private void ReplayStop()
     {
         _replay = null;

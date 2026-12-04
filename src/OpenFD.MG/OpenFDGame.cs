@@ -269,6 +269,13 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
             _session.Units.PlayerCommand = false;
             Console.WriteLine($"essai aller : {walker.Name} {(ok ? "en route" : "refusé")} · {walker.Status}");
         }
+        HoseTick();   // tuyaux (option Gameplay.EnableHoses)
+        // essai (captures) : FD3_CAM=x,y → la caméra regarde ce point
+        if (!_menu && _session != null && Environment.GetEnvironmentVariable("FD3_CAM") is { } cam && cam.Split(',') is { Length: 2 } cxy)
+        {
+            SN.Vector2 c = new SN.Vector2(float.Parse(cxy[0], System.Globalization.CultureInfo.InvariantCulture), float.Parse(cxy[1], System.Globalization.CultureInfo.InvariantCulture));
+            _target = new SN.Vector3(c, _session.Units.GroundZ(c));
+        }
         // essai (captures) : FD3_APPEL=fonction,secondes → cette fonction du script est appelée à ce moment de la partie
         // (Forest, Stadium : « etat_2 », l'hélicoptère se pose)
         if (!_menu && _session != null && !_testCall && Environment.GetEnvironmentVariable("FD3_APPEL") is { } call && call.Split(',') is { Length: 2 } cp
@@ -569,6 +576,9 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
             {
                 _optionsFrom = 3;
                 _screen = 2;
+                // essai : FD3_ONGLET=n → cet onglet des options
+                if (int.TryParse(Environment.GetEnvironmentVariable("FD3_ONGLET"), out int onglet))
+                    _optTab = Math.Clamp(onglet, 0, OptionTabCount - 1);
             }
             if (ecn == 4)
             {
@@ -2038,6 +2048,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
                     DrawMesh(mesh, Matrix.Identity);
             RenderExplosives();   // voitures garées, tonneaux… (objets qui peuvent exploser)
             RenderUnits();
+            RenderDroppedNozzles();
         }
         finally
         {
@@ -2161,11 +2172,13 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
             return;
         }
         RenderUnits();
+        RenderDroppedNozzles();   // lance au bout d'un tuyau posé à terre (option des tuyaux)
         RenderOpenings();
         RenderExplosives();
         RenderGhosts();
         RenderBeacons();                       // gyrophares : lumière ajoutée, après tout ce qui est opaque
         RenderSelectionRings(_viewProj.X());   // après les unités et les véhicules : ce qui passe derrière eux est caché
+        RenderHoses(_viewProj.X());            // tuyaux (option Gameplay.EnableHoses) : même raison
         RenderAirSupport(_viewProj.X());       // cible du bombardier d'eau, ombre de l'avion
         RenderParticles(time);
     }
@@ -3437,6 +3450,8 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         string s = "";
         if (u.IsCanon)
             s = " · " + Hud(u.FeedTruck != null ? "HudLinked" : "HudNoTruck");
+        else if (u.Nozzle != null && !UnitManager.HasHoseWater(u))
+            s = " · " + Hud("HudNoHose");   // option des tuyaux : pas de tuyau, pas d'eau
         else if (u.Nozzle != null)
             s = $" · {AgentShown(UnitManager.AgentName(u.Nozzle.Agent))} {u.Nozzle.Reserve:0}/{u.Nozzle.ReserveMax:0}";
         else if (u.TankMax > 0)

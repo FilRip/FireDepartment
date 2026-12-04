@@ -97,6 +97,27 @@ public sealed partial class OpenFDGame
         Rec("defense", u.Id, on ? 1 : 0);
         _session.Units.SetDefensive(u, on);
     }
+    private void DoDropHose(Unit u)
+    {
+        if (NetSubmit("drophose", u.Id))
+            return;
+        Rec("drophose", u.Id);
+        _session.Units.DropHose(u);
+    }
+    private void DoPickHose(Unit u, Hose h)
+    {
+        if (NetSubmit("pickhose", u.Id, h.Id))
+            return;
+        Rec("pickhose", u.Id, h.Id);
+        _session.Units.GoToHose(u, h);
+    }
+    private void DoGoToSupply(Unit u, SupplyPoint sp)
+    {
+        if (NetSubmit("gosupply", u.Id, (int)sp.Id))
+            return;
+        Rec("gosupply", u.Id, (int)sp.Id);
+        _session.Units.GoToSupply(u, sp);
+    }
     private void DoGoToReel(Unit u, WaterReel r)
     {
         if (NetSubmit("goreel", u.Id, r.Id))
@@ -249,6 +270,18 @@ public sealed partial class OpenFDGame
                 if (U(e.A) is { } aD)
                     um.SetDefensive(aD, e.B != 0);
                 break;
+            case "drophose":
+                if (U(e.A) is { } hoseDropper)
+                    um.DropHose(hoseDropper);
+                break;
+            case "pickhose":
+                if (U(e.A) is { } hosePicker && um.Hoses.FirstOrDefault(h => h.Id == e.B) is { } hoseLoose)
+                    um.GoToHose(hosePicker, hoseLoose);
+                break;
+            case "gosupply":
+                if (U(e.A) is { } aS && um.Supplies.FirstOrDefault(s => s.Id == (uint)e.B) is { } bS)
+                    um.GoToSupply(aS, bS);
+                break;
             case "goreel":
                 if (U(e.A) is { } aR && um.WaterReels.FirstOrDefault(r => r.Id == e.B) is { } bR)
                     um.GoToWaterReel(aR, bR);
@@ -328,6 +361,8 @@ public sealed partial class OpenFDGame
             Mission = _mission, Difficulty = _difficulty, Nationality = _gameNationality, Date = DateTime.Now,
             Steps = _session.Steps, Journal = _journal.ToList(),
             Camera = new[] { _target.X, _target.Y, _target.Z, _yaw, _pitch, _dist },
+            // réglages de jeu de la partie : rechargée (ici ou chez un ami), elle se rejoue avec les mêmes règles
+            Gameplay = _netGame && _net != null && !string.IsNullOrEmpty(_net.Settings) ? _net.Settings : _activeGameplay,
         };
         try
         {
@@ -370,7 +405,23 @@ public sealed partial class OpenFDGame
         _inGame = false;
         _audio?.PauseAll(false);
         _loadNat = g.Nationality;   // les unités de la partie sauvegardée, même si l'option a changé depuis
+        // réglages de jeu de la partie sauvegardée (mort, tuyaux, endurance…), même si les options du joueur (ou d'un ami
+        // qui recharge la sauvegarde) sont autres : mis avant la mission, ils restent jusqu'à la partie suivante (ReplayStop)
+        ReplayStop();
+        GameplaySettings? saved = null;
+        try
+        {
+            if (!string.IsNullOrEmpty(g.Gameplay))
+                saved = JsonSerializer.Deserialize<GameplaySettings>(g.Gameplay);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("Sauvegarde, réglages de jeu : " + ex.Message);
+        }
+        if (saved != null)
+            ApplyGameplay(saved);
         try { LoadMission(g.Mission, g.Difficulty); } finally { _loadNat = null; }
+        _replayGameplay = saved != null;
         _replaying = true;
         System.Diagnostics.Stopwatch sw = System.Diagnostics.Stopwatch.StartNew();
         try

@@ -676,6 +676,12 @@ public sealed partial class OpenFDGame
             DoPutDown(u);
             Log($"{UnitLabel(u)} : {u.Status}");
         }
+        else if (twice && u!.Hose != null && !u.Unconscious)
+        {
+            // option des tuyaux : il pose sa lance et son tuyau à terre, là où il est
+            DoDropHose(u);
+            Log($"{UnitLabel(u)} : {u.Status}");
+        }
     }
 
     private void Select(double x, double y, bool add)
@@ -802,6 +808,22 @@ public sealed partial class OpenFDGame
             Log("Direction l'enrouleur pour remplir l'eau");
             return;
         }
+        if (HosesOn && SupplyAt(x, y) is { } sp && _sel.Any(u => !u.IsVehicle && !u.Unconscious))
+        {
+            // bouche d'incendie (ou lac) : le pompier choisi le plus proche va y brancher un tuyau (il doit en tenir un),
+            // ou la débrancher si elle l'est déjà (option des tuyaux)
+            Unit? who = _sel.Where(u => _session.Units.CanGoToSupply(u, sp)).OrderBy(u => SN.Vector3.Distance(u.Position, sp.Position)).FirstOrDefault();
+            if (who == null)
+            {
+                _audio?.Play("VOCAL_NO_SKILLS_FOR_THIS_ACTION");
+                _ignoredOrder = true;
+                Log(Hud("HudNoHose"));
+                return;
+            }
+            DoGoToSupply(who, sp);
+            Log($"{UnitLabel(who)} : {who.Status}");
+            return;
+        }
         if (GrappleAt(x, y) is { } gp)
         {
             // flèche jaune du grappin : le scout va au pied du mur et passe de l'autre côté
@@ -899,9 +921,26 @@ public sealed partial class OpenFDGame
             _ignoredOrder = true;
             return;
         }
+        // option des tuyaux : bout d'un tuyau à terre : le pompier choisi sans tuyau le plus proche va le reprendre
+        if (HoseEndAt(x, y) is { } loose && _sel.Where(u => UnitManager.NeedsHose(u) && u.Hose == null && !u.Unconscious)
+                .OrderBy(u => SN.Vector3.Distance(u.Position, loose.End)).FirstOrDefault() is { } picker)
+        {
+            DoPickHose(picker, loose);
+            Log($"{UnitLabel(picker)} : {picker.Status}");
+            return;
+        }
         HotPoint? fire = FireAt(x, y);
         if (fire != null)
         {
+            // option des tuyaux : un pompier sans tuyau n'a pas d'eau : « pas cette compétence »
+            List<Unit> dry = _sel.Where(u => u.Nozzle != null && !UnitManager.HasHoseWater(u)).ToList();
+            if (dry.Count > 0 && dry.Count == _sel.Count(u => u.Nozzle != null))
+            {
+                _audio?.Play("VOCAL_NO_SKILLS_FOR_THIS_ACTION");
+                _ignoredOrder = true;
+                Log(Hud("HudNoHose"));
+                return;
+            }
             int n = 0;
             // ceux qui arrosent déjà ce feu ne font rien (ni déplacement, ni voix) ; si ce sont tous, l'ordre est ignoré
             List<Unit> already = _sel.Where(u => u.Nozzle != null && u.Target == fire && !u.Moving && u.Path.Count == 0).ToList();
@@ -910,7 +949,7 @@ public sealed partial class OpenFDGame
                 _ignoredOrder = true;
                 return;
             }
-            foreach (Unit u in _sel.Where(u => u.Nozzle != null && !already.Contains(u)))
+            foreach (Unit u in _sel.Where(u => u.Nozzle != null && !already.Contains(u) && UnitManager.HasHoseWater(u)))
             {
                 DoAttack(u, fire);
                 n++;
@@ -1085,6 +1124,41 @@ public sealed partial class OpenFDGame
                     best = it.Id;
                 }
         return best;
+    }
+
+    /// <summary>Bout d'un tuyau à terre sous la souris (option des tuyaux), ou null.</summary>
+    private Hose? HoseEndAt(double x, double y)
+    {
+        if (_session == null || !UnitManager.EnableHoses)
+            return null;
+        (float sx, float sy) = Fb(x, y);
+        SN.Vector2 m = new SN.Vector2(sx, sy);
+        float best = Tol(30);
+        Hose? hit = null;
+        foreach (Hose h in _session.Units.Hoses.Where(h => h.State == HoseState.Dropped))
+            if (Project(h.End + new SN.Vector3(0, 0, 10)) is { } p && SN.Vector2.Distance(p, m) is float d && d < best)
+            {
+                best = d;
+                hit = h;
+            }
+        return hit;
+    }
+
+    /// <summary>Bouche d'incendie (ou lac, tout point de ravitaillement) sous la souris : près de son pied à l'écran, ou null.</summary>
+    private SupplyPoint? SupplyAt(double x, double y)
+    {
+        (float sx, float sy) = Fb(x, y);
+        SN.Vector2 m = new SN.Vector2(sx, sy);
+        float best = Tol(40);
+        SupplyPoint? hit = null;
+        foreach (SupplyPoint sp in _session.Units.Supplies)
+            foreach (float z in new[] { 0f, 50f, 100f })
+                if (Project(sp.Position + new SN.Vector3(0, 0, z)) is { } p && SN.Vector2.Distance(p, m) is float d && d < best)
+                {
+                    best = d;
+                    hit = sp;
+                }
+        return hit;
     }
 
     /// <summary>Enrouleur de tuyau sous la souris (près de son pied ou de sa hauteur à l'écran), ou null.</summary>
@@ -1360,7 +1434,7 @@ public sealed partial class OpenFDGame
 
     // ---- curseurs du jeu (Gfx\Textures\_cache\MouseCursors.dds, 8 par ligne ; cases de 32 × 32 dans le jeu, plus grandes
     // si la texture a été agrandie : la taille d'une case vient de la largeur de l'image) ----
-    private enum Cur { Syringe = 7, Grapple = 12, Normal = 0, Unit = 1, Use = 2, Heal = 3, Axe = 4, Move = 5, Target = 8, Rescue = 3, Forbidden = 13, Enter = 14, Water = 15, Ladder = 11, Bulldozer = 20, Extricate = 16 }
+    private enum Cur { Syringe = 7, Grapple = 12, Normal = 0, Unit = 1, Use = 2, Heal = 3, Axe = 4, Move = 5, Target = 8, Rescue = 3, Forbidden = 13, Enter = 14, Water = 15, Ladder = 11, HosePick = 10, Bulldozer = 20, Extricate = 16 }
     private readonly Dictionary<Cur, MouseCursor> _cursors = new();
     private readonly List<Texture2D> _cursorTex = new();
     private Cur _cur = (Cur)(-1);
@@ -1499,8 +1573,12 @@ public sealed partial class OpenFDGame
             want = (ms.X >= 0 && (Keyboard.GetState().IsKeyDown(Keys.LeftControl) || Keyboard.GetState().IsKeyDown(Keys.RightControl))) ? (v.Seats > 0 ? Cur.Enter : Cur.Forbidden)
                 : v.IsAmbulance ? Cur.Heal   // ambulance : soins (Ctrl : y monter)
                 : v.ResupplyPower > 0 && walkers.Any(u => u.Nozzle != null) ? Cur.Water : Cur.Move;
+        else if (HoseEndAt(x, y) != null && walkers.Any(u => UnitManager.NeedsHose(u) && u.Hose == null))
+            want = Cur.HosePick;   // option des tuyaux : reprendre le tuyau à terre
         else if (WaterReelAt(x, y) != null && walkers.Any(u => u.Nozzle != null))
             want = Cur.Water;   // enrouleur de tuyau : remplir sa réserve
+        else if (HosesOn && walkers.Count > 0 && SupplyAt(x, y) is { } spc)
+            want = walkers.Any(u => _session.Units.CanGoToSupply(u, spc)) ? Cur.Water : Cur.Forbidden;   // bouche : brancher (avec un tuyau) ou débrancher
         else if (UsableAt(x, y) is { } uo)
             want = walkers.Any(u => _session.Units.CanWorkOn(u, uo)) ? Cur.Use : Cur.Forbidden;
         else if (OpeningAt(x, y) is { } o)

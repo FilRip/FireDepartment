@@ -18,6 +18,7 @@ public sealed partial class OpenFDGame
         public SN.Vector3 LastPos;
         public float MovingFor;
         public bool Deployed;   // pompier « canon » : lance posée (animation DEPLOY jouée), il attend accroupi
+        public SN.Vector3? HoseAttach;   // bas de la bouteille dans le dos (pièce « _bouteille »), dans le monde, à la dernière image : le tuyau s'y accroche
         // masque respiratoire (CH_P_masque) : porté dedans (toit au-dessus), enlevé dehors ; change après un court instant
         public bool Mask, MaskKnown;
         public float MaskFor;
@@ -322,6 +323,9 @@ public sealed partial class OpenFDGame
             // masque respiratoire (CH_P_masque) : seulement sous un toit ; pas celui de la combinaison (CH_P_bio_masque)
             if (!mask && leaf.Equals("CH_P_masque", StringComparison.OrdinalIgnoreCase))
                 continue;
+            // bouteille dans le dos : son bas est le point où le tuyau s'accroche (option des tuyaux)
+            if (part.Skin == null && leaf.EndsWith("_bouteille", StringComparison.OrdinalIgnoreCase) && BottleBottom(rig, part) is { } bottom)
+                a.HoseAttach = SN.Vector3.Transform(bottom, a.World[part.Node] * place);
             if (part.Skin != null)
             {
                 if (!a.Skinned.TryGetValue(part, out (MeshGpu mesh, float[] pos, float[] nrm) sk))

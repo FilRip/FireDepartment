@@ -229,7 +229,8 @@ public sealed partial class OpenFDGame
     {
         if (!_cineOn || _replay != null)
             return false;   // replay : la cinématique est passée (ou non) comme dans la partie revue
-        if (Pressed(k, Keys.Escape) || Pressed(k, Keys.Enter) || Pressed(k, Keys.Space))
+        // essai (captures) : FD3_SANS_CINE passe chaque cinématique, comme Échap
+        if (Pressed(k, Keys.Escape) || Pressed(k, Keys.Enter) || Pressed(k, Keys.Space) || Environment.GetEnvironmentVariable("FD3_SANS_CINE") != null)
         {
             // en réseau : seul le serveur passe la cinématique, au même pas chez tous
             if (_netGame && _net != null)

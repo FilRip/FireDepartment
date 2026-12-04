@@ -31,6 +31,7 @@ public sealed partial class OpenFDGame
         ["ReplayLabel"] = "Replay",
         ["ReplayEnd"] = "Fin du replay",
         ["ReplayNet"] = "réseau, {0} joueurs",
+        ["HudNoHose"] = "pas de tuyau",
         ["DeleteSaveAsk"] = "Effacer cette sauvegarde ?",
         ["DeleteReplayAsk"] = "Effacer ce replay ?",
         ["DeleteYes"] = "Effacer",

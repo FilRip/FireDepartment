@@ -104,7 +104,8 @@ public sealed partial class OpenFDGame
 
     private void RenderSupplyLinks(float time)
     {
-        if (_map || _session == null)
+        // tuyaux en 3D (option Gameplay.EnableHoses) : ils remplacent les flèches
+        if (_map || _session == null || HosesOn)
             return;
         SN.Vector4 green = new SN.Vector4(0.25f, 1f, 0.35f, 0.95f);
         SN.Vector4 greenShade = new SN.Vector4(0, 0.15f, 0, 0.6f);

@@ -140,6 +140,8 @@ public sealed partial class UnitManager
         PlayerOrder = false;   // l'ordre du joueur est appliqué : ce qui suit est l'IA (même chose en direct et rejoué)
         UpdateOccupations();
         UpdateDemolishVisibility();
+        UpdateSupplyHoses();
+        UpdateHoses(dt);
         for (int i = _pending.Count - 1; i >= 0; i--)
             if (time >= _pending[i].eta)
             {
@@ -803,6 +805,10 @@ public sealed partial class UnitManager
         u.GoTo = null;
         u.GoToVehicle = null;
         u.GoToReel = null;
+        u.GoToSupply = null;
+        u.HoseTruckOrder = null;
+        u.HoseReelOrder = null;
+        u.HoseToPick = null;
         u.CareUnit = null;      // soins du médecin (Care.cs) : un nouvel ordre les remplace
         u.CareCivilian = null;
         u.HealTimer = 0;
@@ -892,6 +898,14 @@ public sealed partial class UnitManager
         if (u.Nozzle == null || u.Destroyed)
         {
             u.Status = u.Destroyed ? "hors service (détruit)" : "ne peut pas éteindre";
+            return;
+        }
+        if (!HasHoseWater(u))
+        {
+            // option des tuyaux : sans tuyau, pas d'eau
+            u.Status = "pas de tuyau : à envoyer au camion";
+            if (PlayerOrder)
+                Sounds.Add(("VOCAL_NO_SKILLS_FOR_THIS_ACTION", null));
             return;
         }
         if (u.IsVehicle)
@@ -1018,6 +1032,8 @@ public sealed partial class UnitManager
             return;
         u.GoToVehicle = vehicle;
         u.GoToVehicleAim = VehicleAim(vehicle);
+        if (NeedsHose(u) && HoseTruck(vehicle))
+            u.HoseTruckOrder = vehicle;   // option des tuyaux : il y prendra un tuyau (ou rembobinera le sien) une fois arrivé
         u.Status = vehicle.IsAmbulance ? "va à l'ambulance" : "va remplir sa réserve";
         // les civils qui le suivent l'accompagnent
     }
@@ -1388,6 +1404,7 @@ public sealed partial class UnitManager
         if (u.GoToVehicle == vehicle)
         {
             u.Boarding = true;
+            u.HoseTruckOrder = null;   // option des tuyaux : il monte, il ne prend ni ne rembobine de tuyau (voir StowHose)
             u.Status = "va monter dans le véhicule";
         }
     }
@@ -1404,6 +1421,7 @@ public sealed partial class UnitManager
             u.Status = "véhicule plein";
             return;
         }
+        StowHose(u, v);
         v.Passengers.Add(u);
         u.InVehicle = v;
         foreach (Civilian civ in Civilians.Where(c => c.Leader == u))
@@ -1503,6 +1521,13 @@ public sealed partial class UnitManager
         if (u.IsCanon)
         {
             CanonSpray(u, h, dt);   // eau du camion, pas de message « réserve vide »
+            return;
+        }
+        if (!HasHoseWater(u))
+        {
+            // option des tuyaux : il a posé son tuyau (ou n'en a pas) : il n'arrose plus
+            u.Status = "pas de tuyau : à envoyer au camion";
+            u.Target = null;
             return;
         }
         WarnWrongAgent(u, h);   // mauvais agent : accepté, efficacité ÷ 4, annoncé une fois (Agents.cs)

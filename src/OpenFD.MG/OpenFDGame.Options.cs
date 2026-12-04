@@ -12,7 +12,7 @@ namespace OpenFD.MG;
 public sealed partial class OpenFDGame
 {
     /// <summary>Numéro de la livraison (openfdN) : mention du menu principal et titre de l'éditeur.</summary>
-    internal const string BuildNumber = "321";
+    internal const string BuildNumber = "333";
 
     private Settings _settings = new();
     private int _screen;          // 0 menu principal, 1 choix de la mission, 2 options, 3 pause, 4 sauvegardes, 9 choix du jeu
@@ -218,6 +218,24 @@ public sealed partial class OpenFDGame
     /// <summary>Réglages de jeu (Gameplay) : ceux du joueur, ou ceux du serveur pendant une partie en réseau.</summary>
     private const float OldArrowShift = 1.6f;
 
+    /// <summary>Réglages « Gameplay » du fichier d'options (créés s'il n'y en a pas).</summary>
+    private GameplaySettings Gp => _settings.Gameplay ??= new GameplaySettings();
+
+    /// <summary>
+    /// Une case de l'onglet Gameplay changée : gardée dans le fichier, et appliquée tout de suite, sauf pendant une partie
+    /// revue, en réseau ou rechargée avec ses propres réglages (les règles de la partie y restent celles de son départ :
+    /// sinon les joueurs ne joueraient plus la même partie) ; elle vaut alors pour la prochaine.
+    /// </summary>
+    private void GameplayChanged()
+    {
+        if (_replay == null && !_netGame && !_replayGameplay)
+            ApplyGameplay(Gp);
+        _settings.Save();
+    }
+
+    /// <summary>Réglages de jeu en place (JSON), tels que la dernière ApplyGameplay les a reçus : écrits dans les sauvegardes et les replays.</summary>
+    private string _activeGameplay = "";
+
     private void ApplyGameplay(GameplaySettings gp)
     {
         UnitManager.HeatFactor = gp.HeatFactor;
@@ -234,6 +252,7 @@ public sealed partial class OpenFDGame
         OpenFD.Fire.FireWorld.SpreadRadiusFactor = Math.Clamp(gp.FireSpreadRadiusFactor, 0.1f, 5f);
         UnitManager.ReanimateFirefighter = gp.ReanimateFirefighter;
         UnitManager.EnableDeath = gp.EnableDeath;
+        UnitManager.EnableHoses = gp.EnableHoses || HosesTest;   // (essai : FD3_TUYAUX)
         UnitManager.DeathTime = Math.Clamp(gp.DeathTime, 5f, 7200f);
         UnitManager.ConsciousTime = Math.Clamp(gp.ConsciousTime, 5f, 7200f);
         UnitManager.DeathFireFactor = Math.Clamp(gp.DeathFireFactor, 1f, 100f);
@@ -244,6 +263,7 @@ public sealed partial class OpenFDGame
         _arrowShift = Math.Clamp(gp.ArrowShiftSpeed, 1f, 15f);
         _flameFps = Math.Clamp(gp.FlameSpeed, 0.5f, 60f);
         _flameFpsVar = Math.Clamp(gp.FlameSpeedVariation, 0f, 60f);
+        _activeGameplay = JsonSerializer.Serialize(gp);
     }
 
     // ---- textes des menus : ceux du jeu (Data\Localize\Lang_XXX\Interface_XXX.loc), sinon le texte français donné ----
@@ -283,7 +303,9 @@ public sealed partial class OpenFDGame
         ["Brightness"] = "Luminosité", ["Resolution"] = "Résolution de l'écran", ["Fullscreen"] = "Plein écran", ["Windowed"] = "Fenêtre",
         ["Textures"] = "Qualité des textures", ["Shadows"] = "Ombres", ["Language"] = "Langue",
         ["Antialiasing"] = "Anticrénelage", ["RestartNote"] = "Relancez le jeu pour appliquer les changements",
-        ["TabSound"] = "Sons", ["TabGraphics"] = "Graphiques", ["TabGame"] = "Jeu",
+        ["TabSound"] = "Sons", ["TabGraphics"] = "Graphiques", ["TabGame"] = "Jeu", ["TabGameplay"] = "Gameplay",
+        ["GpEnableDeath"] = "Activer la mort", ["GpOnlyOneOnLadder"] = "Seulement une unité simultanément sur les échelles",
+        ["GpReanimateFirefighter"] = "Autoriser la réanimation des pompiers", ["GpEnableHoses"] = "Activer la gestion des tuyaux",
         ["CameraFollow"] = "Suivi caméra", ["Preview"] = "Caméra aperçu (touche P)", ["FireParticles"] = "Feu en particules", ["TreeWind"] = "Arbres dans la brise",
         ["Nationality"] = "Nationalité des unités",
         ["Yes"] = "Oui", ["No"] = "Non", ["High"] = "Haute", ["Medium"] = "Moyenne", ["Low"] = "Basse",
@@ -551,10 +573,10 @@ public sealed partial class OpenFDGame
         }),
     };
 
-    private const int OptionTabCount = 3;
+    private const int OptionTabCount = 4;
 
     /// <summary>Noms des onglets des options, dans l'ordre de _optTab.</summary>
-    private string[] OptionTabNames() => new[] { O("TabSound"), O("TabGraphics"), O("TabGame") };
+    private string[] OptionTabNames() => new[] { O("TabSound"), O("TabGraphics"), O("TabGame"), O("TabGameplay") };
 
     /// <summary>
     /// Lignes pour placer la liste : les options gardent la place de leur onglet le plus long (titre et onglets ne bougent
@@ -661,6 +683,30 @@ public sealed partial class OpenFDGame
                 {
                     _settings.Antialiasing = Cycle(AaValues, _settings.Antialiasing, d);
                     _settings.Save();
+                }),
+            },
+            // réglages de la rubrique « Gameplay » du fichier d'options (les autres restent dans le fichier seulement)
+            3 => new()
+            {
+                new(O("GpEnableDeath"), YN(Gp.EnableDeath), true, _ =>
+                {
+                    Gp.EnableDeath = !Gp.EnableDeath;
+                    GameplayChanged();
+                }),
+                new(O("GpOnlyOneOnLadder"), YN(Gp.OnlyOneOnLadder), true, _ =>
+                {
+                    Gp.OnlyOneOnLadder = !Gp.OnlyOneOnLadder;
+                    GameplayChanged();
+                }),
+                new(O("GpReanimateFirefighter"), YN(Gp.ReanimateFirefighter), true, _ =>
+                {
+                    Gp.ReanimateFirefighter = !Gp.ReanimateFirefighter;
+                    GameplayChanged();
+                }),
+                new(O("GpEnableHoses"), YN(Gp.EnableHoses), true, _ =>
+                {
+                    Gp.EnableHoses = !Gp.EnableHoses;
+                    GameplayChanged();
                 }),
             },
             _ => new()
