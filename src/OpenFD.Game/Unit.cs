@@ -26,6 +26,7 @@ public sealed class Unit
     public WaterReel? GoToReel;                           // enrouleur de tuyau où il va remplir sa réserve (WaterReels.cs)
     public uint? GoToSupply;                              // bouche d'incendie où il va brancher un tuyau (SupplyHoses.cs)
     public Hose? Hose;                                    // tuyau qu'il tient (option des tuyaux, FireHoses.cs) ; sans tuyau, pas d'eau
+    public uint? AnnouncedSupply;                         // dernière bouche (point de ravitaillement) annoncée « véhicule relié » (sans l'option des tuyaux)
     public uint? SupplyLink;                              // véhicule relié par un tuyau rouge à cette bouche branchée (option des tuyaux, SupplyHoses.cs)
     public bool PlayerMove;                               // déplacement en cours demandé par le joueur (sinon : par l'IA ou le script)
     public WaterReel? HoseReelOrder;                      // enrouleur où il est envoyé (option des tuyaux) : il y prend un tuyau, ou rembobine le sien, une fois arrivé

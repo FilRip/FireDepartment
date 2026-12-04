@@ -92,6 +92,11 @@ public sealed partial class OpenFDGame
         return new((sx - r.x) / r.w * _gridW, (1 - (sy - r.y) / r.h) * _gridH);
     }
 
+    /// <summary>Cercles qui battent sur la mini-carte (position au sol, moment de l'annonce) : civils annoncés par une voix.</summary>
+    private readonly List<(SN.Vector2 at, long since)> _miniPulses = new();
+    private const double MiniPulseSeconds = 3;
+    private const float MiniPulseHz = 2.5f;
+
     private void RenderMinimap()
     {
         if (!MiniVisible || _miniHidden)
@@ -160,6 +165,22 @@ public sealed partial class OpenFDGame
                     _ui.Disc(p.X, p.Y, rr, new SN.Vector4(0.95f, 0.95f, 0.95f, 0.95f));
                     _ui.Text(p.X - _ui.Measure("i") / 2, p.Y - _ui.LineHeight / 2, "i", new SN.Vector4(0.1f, 0.1f, 0.1f, 1));
                 }
+        // civils annoncés (blessé, état critique, tué) : un cercle (contour seul) qui grossit et rétrécit vite, MiniPulseSeconds
+        long now = System.Diagnostics.Stopwatch.GetTimestamp();
+        _miniPulses.RemoveAll(q => (now - q.since) / (double)System.Diagnostics.Stopwatch.Frequency > MiniPulseSeconds);
+        foreach ((SN.Vector2 at, long since) in _miniPulses)
+        {
+            double t = (now - since) / (double)System.Diagnostics.Stopwatch.Frequency;
+            float beat = 0.5f - 0.5f * MathF.Cos((float)(t * MiniPulseHz * Math.Tau));
+            float rad = (8 * px) * (0.3f + 0.7f * beat);   // au plus la taille du repère « i » des objectifs
+            SN.Vector2 c0 = MiniPos(at.X, at.Y);
+            const int Seg = 20;
+            for (int seg = 0; seg < Seg; seg++)
+            {
+                float a0 = seg * MathF.Tau / Seg, a1 = (seg + 1) * MathF.Tau / Seg;
+                _ui.Line(c0.X + MathF.Cos(a0) * rad, c0.Y + MathF.Sin(a0) * rad, c0.X + MathF.Cos(a1) * rad, c0.Y + MathF.Sin(a1) * rad, new SN.Vector4(1f, 0.25f, 0.2f, 1f), 1.5f * px);
+            }
+        }
         // champ de la caméra : coins de l'écran posés sur le sol
         SN.Vector2[] corners = new[] { (0f, 0f), (_fbW, 0f), (_fbW, _fbH), (0f, _fbH) }.Select(c => GroundFb(c.Item1, c.Item2)).ToArray();
         SN.Vector4 yellow = new SN.Vector4(1f, 0.92f, 0.2f, 0.95f);

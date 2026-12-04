@@ -867,6 +867,10 @@ public sealed partial class OpenFDGame
     // sons : voix et bruits signalés par le jeu, puis sons entretenus (lances, haches, pas, moteurs, feux proches)
     private void UpdateSound(float dt)
     {
+        // annonces sur un civil (blessé, état critique, tué…) : un cercle qui bat sur la mini-carte, là où il est
+        foreach ((string? label, SN.Vector3? pos) in _session!.Units.Sounds)
+            if (pos is { } at && label != null && label.StartsWith("VOCAL_CIVILIAN_", StringComparison.OrdinalIgnoreCase))
+                _miniPulses.Add((new SN.Vector2(at.X, at.Y), System.Diagnostics.Stopwatch.GetTimestamp()));
         if (_audio == null)
             return;
         if (_map)

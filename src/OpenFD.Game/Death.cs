@@ -16,6 +16,8 @@ namespace OpenFD.Game;
 //    réglage vaut 0, dans la LifeDamageRange de ce feu (donnée du jeu : distance où le feu blesse, 1 m par défaut) ;
 //  - un civil inconscient porté par un pompier ne s'affaiblit plus : sa barre reste où elle en est ;
 //  - quand elle revient à elle (ranimée, soignée), ses barres sont de nouveau pleines ;
+//  - civil inconscient : annonce VOCAL_CIVILIAN_INJURED quand il ne lui reste que 20 % de cette barre, puis
+//    VOCAL_CIVILIAN_CRITICAL à 10 % ;
 //  - à 0 : le civil passe à l'état « mort » (LEV_GetNumVictims le compte) ; le pompier est mort (ENT_GetUnitState : 4,
 //    LEV_GetNumKilledFiremen le compte) et ne peut plus être ranimé. Comme dans le jeu d'origine : l'annonce
 //    VOCAL_CIVILIAN_KILLED / VOCAL_FIREMAN_KILLED et la fonction du script OnCivilianDeath / OnFiremanDeath
@@ -34,6 +36,9 @@ public sealed partial class UnitManager
     public static float DeathFireFactor = 2f;
     /// <summary>Distance (cm) d'un feu « tout proche » ; 0 : la LifeDamageRange de chaque feu (donnée du jeu).</summary>
     public static float DeathFireRange;
+    /// <summary>Vie restante (barre de l'inconscient) où l'on annonce un civil blessé (VOCAL_CIVILIAN_INJURED), puis en état critique (VOCAL_CIVILIAN_CRITICAL).</summary>
+    public const float CivilianInjuredLife = 0.2f, CivilianCriticalLife = 0.1f;
+
     /// <summary>[DAMAGE] des classes base_civilian et base_fireman : DeadDecayTime, DeadVanishTime, DeadModel.</summary>
     public const float DeadDecaySeconds = 5f, DeadVanishSeconds = 4f;
 
@@ -77,7 +82,13 @@ public sealed partial class UnitManager
             c.ConsciousLife = 1;   // ranimé plus tard par le médecin : de nouveau en forme
             if (c.Carrier != null)
                 continue;   // porté par un pompier : il ne s'affaiblit plus
+            float before = c.UnconsciousLife;
             c.UnconsciousLife -= dt / DeathTime * (FireVeryClose(c.Position) ? DeathFireFactor : 1);
+            // annonces : il ne lui reste que 20 % de sa vie (blessé), puis 10 % (état critique)
+            if (before > CivilianInjuredLife && c.UnconsciousLife <= CivilianInjuredLife && c.UnconsciousLife > CivilianCriticalLife)
+                Sounds.Add(("VOCAL_CIVILIAN_INJURED", c.Position));
+            if (before > CivilianCriticalLife && c.UnconsciousLife <= CivilianCriticalLife && c.UnconsciousLife > 0)
+                Sounds.Add(("VOCAL_CIVILIAN_CRITICAL", c.Position));
             if (c.UnconsciousLife <= 0)
                 KillCivilian(c);
         }

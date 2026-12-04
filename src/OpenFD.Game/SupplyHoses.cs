@@ -87,12 +87,38 @@ public sealed partial class UnitManager
     }
 
     /// <summary>
+    /// Sans l'option des tuyaux : un véhicule arrêté dans le rayon d'une bouche d'incendie (ou d'un autre point de
+    /// ravitaillement) de son agent y est relié : voix « véhicule relié », une fois par bouche (de nouveau s'il se relie à
+    /// une autre).
+    /// </summary>
+    private void AnnounceSupplyLinks()
+    {
+        foreach (Unit v in Units)
+        {
+            if (!v.IsVehicle || v.Destroyed || v.Hidden || v.OnBoard || v.Moving || !(v.Nozzle is { InfiniteReserve: false } || (v.Nozzle == null && v.TankMax > 0)))
+                continue;
+            Vector2 vp = new Vector2(v.Position.X, v.Position.Y);
+            string agent = SupplyAgentOf(v);
+            SupplyPoint? sp = Supplies.FirstOrDefault(s => s.Agent == agent && Vector2.Distance(vp, new Vector2(s.Position.X, s.Position.Y)) <= s.Radius);
+            if (sp == null || v.AnnouncedSupply == sp.Id)
+                continue;
+            v.AnnouncedSupply = sp.Id;
+            Sounds.Add(("VOCAL_VEHICLE_ALREADY_CONNECTED", v.Position));
+        }
+    }
+
+    /// <summary>
     /// Camions et bouches branchées : un camion arrêté à portée d'une bouche branchée du bon agent y est relié ; relié, il
     /// garde son tuyau en roulant jusqu'à SupplyHoseMaxLength : l'IA s'arrête au bout, le joueur le fait partir sans (le
     /// tuyau reste à terre, tiré depuis la bouche).
     /// </summary>
     private void UpdateSupplyLinks()
     {
+        if (!EnableHoses)
+        {
+            AnnounceSupplyLinks();
+            return;
+        }
         foreach (Unit v in Units)
         {
             if (!v.IsVehicle)
@@ -138,6 +164,7 @@ public sealed partial class UnitManager
                     continue;
                 v.SupplyLink = sp.Id;
                 SupplyHoseEnds.Remove(sp.Id);   // tuyau à terre repris par ce camion
+                Sounds.Add(("VOCAL_VEHICLE_ALREADY_CONNECTED", v.Position));   // à chaque branchement
                 break;
             }
         }
