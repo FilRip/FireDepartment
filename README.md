@@ -17,6 +17,8 @@ This engine support multiplayers
 
 Support save/load game
 
+Support save/reload/watch replay
+
 Support multi-languages (French, English, German, Italian, Spanish)
 
 No game data is included in this repository but demo version is included (3 missions, 1 for each game)
