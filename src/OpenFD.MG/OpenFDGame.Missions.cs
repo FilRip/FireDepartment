@@ -299,6 +299,7 @@ public sealed partial class OpenFDGame
             _sel.Clear();
             _endShownAt = System.Diagnostics.Stopwatch.GetTimestamp();
             _medalsShown = 0;
+            _endScroll = 0;
             if (!_endSoundPlayed)
             {
                 _audio?.Play(h.Outcome == true ? "VOCAL_MISSION_SUCCESS" : "VOCAL_MISSION_FAILURE");
@@ -307,8 +308,22 @@ public sealed partial class OpenFDGame
         }
     }
 
-    private void EndInput(KeyboardState k)
+    private void EndInput(KeyboardState k, MouseState m)
     {
+        // compte rendu plus long que son cadre : la molette (ou les flèches, Page préc./suiv.) le fait défiler
+        int wheel = m.ScrollWheelValue - _mPrev.ScrollWheelValue;
+        float step = _ui.LineHeight * 3;
+        if (wheel != 0)
+            _endScroll -= wheel / 120f * step;
+        if (Pressed(k, Keys.Down))
+            _endScroll += step / 3;
+        if (Pressed(k, Keys.Up))
+            _endScroll -= step / 3;
+        if (Pressed(k, Keys.PageDown))
+            _endScroll += step * 3;
+        if (Pressed(k, Keys.PageUp))
+            _endScroll -= step * 3;
+        _endScroll = MathF.Max(0, _endScroll);   // (le bas est borné au dessin, qui connaît la hauteur du texte)
         if (_netGame)
         {
             // en réseau : Échap ramène au salon (le serveur y ramène tout le monde)
@@ -410,6 +425,7 @@ public sealed partial class OpenFDGame
     private const double MedalDelay = 0.5;        // victoire : une médaille gagnée de plus chaque demi-seconde, avec le son UI_MEDAL
     private long _endShownAt;                     // moment où l'écran de fin s'est ouvert (horloge réelle : le jeu est en pause)
     private int _medalsShown;                     // médailles gagnées déjà montrées (et leur son joué)
+    private float _endScroll;                     // défilement du compte rendu (pixels), quand il dépasse son cadre
 
     private void RenderEndScreen()
     {
@@ -428,15 +444,33 @@ public sealed partial class OpenFDGame
         float tx = ox + EndTitleBox.x * s + (bw - _font.Measure(title) * ts) / 2;
         float ty = oy + EndTitleBox.y * s + (bh - _font.LineHeight * ts) / 2;
         _ui.Text(tx, ty, title, win ? new SN.Vector4(1f, 0.88f, 0.3f, 1) : new SN.Vector4(1f, 0.4f, 0.35f, 1), ts);
-        // compte rendu, en taille normale, aligné à gauche dans le grand cadre ; scores avec 5 médailles chacun
+        // compte rendu, en taille normale, aligné à gauche dans le grand cadre ; scores avec 5 médailles chacun. Rien ne
+        // déborde du cadre : plus long que lui, il défile (molette, flèches) et une barre le montre à droite
         float pad = 14 * s, lh = _ui.LineHeight + 6 * _scale;
-        float x = ox + EndTextBox.x * s + pad, w = EndTextBox.w * s - 2 * pad, y = oy + EndTextBox.y * s + pad;
-        if (!string.IsNullOrEmpty(h.DebriefText))
-            foreach (string l in Wrap(_loc.Get(h.DebriefText!), w, _scale))
-            {
-                _ui.Text(x, y, l, new SN.Vector4(0.95f, 0.95f, 0.92f, 1));
-                y += lh;
-            }
+        float boxX = ox + EndTextBox.x * s, boxY = oy + EndTextBox.y * s, boxW = EndTextBox.w * s, boxH = EndTextBox.h * s;
+        float x = boxX + pad, w = boxW - 2 * pad, viewTop = boxY + pad, viewH = boxH - 2 * pad;
+        float mh = _ui.LineHeight * 1.7f, mw = mh * MedalW / MedalH, gap = 4 * _scale;
+        float row = MathF.Max(lh, mh + 4 * _scale);
+        float barW = 4 * _scale, barGap = 8 * _scale;
+        List<string> debrief = !string.IsNullOrEmpty(h.DebriefText) ? Wrap(_loc.Get(h.DebriefText!), w, _scale) : new List<string>();
+        float content = debrief.Count * lh + (h.Scoring.Count > 0 ? lh / 2 + h.Scoring.Count * row : 0);
+        if (content > viewH)
+        {
+            // place pour la barre : le texte et les médailles se resserrent un peu à gauche
+            w -= barW + barGap;
+            debrief = !string.IsNullOrEmpty(h.DebriefText) ? Wrap(_loc.Get(h.DebriefText!), w, _scale) : new List<string>();
+            content = debrief.Count * lh + (h.Scoring.Count > 0 ? lh / 2 + h.Scoring.Count * row : 0);
+        }
+        float maxScroll = MathF.Max(0, content - viewH);
+        _endScroll = Math.Clamp(_endScroll, 0, maxScroll);
+        _ui.End();
+        _ui.BeginClipped(new Rectangle((int)boxX, (int)viewTop, (int)MathF.Ceiling(boxW), (int)MathF.Ceiling(viewH)));
+        float y = viewTop - _endScroll;
+        foreach (string l in debrief)
+        {
+            _ui.Text(x, y, l, new SN.Vector4(0.95f, 0.95f, 0.92f, 1));
+            y += lh;
+        }
         if (h.Scoring.Count > 0)
             y += lh / 2;
         Texture2D? medal = OverlayTexture("WID_MEDAL.png");
@@ -454,10 +488,8 @@ public sealed partial class OpenFDGame
             }
         }
         int lit = 0;
-        float mh = _ui.LineHeight * 1.7f, mw = mh * MedalW / MedalH, gap = 4 * _scale;
         foreach ((string? label, double value, int medals) in h.Scoring)
         {
-            float row = MathF.Max(lh, mh + 4 * _scale);
             _ui.Text(x, y + (row - _ui.LineHeight) / 2, $"{_loc.Get(label)} : {value:0}", new SN.Vector4(0.98f, 0.85f, 0.4f, 1));
             int won = Math.Clamp(medals, 0, 5);
             if (medal != null)
@@ -471,6 +503,16 @@ public sealed partial class OpenFDGame
                     _ui.Image(medal, mx, y + (row - mh) / 2, mw, mh, src, SN.Vector4.One);
                 }
             y += row;
+        }
+        _ui.End();
+        _ui.Begin();
+        if (maxScroll > 0)
+        {
+            // barre de défilement, au bord droit du cadre : le rail, et la partie visible
+            float bx = boxX + boxW - pad - barW;
+            _ui.Rect(bx, viewTop, barW, viewH, new SN.Vector4(0, 0, 0, 0.35f));
+            float thumb = MathF.Max(20 * _scale, viewH * viewH / content);
+            _ui.Rect(bx, viewTop + (viewH - thumb) * _endScroll / maxScroll, barW, thumb, new SN.Vector4(0.98f, 0.85f, 0.4f, 0.9f));
         }
         // en bas, sous le grand cadre, centré
         string help = O("HelpEnd");

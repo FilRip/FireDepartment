@@ -1327,6 +1327,9 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         _draw.Clear();
         _fireRoom.Clear();
         _texCache.Clear();
+        // textures prises dans _texCache et gardées à part : détruites ci-dessus, elles se rechargent à la mission suivante
+        _electricTex = null;
+        _electricTried = false;
         _texRefl.Clear();
         _texNormal.Clear();
         foreach (TextureCube? c in _cubeCache.Values)

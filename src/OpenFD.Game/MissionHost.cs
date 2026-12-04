@@ -537,8 +537,17 @@ public sealed class MissionHost : IScriptHost
                 DebriefText = V(0).AsText;
                 return Value.Zero;
             case "LEV_ADDSCORINGLINE":
-                Scoring.Add((V(0).AsText, V(1).AsNum, (int)V(2).AsInt));
+            {
+                // une ligne par libellé : le script qui la redonne (Mriya : à chaque tour de sa boucle, en attendant
+                // l'écran de fin) la met à jour au lieu de la répéter
+                (string label, double value, int medals) line = (V(0).AsText, V(1).AsNum, (int)V(2).AsInt);
+                int at = Scoring.FindIndex(sc => sc.label == line.label);
+                if (at >= 0)
+                    Scoring[at] = line;
+                else
+                    Scoring.Add(line);
                 return Value.Zero;
+            }
             case "LEV_GETNUMVICTIMS": return Value.I(Units?.Victims ?? 0);
             case "LEV_GETNUMKILLEDFIREMEN": return Value.I(Units?.KilledFiremen ?? 0);   // morts (réglage EnableDeath) ; 0 sinon
             case "LEV_GETNUMKILLEDVEHICLES": return Value.I(0);

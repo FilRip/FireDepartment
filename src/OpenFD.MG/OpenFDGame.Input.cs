@@ -49,7 +49,7 @@ public sealed partial class OpenFDGame
         // fin de mission : Entrée rejoue, Échap revient au menu
         if (_ended)
         {
-            EndInput(k);
+            EndInput(k, m);
             _dragL = _dragR = _dragM = _dragMini = false;
             _kPrev = k;
             _mPrev = m;
