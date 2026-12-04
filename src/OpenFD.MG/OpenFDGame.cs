@@ -3448,8 +3448,10 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     private string UnitExtra(Unit u)
     {
         string s = "";
-        if (u.IsCanon)
-            s = " · " + Hud(u.FeedTruck != null ? "HudLinked" : "HudNoTruck");
+        if (u.Nozzle != null && !UnitManager.HasHoseWater(u))
+            s = " · " + Hud("HudNoHose");   // option des tuyaux : pas de tuyau, pas d'eau (canon compris)
+        else if (u.IsCanon)
+            s = " · " + Hud(u.FeedTruck != null || u.Hose != null ? "HudLinked" : "HudNoTruck");
         else if (u.Nozzle != null && !UnitManager.HasHoseWater(u))
             s = " · " + Hud("HudNoHose");   // option des tuyaux : pas de tuyau, pas d'eau
         else if (u.Nozzle != null)

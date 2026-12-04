@@ -47,10 +47,20 @@ public sealed partial class UnitManager
             u.FeedTruck = null;
             return;
         }
+        // option des tuyaux : c'est son tuyau qui le relie, au camion où il l'a pris (aucun s'il n'en tient pas, ou s'il
+        // vient d'un enrouleur)
+        if (EnableHoses)
+        {
+            u.FeedTruck = u.Hose is { State: HoseState.Held, Truck: { } ht } && !ht.Destroyed ? ht : null;
+            return;
+        }
         if (u.FeedTruck is { } t && !t.Destroyed && !t.Hidden && !t.OnBoard && Vector2.Distance(me, new(t.Position.X, t.Position.Y)) <= CanonLinkRange)
             return;
         u.FeedTruck = NearestTruck(me, CanonLinkRange);
     }
+
+    /// <summary>Canon dont le tuyau (option des tuyaux) vient d'un enrouleur : eau sans fin, sans camion.</summary>
+    private static bool OnReelHose(Unit u) => EnableHoses && u.Hose is { State: HoseState.Held, Reel: not null };
 
     /// <summary>Ordre d'arroser un feu donné à un canon : il arrose d'où il est si le feu est à portée, sinon il s'en approche.</summary>
     private void CanonAttack(Unit u, HotPoint h)
@@ -73,7 +83,7 @@ public sealed partial class UnitManager
     /// <summary>Canon inoccupé et relié : il arrose le feu visible le plus proche à portée de sa lance, sans bouger.</summary>
     private void CanonAutoAttack(Unit u)
     {
-        if (u.FeedTruck == null || !IdleWithWater(u))
+        if ((u.FeedTruck == null && !OnReelHose(u)) || !IdleWithWater(u))
             return;
         if ((u.Id + _autoTick) % 3 != 0)
             return;
@@ -93,6 +103,20 @@ public sealed partial class UnitManager
             u.Target = null;
             u.Status = "feu hors de portée";
             return false;
+        }
+        if (!HasHoseWater(u))
+        {
+            u.Target = null;
+            u.Status = "pas de tuyau : à envoyer au camion";
+            return false;
+        }
+        if (OnReelHose(u))
+        {
+            // tuyau d'un enrouleur : son eau est sans fin
+            u.Nozzle.InfiniteReserve = true;
+            u.Nozzle.Spray(_s.Fire, h, dt);
+            u.Status = $"arrose {h.Name}";
+            return true;
         }
         if (u.FeedTruck is not { Nozzle: { } tn })
         {

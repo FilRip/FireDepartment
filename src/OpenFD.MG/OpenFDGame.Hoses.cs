@@ -6,8 +6,8 @@ using SN = System.Numerics;
 namespace OpenFD.MG;
 
 // tuyaux (option Gameplay.EnableHoses) : dessin en 3D de l'état du jeu (FireHoses.cs, SupplyHoses.cs) ;
-//  • jaunes : du flanc du camion au pompier qui tient le tuyau (à sa main), ou au bout qui revient pendant le
-//    rembobinage, ou au bout posé à terre ; du camion au pompier « canon » qu'il alimente ;
+//  • jaunes : du flanc du camion (ou d'un enrouleur) au pompier qui tient le tuyau (sous sa bouteille), canon compris,
+//    ou au bout qui revient pendant le rembobinage, ou au bout posé à terre ;
 //  • rouges : d'une bouche d'incendie (ou d'un lac) branchée par un pompier jusqu'aux camions à sa portée ; d'un
 //    camion-citerne jusqu'au camion qu'il remplit.
 // Le tuyau est souple : ses coins sont arrondis (il tourne vite, mais jamais à angle droit), et il n'est jamais tout
@@ -113,6 +113,14 @@ public sealed partial class OpenFDGame
                 Console.WriteLine($"essai brancher : {who.Name} → {best.Name} ({who.Status})");
             }
         }
+        // FD3_CANON_ALLER=s,dx,dy → le premier pompier « canon » à pied marche de (dx, dy)
+        if (Due("FD3_CANON_ALLER", out float[] ca) && ca.Length == 3 && walkers.FirstOrDefault(u => u.IsCanon) is { } cn)
+        {
+            _hoseTestsDone.Add("FD3_CANON_ALLER");
+            Console.WriteLine($"essai canon : {cn.Name} part de ({cn.Position.X:0}, {cn.Position.Y:0}, {cn.Position.Z:0})");
+            um.Order(cn, new SN.Vector2(cn.Position.X + ca[1], cn.Position.Y + ca[2]));
+            _follow = cn;   // la caméra le suit
+        }
         if (Due("FD3_CAMION_ALLER", out float[] c) && c.Length == 3 && um.Active.FirstOrDefault(UnitManager.HoseTruck) is { } tk2)
         {
             _hoseTestsDone.Add("FD3_CAMION_ALLER");
@@ -124,7 +132,7 @@ public sealed partial class OpenFDGame
     /// <summary>À chaque image de la partie (Update, aussi pendant les captures) : les essais.</summary>
     private void HoseTick()
     {
-        if (HosesOn)
+        if (HosesOn || Environment.GetEnvironmentVariable("FD3_CANON_ALLER") != null)
             HoseTests();
     }
 
@@ -170,16 +178,6 @@ public sealed partial class OpenFDGame
             else
                 line.Add(Lift(h.End));
             AddHose(line, HoseYellow, h.Id * 7919);
-        }
-        // jaunes : pompiers « canon », alimentés par leur camion
-        foreach (Unit u in um.Active.Where(u => u.IsCanon && u.FeedTruck != null && !u.OnBoard && !u.Hidden))
-        {
-            Unit tk = u.FeedTruck!;
-            SN.Vector3 outlet = UnitManager.HoseOutlet(tk, UnitManager.HoseSideOf(tk, u.Position));
-            List<SN.Vector3> line = new List<SN.Vector3> { outlet };
-            line.AddRange(GroundLine(OnGround(outlet), u.Position + new SN.Vector3(0, 0, HoseRadius)));
-            line.Add(u.Position + new SN.Vector3(0, 0, 60));
-            AddHose(line, HoseYellow, u.Id * 131);
         }
         // rouges : bouche (ou lac) branchée jusqu'aux camions à sa portée ; camion-citerne jusqu'au camion qu'il remplit
         foreach (Unit v in um.Active.Where(u => u.IsVehicle && !u.Destroyed && (u.Nozzle is { InfiniteReserve: false } || (u.Nozzle == null && u.TankMax > 0))))

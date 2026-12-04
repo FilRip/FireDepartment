@@ -12,7 +12,7 @@ namespace OpenFD.Game;
 //    repart avant la fin, il reprend le bout là où il est ; le rembobinage fini, il reçoit un tuyau neuf ;
 //  • double clic sur lui : il pose son tuyau à terre, là où il est, et n'a plus d'eau ; n'importe quel pompier sans
 //    tuyau peut le reprendre (clic droit sur le bout).
-// Les pompiers « canon » (alimentés par leur camion, Canon.cs) ne sont pas concernés.
+// Les pompiers « canon » aussi : sans tuyau, ils n'arrosent pas ; leur tuyau les relie à leur camion (Canon.cs).
 // ===================================================================================================================
 public sealed partial class UnitManager
 {
@@ -36,8 +36,8 @@ public sealed partial class UnitManager
 
     private int _nextHoseId = 1;
 
-    /// <summary>Le pompier a besoin d'un tuyau pour avoir de l'eau (option des tuyaux, pompier à lance, pas un canon).</summary>
-    public static bool NeedsHose(Unit u) => EnableHoses && !u.IsVehicle && !u.IsCanon && u.Nozzle != null;
+    /// <summary>Le pompier a besoin d'un tuyau pour avoir de l'eau (option des tuyaux, pompier à lance, canon compris).</summary>
+    public static bool NeedsHose(Unit u) => EnableHoses && !u.IsVehicle && u.Nozzle != null;
 
     /// <summary>Le pompier peut arroser : il tient un tuyau, ou il n'en a pas besoin.</summary>
     public static bool HasHoseWater(Unit u) => !NeedsHose(u) || u.Hose is { State: HoseState.Held };

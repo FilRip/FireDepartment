@@ -347,10 +347,92 @@ public sealed partial class OpenFDGame
                 }
                 if (mesh == null)
                     continue;
+                // canon porté en marchant : seulement son pied et son arrivée d'eau, pas le tube du jet (il ressemble à
+                // une seconde lance) ; posé, il est entier
+                if (canonTool && tag == "WALK" && CanonCarried(part.Mesh) is { } carried)
+                    mesh = carried;
                 DrawMesh(mesh, (a.World[part.Node] * place).X());
             }
         }
         return true;
+    }
+
+    /// <summary>Hauteur (cm, repère de la pièce) au-dessus de laquelle un morceau du canon fait partie du tube du jet.</summary>
+    private const float CanonBarrelHeight = 22f;
+
+    private readonly Dictionary<string, MeshGpu?> _canonCarried = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Canon (CH_P_canon) tel qu'il est porté en marchant : le maillage sans les morceaux du tube du jet. Les morceaux sont
+    /// les parties du maillage qui ne se touchent pas (sommets confondus réunis) ; ceux dont le centre est à plus de
+    /// CanonBarrelHeight sont retirés. Null : rien à retirer (ou maillage illisible).
+    /// </summary>
+    private MeshGpu? CanonCarried(string meshPath)
+    {
+        if (_canonCarried.TryGetValue(meshPath, out MeshGpu? known))
+            return known;
+        _canonCarried[meshPath] = null;
+        SceneAssets.MeshAsset asset;
+        try { asset = _assets.LoadMesh(_mission, meshPath, "gfx"); } catch { return null; }
+        float[] pos = asset.Mesh.Positions;
+        uint[] idx = asset.Mesh.Indices;
+        int n = pos.Length / 3;
+        int[] root = Enumerable.Range(0, n).ToArray();
+        int Find(int x)
+        {
+            while (root[x] != x)
+                x = root[x] = root[root[x]];
+            return x;
+        }
+        // sommets à la même place (au mm près) : même morceau ; puis les triangles relient leurs sommets
+        Dictionary<(int, int, int), int> at = new Dictionary<(int, int, int), int>();
+        for (int i = 0; i < n; i++)
+        {
+            (int, int, int) key = ((int)MathF.Round(pos[3 * i] * 10), (int)MathF.Round(pos[3 * i + 1] * 10), (int)MathF.Round(pos[3 * i + 2] * 10));
+            if (at.TryGetValue(key, out int j))
+                root[Find(i)] = Find(j);
+            else
+                at[key] = i;
+        }
+        for (int t = 0; t + 2 < idx.Length; t += 3)
+        {
+            root[Find((int)idx[t])] = Find((int)idx[t + 1]);
+            root[Find((int)idx[t + 1])] = Find((int)idx[t + 2]);
+        }
+        Dictionary<int, (float sum, int count)> heights = new Dictionary<int, (float sum, int count)>();
+        for (int i = 0; i < n; i++)
+        {
+            int r = Find(i);
+            (float sum, int count) h = heights.TryGetValue(r, out (float sum, int count) hv) ? hv : (0, 0);
+            heights[r] = (h.sum + pos[3 * i + 2], h.count + 1);
+        }
+        HashSet<int> barrel = heights.Where(kv => kv.Value.sum / kv.Value.count > CanonBarrelHeight).Select(kv => kv.Key).ToHashSet();
+        if (barrel.Count == 0 || barrel.Count == heights.Count)
+            return null;
+        // triangles gardés, groupe par groupe (mêmes textures)
+        List<uint> kept = new List<uint>(idx.Length);
+        MeshGpu? res = null;
+        List<(int start, int count, SceneAssets.Group gr)> groups = new List<(int start, int count, SceneAssets.Group gr)>();
+        foreach (SceneAssets.Group gr in asset.Groups)
+        {
+            int start = kept.Count;
+            for (int t = gr.Start; t + 2 < gr.Start + gr.Count; t += 3)
+                if (!barrel.Contains(Find((int)idx[t])))
+                {
+                    kept.Add(idx[t]);
+                    kept.Add(idx[t + 1]);
+                    kept.Add(idx[t + 2]);
+                }
+            if (kept.Count > start)
+                groups.Add((start, kept.Count - start, gr));
+        }
+        if (kept.Count == 0)
+            return null;
+        res = MeshGpu.Create(GraphicsDevice, pos, asset.Mesh.Normals, asset.Uv0, kept.ToArray());
+        foreach ((int start, int count, SceneAssets.Group gr) g in groups)
+            res.Groups.Add((g.start, g.count, GroupTex(g.gr), null, g.gr.Alpha));
+        _canonCarried[meshPath] = res;
+        return res;
     }
 
     // ---- sons des animations : le jeu range sous le nom de l'animation le bruit qui l'accompagne (cc_lift_body →
