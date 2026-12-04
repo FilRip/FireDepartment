@@ -42,9 +42,12 @@ public sealed partial class UnitManager
         }
         if (shown)
         {
+            // passage déjà dégagé (gravats cassés, porte enfoncée) : le débris que le script montre à sa place (London :
+            // zaval1_break38, les gravats cassés posés sur l'escalier) ne le rebouche pas
+            HashSet<int> cleared = Openings.Where(d => d.State == OpeningState.Broken).SelectMany(d => d.Cells).ToHashSet();
             int n = 0;
             foreach (int i in cells)
-                if (!Paths.Blocked[i])
+                if (!Paths.Blocked[i] && !cleared.Contains(i))
                 {
                     Paths.Blocked[i] = true;
                     Paths.BlockedBy[i] = name + " (montré)";
