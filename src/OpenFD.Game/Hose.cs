@@ -47,6 +47,12 @@ public sealed class Hose
     /// <summary>Dernier pompier qui l'a tenu : sa lance est dessinée au bout du tuyau posé à terre.</summary>
     public Unit? LastHolder;
 
+    /// <summary>
+    /// Longueur (cm) jusqu'où il peut aller avant de devoir poser sa lance : la longueur maximale, ou un peu plus s'il a
+    /// repris le tuyau au bout (posé juste au-delà) ; elle redescend à la longueur maximale quand il revient sur ses pas.
+    /// </summary>
+    public float Allowance;
+
     /// <summary>Bout du tuyau : à terre, ou pendant le rembobinage (il revient vers le camion).</summary>
     public Vector3 End;
 

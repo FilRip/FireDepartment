@@ -1,4 +1,5 @@
 using System.Numerics;
+using OpenFD.Fire;
 
 namespace OpenFD.Game;
 
@@ -19,17 +20,29 @@ public sealed partial class UnitManager
     /// <summary>Option des tuyaux (réglage Gameplay.EnableHoses).</summary>
     public static bool EnableHoses;
 
+    /// <summary>
+    /// Longueur maximale (cm) d'un tuyau (réglage Gameplay.HoseMaxLength). L'IA ne l'emmène pas plus loin : le pompier
+    /// s'arrête au bout. Envoyé plus loin par le joueur, il pose sa lance au bout du tuyau et continue sans.
+    /// </summary>
+    public static float HoseMaxLength = 15000f;
+
     /// <summary>Distance (cm) entre deux points posés derrière le pompier qui marche.</summary>
     public const float HoseStep = 60f;
 
     /// <summary>Un pompier revenu à moins de cette distance (cm) d'un point du tuyau : le tuyau est repris jusque là.</summary>
     private const float HoseRetract = 45f;
 
+    /// <summary>Même chose plus loin en arrière (cm) : en revenant sur ses pas, il marche à côté de son tuyau.</summary>
+    private const float HoseRetractBack = 120f;
+
     /// <summary>Distance (cm) à laquelle un pompier ramasse le bout d'un tuyau à terre.</summary>
     public const float HosePickReach = 150f;
 
     /// <summary>Points au-delà desquels la première moitié du tuyau (côté camion) est simplifiée.</summary>
     private const int HoseMaxPoints = 600;
+
+    /// <summary>Messages pour le joueur (clés de texte, OpenFDGame les traduit et les met dans le panneau des messages).</summary>
+    public List<string> Notices { get; } = new();
 
     /// <summary>Tuyaux de la partie (tenus, rembobinés ou à terre).</summary>
     public List<Hose> Hoses { get; } = new();
@@ -117,6 +130,7 @@ public sealed partial class UnitManager
         h.Holder = u;
         h.LastHolder = u;
         h.State = HoseState.Held;
+        h.Allowance = MathF.Max(HoseMaxLength, HoseLength(h, u.Position) + HoseStep);
         u.Hose = h;
         if (u.Nozzle != null)
             u.Nozzle.Agent = h.Agent;
@@ -134,6 +148,7 @@ public sealed partial class UnitManager
 
     private void DropAt(Unit u, Hose h)
     {
+        Notices.Add("MsgNozzleDropped");   // « Un pompier a posé sa lance » (panneau des messages)
         h.State = HoseState.Dropped;
         h.Holder = null;
         h.End = HoseGround(u.Position);
@@ -234,8 +249,115 @@ public sealed partial class UnitManager
                 }
             }
             if (h.State == HoseState.Held && h.Holder is { } u)
+            {
                 Trail(h, HoseGround(u.Position));
+                // il reprend du tuyau en revenant : sa marge redescend avec lui, jamais sous la longueur maximale
+                float len = HoseLength(h, u.Position);
+                h.Allowance = MathF.Max(HoseMaxLength, MathF.Min(h.Allowance, len + HoseStep));
+                if ((u.Moving || u.OnLadder != null) && len > h.Allowance)
+                    HoseAtFullLength(u, h);
+            }
             TrimToTruck(h);
+        }
+    }
+
+    /// <summary>Bout du tuyau (cm) d'où il peut être compté tendu jusqu'au pompier (voir HoseLength) : 36 m au plus, un quart de la longueur maximale.</summary>
+    private static float HoseTautWindow => MathF.Min(3600, HoseMaxLength / 4);
+
+    /// <summary>Recul (cm) de la lance posée au bout du tuyau : il peut faire demi-tour en la reprenant.</summary>
+    private const float HoseDropMargin = 100f;
+
+    /// <summary>
+    /// Longueur du tuyau qu'il lui faut : du raccord, le long des points posés, jusqu'au pompier. Revenu sur ses pas, il
+    /// reprend du tuyau : le tuyau est compté tendu depuis celui des points du bout (HoseTautWindow) qui en demande le
+    /// moins. Plus loin en arrière, on compte tout le chemin posé : un grand détour (tour de la mission) compte en entier.
+    /// </summary>
+    private static float HoseLength(Hose h, Vector3 holder)
+    {
+        int n = h.Points.Count;
+        if (n == 0)
+            return 0;
+        Vector2 me = new Vector2(holder.X, holder.Y);
+        float total = 0;
+        for (int i = 1; i < n; i++)
+            total += Vector2.Distance(new Vector2(h.Points[i - 1].X, h.Points[i - 1].Y), new Vector2(h.Points[i].X, h.Points[i].Y));
+        float window = HoseTautWindow;
+        float along = total;
+        float best = float.MaxValue;
+        for (int i = n - 1; i >= 0; i--)
+        {
+            Vector2 p = new Vector2(h.Points[i].X, h.Points[i].Y);
+            if (total - along > window && i < n - 1)
+                break;
+            best = MathF.Min(best, along + Vector3.Distance(h.Points[i], holder));
+            if (i > 0)
+                along -= Vector2.Distance(new Vector2(h.Points[i - 1].X, h.Points[i - 1].Y), p);
+        }
+        return best;
+    }
+
+    /// <summary>
+    /// Tuyau tiré au bout de sa longueur : envoyé là par le joueur (ou s'il porte quelqu'un), le pompier pose sa lance ici
+    /// et continue sans ; poussé par l'IA (feu repéré de lui-même…), il s'arrête et renonce un moment à ce feu.
+    /// </summary>
+    private void HoseAtFullLength(Unit u, Hose h)
+    {
+        // sur l'échelle d'un camion : il ne s'arrête pas en route ; la lance est posée au pied de l'échelle, à côté du
+        // camion, s'il monte, en haut, derrière la fenêtre, s'il descend
+        if (u.OnLadder is { } ladder)
+        {
+            bool up = u.LadderStep is LadderPhase.Mount or LadderPhase.Up or LadderPhase.Top or LadderPhase.Enter;
+            DropAt(u, h);
+            Vector2 spot = up ? ladder.Foot : ladder.Inside;
+            h.End = new Vector3(spot, Ground(spot));   // au sol, ou sur le plancher de l'étage derrière la fenêtre
+            Log.Add($"{_s.Time,6:0} s : {u.Name} : tuyau au bout de sa longueur sur l'échelle, lance posée {(up ? "au pied de l'échelle" : "en haut, derrière la fenêtre")}");
+            return;
+        }
+        // envoyé là par le joueur, ou il porte quelqu'un (il ne s'arrête jamais en chemin avec un blessé) : il pose sa
+        // lance et continue
+        if (u.PlayerMove || u.IsCarrying)
+        {
+            HotPoint? target = u.Target;
+            DropAt(u, h);
+            u.Target = target;   // il va quand même où on l'envoie (sans eau, il n'arrosera pas)
+            // la lance est posée un mètre avant le bout : reprise, elle laisse faire demi-tour
+            CutHose(h, HoseMaxLength - HoseDropMargin);
+            Log.Add($"{_s.Time,6:0} s : {u.Name} : tuyau au bout de sa longueur ({HoseMaxLength / 100:0} m), il pose sa lance et continue");
+            return;
+        }
+        if (u.Target is { } fire)
+        {
+            if (!_autoGiveUp.TryGetValue(u.Id, out Dictionary<uint, float>? given))
+                _autoGiveUp[u.Id] = given = new();
+            given[fire.Id] = _s.Time + 10;
+        }
+        u.Path.Clear();
+        u.Target = null;
+        u.Status = "tuyau au bout de sa longueur";
+    }
+
+    /// <summary>Tuyau ramené à cette longueur (le long des points posés) : le bout (End) est posé là.</summary>
+    private void CutHose(Hose h, float length)
+    {
+        float along = 0;
+        for (int i = 1; i < h.Points.Count; i++)
+        {
+            float seg = Vector3.Distance(h.Points[i - 1], h.Points[i]);
+            if (along + seg >= length)
+            {
+                Vector3 cut = HoseGround(Vector3.Lerp(h.Points[i - 1], h.Points[i], seg > 0 ? (length - along) / seg : 0));
+                h.Points.RemoveRange(i, h.Points.Count - i);
+                h.Points.Add(cut);
+                h.End = cut;
+                return;
+            }
+            along += seg;
+        }
+        if (h.Points.Count > 0 && Vector3.Distance(h.Points[^1], h.End) > length - along)
+        {
+            Vector3 last = h.Points[^1];
+            float d = Vector3.Distance(last, h.End);
+            h.End = HoseGround(Vector3.Lerp(last, h.End, d > 0 ? MathF.Max(0, length - along) / d : 0));
         }
     }
 
@@ -243,8 +365,10 @@ public sealed partial class UnitManager
     private static void Trail(Hose h, Vector3 foot)
     {
         List<Vector3> pts = h.Points;
+        // revenu près d'un point posé : le tuyau est repris jusque là (sur ses pas, il passe rarement pile dessus : 1,20 m
+        // de marge, sauf pour les deux derniers points, sans quoi il reprendrait en avançant ce qu'il vient de poser)
         for (int i = pts.Count - 1; i >= 1 && i >= pts.Count - 60; i--)
-            if (Vector3.Distance(pts[i], foot) < HoseRetract)
+            if (Vector3.Distance(pts[i], foot) < (i >= pts.Count - 2 ? HoseRetract : HoseRetractBack))
             {
                 pts.RemoveRange(i + 1, pts.Count - i - 1);
                 break;

@@ -795,6 +795,7 @@ public sealed partial class UnitManager
             return false;
         }
         u.Target = target;
+        u.PlayerMove = PlayerOrder;
         u.ScriptDoors.Clear();
         u.LadderWait = null;   // nouvel ordre : il quitte la file d'attente d'une échelle (il y revient si son chemin y passe)
         if (PlayerOrder)

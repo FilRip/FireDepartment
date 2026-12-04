@@ -26,6 +26,8 @@ public sealed class GameplaySettings
     public bool OnlyOneOnLadder { get; set; }              // une seule personne à la fois sur l'échelle d'un camion : les autres attendent leur tour devant
     public float FireSpreadRadiusFactor { get; set; } = 1f;
     public bool ReanimateFirefighter { get; set; }         // un pompier ranime sur place son collègue inconscient (sinon il le porte à l'ambulance ; le médecin ranime toujours sur place)
+    public float HoseMaxLength { get; set; } = 15000f;    // longueur maximale d'un tuyau (cm) : l'IA s'arrête au bout ; envoyé plus loin, le pompier y pose sa lance
+    public float SupplyHoseMaxLength { get; set; } = 2000f;   // longueur maximale (cm) d'un tuyau rouge, de la bouche d'incendie au camion
     public bool EnableHoses { get; set; }                  // tuyaux en 3D (OpenFDGame.Hoses.cs) : jaunes du camion aux pompiers, rouges de la bouche (ou du lac, de la citerne) au camion ; dessin seulement
     public bool EnableDeath { get; set; }                  // une personne inconsciente (civil, pompier…) finit par mourir (Death.cs)
     public float ConsciousTime { get; set; } = 300f;       // secondes qu'un civil conscient tient, sans feu autour, avant de s'évanouir

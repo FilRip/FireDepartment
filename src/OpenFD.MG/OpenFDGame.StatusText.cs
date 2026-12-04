@@ -32,6 +32,7 @@ public sealed partial class OpenFDGame
         ["ReplayEnd"] = "Fin du replay",
         ["ReplayNet"] = "réseau, {0} joueurs",
         ["HudNoHose"] = "pas de tuyau",
+        ["MsgNozzleDropped"] = "Un pompier a posé sa lance",
         ["DeleteSaveAsk"] = "Effacer cette sauvegarde ?",
         ["DeleteReplayAsk"] = "Effacer ce replay ?",
         ["DeleteYes"] = "Effacer",
@@ -71,6 +72,19 @@ public sealed partial class OpenFDGame
     /// <summary>États des unités : (clé dans les .ini, texte français du jeu ; {0}, {1}… : noms ou nombres).</summary>
     private static readonly (string key, string fr)[] StatusTexts =
     {
+        ("StAPoseSonTuyau", "a posé son tuyau"),
+        ("StAPrisUnTuyau", "a pris un tuyau"),
+        ("StARembobineSonTuyau", "a rembobiné son tuyau"),
+        ("StARepriseLeTuyau", "a repris le tuyau"),
+        ("StPasDeTuyau", "pas de tuyau : à envoyer au camion"),
+        ("StRembobineSonTuyau", "rembobine son tuyau"),
+        ("StTuyauAuBout", "tuyau au bout de sa longueur"),
+        ("StVaReprendreLeTuyau", "va reprendre le tuyau"),
+        ("StVaPrendreUnTuyau", "va prendre un tuyau"),
+        ("StVaRembobinerSonTuyau", "va rembobiner son tuyau"),
+        ("StVaBrancherLaBouche", "va brancher la bouche d'incendie"),
+        ("StVaDebrancherLaBouche", "va débrancher la bouche d'incendie"),
+        ("StADebrancheLaBouche", "a débranché la bouche d'incendie"),
         ("StArroseX", "arrose {0}"),
         ("StAttendLesOrdres", "attend les ordres"),
         ("StAttendQueLEchelleSoitDressee", "attend que l'échelle soit dressée"),

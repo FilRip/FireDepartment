@@ -105,12 +105,17 @@ public sealed partial class OpenFDGame
             _messages.Clear();
             h.MessagesCleared = false;
         }
+        // messages du jeu lui-même (option des tuyaux : un pompier a posé sa lance…), traduits par les .ini
+        foreach (string key in _session!.Units.Notices)
+            h.Messages.Add(("", "\u0001" + Hud(key), 0, 0));
+        _session.Units.Notices.Clear();
         foreach ((string vocal, string text, float mx, float my) in h.Messages)
         {
             // PNL_AddMessage : la voix (si elle existe) et le texte dans le panneau des messages, toujours visible
             if (vocal.Length > 0)
                 _audio?.Play(vocal);
-            string shown = _loc.Get(text.Length > 0 ? text : vocal);
+            // (texte déjà traduit, marqué \u0001 : messages du jeu lui-même)
+            string shown = text.StartsWith('\u0001') ? text[1..] : _loc.Get(text.Length > 0 ? text : vocal);
             int last = _messages.Count - 1;
             if (last >= 0 && _messages[last].text == shown)
             {

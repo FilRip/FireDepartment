@@ -5,7 +5,9 @@ namespace OpenFD.Game;
 // ===================================================================================================================
 // Tuyaux des bouches d'incendie (option Gameplay.EnableHoses : dessinés par OpenFDGame.Hoses.cs) : un pompier envoyé sur
 // une bouche (ou un lac, tout point de ravitaillement : clic droit) y va ; arrivé, la bouche est « branchée » et un tuyau
-// rouge la relie aux camions à sa portée. Aucune règle de jeu ne change : les camions se rechargent comme avant.
+// rouge la relie aux camions arrêtés à sa portée. Le camion relié garde son tuyau en roulant, jusqu'à sa longueur
+// maximale (SupplyHoseMaxLength) : l'IA ne l'emmène pas plus loin ; envoyé plus loin par le joueur, le tuyau reste à
+// terre, tiré depuis la bouche, et le camion part sans. Les camions se rechargent comme avant (rayon de la bouche).
 // Pour brancher une bouche, le pompier doit tenir un tuyau ; une bouche déjà branchée est débranchée (tuyau rouge
 // enlevé) par n'importe quel pompier envoyé dessus, même sans tuyau.
 // ===================================================================================================================
@@ -16,6 +18,12 @@ public sealed partial class UnitManager
 
     /// <summary>Points de ravitaillement branchés (identifiants) : un tuyau rouge part de chacun.</summary>
     public HashSet<uint> HosedSupplies { get; } = new();
+
+    /// <summary>Longueur maximale (cm) d'un tuyau rouge, de la bouche au camion (réglage Gameplay.SupplyHoseMaxLength).</summary>
+    public static float SupplyHoseMaxLength = 2000f;
+
+    /// <summary>Bouches branchées dont le tuyau rouge est resté à terre (camion parti trop loin) : le bout du tuyau.</summary>
+    public Dictionary<uint, Vector3> SupplyHoseEnds { get; } = new();
 
     /// <summary>Le pompier peut-il aller sur ce point : le débrancher (déjà branché), ou le brancher (il tient un tuyau) ?</summary>
     public bool CanGoToSupply(Unit u, SupplyPoint sp)
@@ -59,6 +67,9 @@ public sealed partial class UnitManager
                 continue;
             if (HosedSupplies.Remove(id))
             {
+                SupplyHoseEnds.Remove(id);
+                foreach (Unit v in Units.Where(v => v.SupplyLink == id))
+                    v.SupplyLink = null;
                 Log.Add($"{_s.Time,6:0} s : {u.Name} débranche le tuyau de {sp.Name}");
                 u.Status = "a débranché la bouche d'incendie";
                 continue;
@@ -71,6 +82,64 @@ public sealed partial class UnitManager
             HosedSupplies.Add(id);
             Log.Add($"{_s.Time,6:0} s : {u.Name} branche un tuyau sur {sp.Name}");
             u.Status = "attend les ordres";
+        }
+        UpdateSupplyLinks();
+    }
+
+    /// <summary>
+    /// Camions et bouches branchées : un camion arrêté à portée d'une bouche branchée du bon agent y est relié ; relié, il
+    /// garde son tuyau en roulant jusqu'à SupplyHoseMaxLength : l'IA s'arrête au bout, le joueur le fait partir sans (le
+    /// tuyau reste à terre, tiré depuis la bouche).
+    /// </summary>
+    private void UpdateSupplyLinks()
+    {
+        foreach (Unit v in Units)
+        {
+            if (!v.IsVehicle)
+                continue;
+            bool canLink = EnableHoses && !v.Destroyed && !v.Hidden && (v.Nozzle is { InfiniteReserve: false } || (v.Nozzle == null && v.TankMax > 0));
+            Vector2 vp = new Vector2(v.Position.X, v.Position.Y);
+            if (v.SupplyLink is { } id)
+            {
+                SupplyPoint? sp = Supplies.FirstOrDefault(s => s.Id == id);
+                if (!canLink || sp == null || !HosedSupplies.Contains(id))
+                {
+                    v.SupplyLink = null;
+                    continue;
+                }
+                Vector2 at = new Vector2(sp.Position.X, sp.Position.Y);
+                float d = Vector2.Distance(vp, at);
+                if (d <= SupplyHoseMaxLength)
+                    continue;
+                if (v.PlayerMove)
+                {
+                    // le joueur l'envoie plus loin : le tuyau reste à terre, tiré de la bouche vers le camion
+                    v.SupplyLink = null;
+                    Vector2 end = at + (vp - at) / d * SupplyHoseMaxLength;
+                    SupplyHoseEnds[id] = new Vector3(end, GroundZ(end));
+                    Log.Add($"{_s.Time,6:0} s : {v.Name} : tuyau de {sp.Name} au bout de sa longueur ({SupplyHoseMaxLength / 100:0} m), laissé à terre");
+                }
+                else
+                {
+                    v.Path.Clear();
+                    v.Target = null;
+                    v.Status = "tuyau au bout de sa longueur";
+                }
+                continue;
+            }
+            if (!canLink || v.Moving)
+                continue;
+            foreach (SupplyPoint sp in Supplies)
+            {
+                if (!HosedSupplies.Contains(sp.Id) || sp.Agent != SupplyAgentOf(v))
+                    continue;
+                float d = Vector2.Distance(vp, new Vector2(sp.Position.X, sp.Position.Y));
+                if (d > MathF.Min(sp.Radius, SupplyHoseMaxLength) || d < 50)
+                    continue;
+                v.SupplyLink = sp.Id;
+                SupplyHoseEnds.Remove(sp.Id);   // tuyau à terre repris par ce camion
+                break;
+            }
         }
     }
 }

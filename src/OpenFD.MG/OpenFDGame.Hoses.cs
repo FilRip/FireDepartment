@@ -132,6 +132,8 @@ public sealed partial class OpenFDGame
     /// <summary>À chaque image de la partie (Update, aussi pendant les captures) : les essais.</summary>
     private void HoseTick()
     {
+        if (Host == null)
+            _session?.Units.Notices.Clear();   // sans script de mission, pas de panneau des messages (UpdateCinema)
         if (HosesOn || Environment.GetEnvironmentVariable("FD3_CANON_ALLER") != null)
             HoseTests();
     }
@@ -179,17 +181,18 @@ public sealed partial class OpenFDGame
                 line.Add(Lift(h.End));
             AddHose(line, HoseYellow, h.Id * 7919);
         }
-        // rouges : bouche (ou lac) branchée jusqu'aux camions à sa portée ; camion-citerne jusqu'au camion qu'il remplit
+        // rouges : bouche (ou lac) branchée jusqu'aux camions qui y sont reliés, ou jusqu'au bout de son tuyau resté à terre ;
+        // camion-citerne jusqu'au camion qu'il remplit
+        foreach ((uint spId, SN.Vector3 loose) in um.SupplyHoseEnds)
+            if (um.Supplies.FirstOrDefault(s => s.Id == spId) is { } spl)
+                AddHose(GroundLine(spl.Position + new SN.Vector3(0, 0, 40), Lift(loose)), HoseRed, (int)spId * 17);
         foreach (Unit v in um.Active.Where(u => u.IsVehicle && !u.Destroyed && (u.Nozzle is { InfiniteReserve: false } || (u.Nozzle == null && u.TankMax > 0))))
         {
             SN.Vector2 vp = new SN.Vector2(v.Position.X, v.Position.Y);
             bool hydrant = false;
             foreach (SupplyPoint sp in um.Supplies)
             {
-                if (!um.HosedSupplies.Contains(sp.Id) || sp.Agent != UnitManager.SupplyAgentOf(v))
-                    continue;
-                float d = SN.Vector2.Distance(vp, new SN.Vector2(sp.Position.X, sp.Position.Y));
-                if (d > sp.Radius || d < 50)
+                if (v.SupplyLink != sp.Id)
                     continue;
                 SN.Vector3 outlet = UnitManager.HoseOutlet(v, UnitManager.HoseSideOf(v, sp.Position));
                 List<SN.Vector3> line = GroundLine(sp.Position + new SN.Vector3(0, 0, 40), OnGround(outlet));

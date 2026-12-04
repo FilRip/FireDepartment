@@ -201,6 +201,7 @@ public sealed partial class OpenFDGame
             h.CameraOrders.Clear();
         }
         _session.Units.Sounds.Clear();
+        _session.Units.Notices.Clear();
         _session.Explosions.Happened.Clear();
         _unitLogSeen = _session.Units.Log.Count;
         _scriptLogSeen = _session.Scripts?.Log.Count ?? 0;
