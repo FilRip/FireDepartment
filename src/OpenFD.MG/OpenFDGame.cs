@@ -1145,7 +1145,14 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     // caster : projette une ombre (bâtiments, pièces ; pas le sol)
     private void EmitTri(CutV a, CutV b, CutV c, Texture2D? tex, Texture2D? dirt, Texture2D? lm, bool alpha, bool roof, int mode, bool caster)
     {
-        (Texture2D? tex, Texture2D? dirt, Texture2D? lm, bool alpha, bool roof, int mode, bool caster, int _curBuilding) key = (tex, dirt, lm, alpha, roof, mode, caster, _curBuilding);
+        int building = _curBuilding;
+        // au-dessus de la hauteur d'étage, sous l'emprise d'un toit nommé : part aussi avec ce toit
+        if (roof)
+        {
+            SN.Vector3 mid = (a.P + b.P + c.P) / 3;
+            building = RoofLink(building, CoverAt(mid.X, mid.Y));
+        }
+        (Texture2D? tex, Texture2D? dirt, Texture2D? lm, bool alpha, bool roof, int mode, bool caster, int _curBuilding) key = (tex, dirt, lm, alpha, roof, mode, caster, building);
         if (!_sceneBatches.TryGetValue(key, out SceneBatch? bt))
             _sceneBatches[key] = bt = new SceneBatch();
         foreach (CutV v in new[] { a, b, c })
@@ -1169,6 +1176,16 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         {
             return false;
         }
+    }
+
+    /// <summary>Objet posé tout entier au-dessus de la hauteur d'étage, sous l'emprise d'un toit nommé.</summary>
+    private bool OnNamedRoof(SceneAssets.MeshAsset a, SN.Matrix4x4 w)
+    {
+        if (_coverOf.Length == 0 || a.Mesh.VertexCount == 0)
+            return false;
+        (float zmin, _) = ZRange(a, w);
+        SN.Vector3 c = w.Translation;
+        return CoverAt(c.X, c.Y) >= 0 && zmin >= MathF.Max(0, GroundAt(c.X, c.Y)) + RoofCut;
     }
 
     private void AddStatic(SceneAssets.MeshAsset a, SN.Matrix4x4 world, bool roof, int layer, string? lightmap = null)
@@ -1376,6 +1393,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         // le jeu d'origine ne le montre pas (face arrière) ; on ne le dessine pas
         List<SceneAssets.Node> scenery = _assets.Scenery(mission).Where(n => !System.Text.RegularExpressions.Regex.IsMatch(n.Mesh, @"^GROUND_?ROOF", System.Text.RegularExpressions.RegexOptions.IgnoreCase)).ToList();
         FindBuildings(mission, scenery);
+        FindRoofCovers(mission, scenery);
         FindRooms();
         LoadLids(mission);
         BuildSurface(mission, scenery);
@@ -1628,6 +1646,12 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
                             _buildings.Add(b);
                             AddRoofCut(a, w, allRoof: true);
                             _curBuilding = -1;
+                        }
+                        else if (OnNamedRoof(a, w))
+                        {
+                            // posé sur un toit nommé, au-dessus de la hauteur d'étage : part avec ce toit
+                            _curBuilding = -1;
+                            AddRoofCut(a, w, allRoof: true);
                         }
                         else
                             AddStatic(a, w, false, 1, byName.TryGetValue(p.Name, out LevelObject? po) ? ObjectLightmap(mission, part.Mesh, po.Id) : null);

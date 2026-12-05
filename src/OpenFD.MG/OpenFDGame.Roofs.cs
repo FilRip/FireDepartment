@@ -29,10 +29,110 @@ public sealed partial class OpenFDGame
     private int _curBuilding = -1;
     private float _roofCheck;
 
-    // bld : bâtiment du toit ; -(bld + 2) : tranche de surface au-dessus d'une salle souterraine (voir Building.Underground)
-    private bool RoofShown(int bld) => _roofs && (bld <= -2
-        ? !(-bld - 2 < _buildings.Count && _buildings[-bld - 2].SurfaceOpen)
-        : !(bld >= 0 && bld < _buildings.Count && _buildings[bld].Open));
+    // bld : bâtiment du toit ; -(bld + 2) : tranche de surface au-dessus d'une salle souterraine (voir Building.Underground) ;
+    // -(LinkBase + n) : posé sur un toit nommé (voir _roofLinks), montré tant que les deux le sont
+    private bool RoofShown(int bld)
+    {
+        if (bld <= -LinkBase)
+        {
+            int n = -bld - LinkBase;
+            if (n >= _roofLinks.Count)
+                return _roofs;
+            (int own, int cover) = _roofLinks[n];
+            return RoofShown(own) && RoofShown(cover);
+        }
+        return _roofs && (bld <= -2
+            ? !(-bld - 2 < _buildings.Count && _buildings[-bld - 2].SurfaceOpen)
+            : !(bld >= 0 && bld < _buildings.Count && _buildings[bld].Open));
+    }
+
+    // ---- ce qui est posé sur un toit nommé (« Bank_fasad_ROOF » de London : les paraboles de « bank_Roof_items ») -------
+    // Le jeu n'a qu'un étage : tout ce qui dépasse la hauteur d'étage au-dessus de l'emprise d'un toit nommé part avec ce
+    // toit (en plus de partir avec son propre bâtiment). Emprise : cases de la grille sous le haut du toit.
+    private const int LinkBase = 100000;
+    private int[] _coverOf = Array.Empty<int>();      // case → bâtiment du toit nommé au-dessus (−1 : aucun)
+    private readonly List<(int own, int cover)> _roofLinks = new();
+    private readonly Dictionary<(int own, int cover), int> _roofLinkIds = new();
+
+    /// <summary>Emprise des toits nommés : cases dont le centre est sous un triangle du toit situé au-dessus de la hauteur d'étage.</summary>
+    private void FindRoofCovers(string mission, IReadOnlyList<SceneAssets.Node> scenery)
+    {
+        _roofLinks.Clear();
+        _roofLinkIds.Clear();
+        if (_session.Grid is not { } g)
+        {
+            _coverOf = Array.Empty<int>();
+            return;
+        }
+        const float Cell = OpenFD.Formats.Grid.CellSize;
+        _coverOf = Enumerable.Repeat(-1, g.Width * g.Height).ToArray();
+        int cells = 0;
+        foreach (SceneAssets.Node n in scenery)
+        {
+            if (!n.Mesh.EndsWith("_ROOF", StringComparison.OrdinalIgnoreCase) || !_nodeBuilding.TryGetValue(n.Mesh, out int bld))
+                continue;
+            Formats.Mesh m;
+            try
+            {
+                m = _assets.LoadMesh(mission, n.Mesh, null).Mesh;
+            }
+            catch (Exception)
+            {
+                continue;
+            }
+            for (int k = 0; k + 2 < m.Indices.Length; k += 3)
+            {
+                SN.Vector3 a = P(m, (int)m.Indices[k], n.World), b = P(m, (int)m.Indices[k + 1], n.World), c = P(m, (int)m.Indices[k + 2], n.World);
+                SN.Vector3 mid = (a + b + c) / 3;
+                // seulement le haut du toit (pas la place de Maidan, au niveau du sol, au-dessus d'une salle souterraine)
+                if (mid.Z < MathF.Max(0, GroundAt(mid.X, mid.Y)) + RoofCut)
+                    continue;
+                int x0 = Math.Max(0, (int)(MathF.Min(a.X, MathF.Min(b.X, c.X)) / Cell)), x1 = Math.Min(g.Width - 1, (int)(MathF.Max(a.X, MathF.Max(b.X, c.X)) / Cell));
+                int y0 = Math.Max(0, (int)(MathF.Min(a.Y, MathF.Min(b.Y, c.Y)) / Cell)), y1 = Math.Min(g.Height - 1, (int)(MathF.Max(a.Y, MathF.Max(b.Y, c.Y)) / Cell));
+                for (int y = y0; y <= y1; y++)
+                    for (int x = x0; x <= x1; x++)
+                    {
+                        int i = y * g.Width + x;
+                        if (_coverOf[i] >= 0 || !InTri(new SN.Vector2((x + 0.5f) * Cell, (y + 0.5f) * Cell), new Vector3(a.X, a.Y, 0), new Vector3(b.X, b.Y, 0), new Vector3(c.X, c.Y, 0)))
+                            continue;
+                        _coverOf[i] = bld;
+                        cells++;
+                    }
+            }
+        }
+        if (cells > 0)
+            Console.WriteLine($"Emprise des toits nommés : {cells} case(s) (ce qui est posé dessus part avec eux)");
+        // essais (captures) : FD3_OUVRIR_TOIT=nom → toits retirés au départ (London : Bank_fasad_ROOF)
+        if (Environment.GetEnvironmentVariable("FD3_OUVRIR_TOIT") is { Length: > 0 } open)
+            foreach (string nm in open.Split(','))
+                if (_nodeBuilding.TryGetValue(nm, out int ob))
+                    _buildings[ob].Open = true;
+    }
+
+    private static SN.Vector3 P(Formats.Mesh m, int i, SN.Matrix4x4 w) => SN.Vector3.Transform(new SN.Vector3(m.Positions[3 * i], m.Positions[3 * i + 1], m.Positions[3 * i + 2]), w);
+
+    /// <summary>Toit nommé au-dessus de ce point (son bâtiment), ou −1.</summary>
+    private int CoverAt(float x, float y)
+    {
+        if (_coverOf.Length == 0 || _session.Grid is not { } g)
+            return -1;
+        (int cx, int cy) = g.CellOf(new SN.Vector3(x, y, 0));
+        return g.Inside(cx, cy) && _coverOf.Length == g.Width * g.Height ? _coverOf[g.Index(cx, cy)] : -1;
+    }
+
+    /// <summary>Numéro de toit d'un morceau à montrer tant que son bâtiment et le toit nommé au-dessus le sont.</summary>
+    private int RoofLink(int own, int cover)
+    {
+        if (cover < 0 || cover == own || own <= -LinkBase)
+            return own;
+        if (!_roofLinkIds.TryGetValue((own, cover), out int id))
+        {
+            id = -(LinkBase + _roofLinks.Count);
+            _roofLinks.Add((own, cover));
+            _roofLinkIds[(own, cover)] = id;
+        }
+        return id;
+    }
 
     /// <summary>Bâtiment dont le toit s'efface pièce par pièce (carte des pièces) plutôt que d'un coup.</summary>
     private bool RoofByRoom(int bld) => false;   // (ancien essai : toit effacé pièce par pièce ; remplacé par les couvercles noirs)
