@@ -58,7 +58,11 @@ public sealed class ScriptEditorGame : Microsoft.Xna.Framework.Game
     private string _status = "";
     private bool _statusError;
     private List<ScriptCheck.Problem> _problems = new();
-    private readonly ScrollBar _listBar = new(), _problemBar = new(), _codeBar = new();
+    private readonly ScrollBar _listBar = new(), _problemBar = new(), _codeBar = new(), _funcBar = new();
+    private readonly ScrollBar _codeHBar = new() { Horizontal = true };
+    // largeur (en colonnes) de la plus longue ligne du texte ouvert : recalculée quand le texte change
+    private (ScriptDoc? doc, double edited, int lines) _widestKey;
+    private int _widest;
     private string? _goto;              // « fonction|paramètres » à montrer dès que les scripts sont chargés
     private string? _newName;           // fenêtre « Nouveau fichier » ouverte : le nom tapé
     private int _confirmDelete = -1;    // onglet dont on demande la suppression
@@ -159,6 +163,22 @@ public sealed class ScriptEditorGame : Microsoft.Xna.Framework.Game
         Status(_docs.Count == 0 ? Tr("ScriptNone", "Aucun script : cliquez sur « Nouveau ».") : Tr("ScriptCount", "{0} script(s) de {1}", _docs.Count, _mission));
     }
 
+    /// <summary>Enregistre l'onglet ouvert (Ctrl+S).</summary>
+    private void SaveCurrent()
+    {
+        if (Doc is not { } d)
+            return;
+        try
+        {
+            d.Save();
+            Status(Tr("ScriptSavedOne", "{0} enregistré", d.Name));
+        }
+        catch (Exception e)
+        {
+            Status($"{d.Name} : {e.Message}", true);
+        }
+    }
+
     private void SaveAll()
     {
         foreach (ScriptDoc d in _docs.Where(d => d.Dirty))
@@ -201,7 +221,14 @@ public sealed class ScriptEditorGame : Microsoft.Xna.Framework.Game
     private float CharW => (_mono.Glyphs.TryGetValue('M', out Font.Glyph g) ? g.Adv : _mono.LineHeight * 0.6f) * CodeScale;
     private float CodeLineH => (_mono.LineHeight + 3) * CodeScale;
     private float GutterW => CharW * 5 + 10 * _scale;
-    private (float x, float y, float w, float h) CodeRect => (0, BarH + TabH, W - ListW - SplitW, H - BarH - TabH - ProblemsH);
+    private (float x, float y, float w, float h) CodeRect => (FuncW + SplitW, BarH + TabH, W - ListW - SplitW - FuncW - SplitW, H - BarH - TabH - ProblemsH);
+
+    // à gauche : les fonctions écrites dans le fichier ouvert ; largeur réglée par sa barre de séparation (0 : par défaut)
+    private float _funcW;
+    private bool _funcSplitDrag, _funcSplitHover;
+    private float FuncW => _funcW > 0 ? Math.Clamp(_funcW, 100 * _scale, W * 0.4f) : MathF.Min(260 * _scale, W * 0.2f);
+    private (float x, float y, float w, float h) FuncRect => (0, BarH + TabH, FuncW, H - BarH - TabH - ProblemsH);
+    private (float x, float y, float w, float h) FuncSplitRect => (FuncW, BarH + TabH, SplitW, H - BarH - TabH - ProblemsH);
     private (float x, float y, float w, float h) ListRect => (W - ListW, BarH + TabH, ListW, H - BarH - TabH - ProblemsH);
     private (float x, float y, float w, float h) ProblemsRect => (0, H - ProblemsH, W, ProblemsH);
 
@@ -246,6 +273,8 @@ public sealed class ScriptEditorGame : Microsoft.Xna.Framework.Game
         // barre entre le script et la liste des fonctions : tirée au bouton gauche, curseur ↔ dessus
         (float sx, float sy, float sw, float sh) = SplitRect;
         _splitHover = IsActive && _mx >= sx - 1 && _mx < sx + sw + 1 && _my >= sy && _my < sy + sh;
+        (float fx, float fy, float fw, float fh) = FuncSplitRect;
+        _funcSplitHover = IsActive && !_splitHover && _mx >= fx - 1 && _mx < fx + fw + 1 && _my >= fy && _my < fy + fh;
         // largeur gardée d'une session à l'autre (OpenFD.Editor.ini : part de la fenêtre)
         if (!_splitLoaded && W > 0)
         {
@@ -253,18 +282,30 @@ public sealed class ScriptEditorGame : Microsoft.Xna.Framework.Game
             float frac = EditorSettings.Get("ScriptFunctions", 0);
             if (frac > 0)
                 _listW = frac * W;
+            float fracLeft = EditorSettings.Get("ScriptFileFunctions", 0);
+            if (fracLeft > 0)
+                _funcW = fracLeft * W;
         }
         if (_m.LeftButton != ButtonState.Pressed && _splitDrag)
         {
             _splitDrag = false;
             EditorSettings.Set(("ScriptFunctions", ListW / Math.Max(1, W)));
         }
-        bool splitPress = IsActive && _splitHover && _m.LeftButton == ButtonState.Pressed && _mPrev.LeftButton == ButtonState.Released;
-        if (splitPress)
+        if (_m.LeftButton != ButtonState.Pressed && _funcSplitDrag)
+        {
+            _funcSplitDrag = false;
+            EditorSettings.Set(("ScriptFileFunctions", FuncW / Math.Max(1, W)));
+        }
+        bool splitPress = IsActive && (_splitHover || _funcSplitHover) && _m.LeftButton == ButtonState.Pressed && _mPrev.LeftButton == ButtonState.Released;
+        if (splitPress && _splitHover)
             _splitDrag = true;
+        else if (splitPress)
+            _funcSplitDrag = true;
         if (_splitDrag)
             _listW = Math.Clamp(W - _mx - SplitW / 2, 120 * _scale, W * 0.7f);
-        MouseCursor wantCursor = _splitDrag || _splitHover ? MouseCursor.SizeWE : MouseCursor.Arrow;
+        if (_funcSplitDrag)
+            _funcW = Math.Clamp(_mx - SplitW / 2, 100 * _scale, W * 0.4f);
+        MouseCursor wantCursor = _splitDrag || _splitHover || _funcSplitDrag || _funcSplitHover ? MouseCursor.SizeWE : MouseCursor.Arrow;
         if (IsActive && wantCursor != _cursorShown)
         {
             try
@@ -288,18 +329,6 @@ public sealed class ScriptEditorGame : Microsoft.Xna.Framework.Game
             _wheel += _m.ScrollWheelValue - _mPrev.ScrollWheelValue;
         if (IsActive)
             EditKeys();
-        // enregistrement automatique, peu après le dernier changement
-        foreach (ScriptDoc d in _docs.Where(d => d.Dirty && _clock - d.EditedAt > 0.4))
-        {
-            try
-            {
-                d.Save();
-            }
-            catch (Exception e)
-            {
-                Status($"{d.Name} : {e.Message}", true);
-            }
-        }
         if (_clock >= _controlCheck)
         {
             _controlCheck = _clock + 0.5;
@@ -352,7 +381,10 @@ public sealed class ScriptEditorGame : Microsoft.Xna.Framework.Game
         if (int.TryParse(parts[1], out int pid))
             _owner = pid;
         if (first && parts[2] != "front")
+        {
+            Acknowledge(text);
             return;   // ordre d'avant l'ouverture de cette fenêtre
+        }
         switch (parts[2])
         {
             case "front":
@@ -373,6 +405,19 @@ public sealed class ScriptEditorGame : Microsoft.Xna.Framework.Game
                 LoadDocs();
                 Sdl.Raise(Window.Handle);
                 break;
+        }
+        Acknowledge(text);
+    }
+
+    /// <summary>Ordre fait : son texte écrit dans « .controle_fait » (l'éditeur attend celui de « save » avant de lire les scripts).</summary>
+    private void Acknowledge(string text)
+    {
+        try
+        {
+            File.WriteAllText(Path.Combine(_dir, ".controle_fait"), text);
+        }
+        catch (Exception)
+        {
         }
     }
 
@@ -441,10 +486,16 @@ public sealed class ScriptEditorGame : Microsoft.Xna.Framework.Game
         }
         if (_confirmDelete >= 0 && Key(Keys.Escape))
             _confirmDelete = -1;
+        // Ctrl+S : l'onglet ouvert ; Maj+Ctrl+S : tous
         if (Ctrl && Key(Keys.S))
         {
-            SaveAll();
-            Status(Tr("ScriptSaved", "Scripts enregistrés"));
+            if (Shift)
+            {
+                SaveAll();
+                Status(Tr("ScriptSaved", "Scripts enregistrés"));
+            }
+            else
+                SaveCurrent();
         }
         if (Key(Keys.F7) || (Ctrl && Key(Keys.B)))
             Compile();
@@ -611,7 +662,6 @@ public sealed class ScriptEditorGame : Microsoft.Xna.Framework.Game
 
     private void Compile()
     {
-        SaveAll();
         Dictionary<string, string> texts = _docs.ToDictionary(d => d.Name, d => d.Text, StringComparer.OrdinalIgnoreCase);
         _problems = ScriptCheck.Check(texts, CasePath.Combine(_dataDir, "Script", "_Common"));
         _problemBar.Value = 0;
@@ -762,6 +812,8 @@ public sealed class ScriptEditorGame : Microsoft.Xna.Framework.Game
         (float x, float y, float w, float h) = SplitRect;
         _ui.Begin();
         _ui.Rect(x, y, w, h, _splitDrag || _splitHover ? new SN.Vector4(0.85f, 0.35f, 0.1f, 1) : new SN.Vector4(0.30f, 0.30f, 0.36f, 1));
+        (float fx, float fy, float fw, float fh) = FuncSplitRect;
+        _ui.Rect(fx, fy, fw, fh, _funcSplitDrag || _funcSplitHover ? new SN.Vector4(0.85f, 0.35f, 0.1f, 1) : new SN.Vector4(0.30f, 0.30f, 0.36f, 1));
         _ui.End();
     }
 
@@ -784,6 +836,7 @@ public sealed class ScriptEditorGame : Microsoft.Xna.Framework.Game
         else
             DrawCode(true);
         DrawList();
+        DrawFileFunctions();
         DrawSplit();
         DrawProblems();
         DrawTabs();
@@ -861,6 +914,14 @@ public sealed class ScriptEditorGame : Microsoft.Xna.Framework.Game
         if (Button(right - bw, pad, bw, h - 2 * pad, Tr("Find", "Rechercher")))
             OpenFind();
         right -= bw + pad;
+        // ligne et colonne du curseur, à gauche de « Rechercher »
+        if (Doc is { } cur)
+        {
+            string pos = Tr("ScriptPos", "ligne {0}, colonne {1}", cur.Line + 1, cur.Col + 1);
+            float pw = _ui.Measure(pos);
+            _ui.Text(right - pw - 2 * pad, (h - _ui.LineHeight) / 2, pos, Muted);
+            right -= pw + 4 * pad;
+        }
         // barre de recherche : le texte cherché (clic : y taper), le rang du résultat, ◄ ►
         if (_find != null)
         {
@@ -945,11 +1006,26 @@ public sealed class ScriptEditorGame : Microsoft.Xna.Framework.Game
         _ui.End();
         if (Doc is not { } d)
             return;
+        // barre horizontale en bas, seulement si une ligne dépasse la vue (le texte perd alors sa hauteur)
+        if (_widestKey.doc != d || _widestKey.edited != d.EditedAt || _widestKey.lines != d.Lines.Count)
+        {
+            _widest = d.Lines.Count == 0 ? 0 : d.Lines.Max(l => VisualCol(l, l.Length));
+            _widestKey = (d, d.EditedAt, d.Lines.Count);
+        }
+        float textW = w - sbW - gutter - 6 * s;
+        float viewCols = MathF.Max(1, textW / cw);
+        bool hBar = _widest + 2 > viewCols || d.ScrollX > 0;
+        float hbH = hBar ? sbW : 0;
+        h -= hbH;
         int rows = (int)(h / lh) + 1;
         float maxScroll = MathF.Max(0, d.Lines.Count - rows + 2);
-        if (interactive && Hit(x, y, w, h) && _wheel != 0)
+        if (interactive && Hit(x, y, w, h + hbH) && _wheel != 0)
         {
-            d.Scroll = Math.Clamp(d.Scroll - _wheel / 120f * 3, 0, maxScroll);
+            // Maj + molette : de gauche à droite
+            if (Shift)
+                d.ScrollX = MathF.Max(0, d.ScrollX - _wheel / 120f * 6);
+            else
+                d.Scroll = Math.Clamp(d.Scroll - _wheel / 120f * 3, 0, maxScroll);
             _wheel = 0;
         }
         d.Scroll = Math.Clamp(d.Scroll, 0, maxScroll);
@@ -959,6 +1035,17 @@ public sealed class ScriptEditorGame : Microsoft.Xna.Framework.Game
         bool press = interactive && _press;
         _ui.Begin();
         _codeBar.Run(_ui, sx, y, sbW, h, (maxScroll + rows) * lh, rows * lh, lh, _mx, _my, ref press, _m.LeftButton == ButtonState.Pressed, _clock);
+        if (hBar)
+        {
+            // en colonnes × largeur d'un caractère ; le décalage donné par le curseur (ShowCaret) reste possible
+            float totalCols = MathF.Max(_widest + 2, d.ScrollX + viewCols);
+            _codeHBar.Value = d.ScrollX * cw;
+            _codeHBar.Run(_ui, x, y + h, w - sbW, hbH, totalCols * cw, viewCols * cw, cw * 4, _mx, _my, ref press, _m.LeftButton == ButtonState.Pressed, _clock);
+            d.ScrollX = MathF.Max(0, _codeHBar.Value / cw);
+            _ui.Rect(x + w - sbW, y + h, sbW, hbH, new SN.Vector4(0.1f, 0.1f, 0.12f, 1));
+        }
+        else
+            d.ScrollX = 0;
         _ui.End();
         if (interactive)
             _press = press;
@@ -1028,10 +1115,6 @@ public sealed class ScriptEditorGame : Microsoft.Xna.Framework.Game
                 _ui.Rect(tx0 + VisualCol(line, d.Col) * cw, ly - 1 * s, MathF.Max(1.5f, 2 * s), lh, Accent);
         }
         _ui.Font = _font;
-        _ui.End();
-        _ui.Begin();
-        string pos = Tr("ScriptPos", "ligne {0}, colonne {1}", d.Line + 1, d.Col + 1);
-        _ui.Text(x + w - sbW - _ui.Measure(pos) * 0.8f - 8 * s, y + h - _ui.LineHeight * 0.8f - 4 * s, pos, Muted, _scale * 0.8f);
         _ui.End();
     }
 
@@ -1222,6 +1305,131 @@ public sealed class ScriptEditorGame : Microsoft.Xna.Framework.Game
         _ui.End();
     }
 
+    // fonctions du fichier ouvert : relues quand le texte change (document, moment de la dernière modification, lignes)
+    private (ScriptDoc? doc, double edited, int lines) _funcKey;
+    private List<(string name, string types, int line)> _funcs = new();
+    private int _funcClicked = -1;
+    private double _funcClickAt;
+
+    /// <summary>
+    /// Fonctions déclarées dans ce script, au premier niveau (« type nom(type a, type b) », comme les lit le moteur) :
+    /// nom, types des paramètres (« s32, f32 », vide sans paramètre) et ligne (0 = première). Texte incomplet ou fautif
+    /// (en cours de frappe) : les fonctions trouvées jusque là.
+    /// </summary>
+    private static List<(string name, string types, int line)> ScanFunctions(ScriptDoc d)
+    {
+        List<(string name, string types, int line)> res = new List<(string name, string types, int line)>();
+        List<OpenFD.Script.Token> t;
+        try
+        {
+            t = OpenFD.Script.Lexer.Tokenize(string.Join("\n", d.Lines));
+        }
+        catch (Exception)
+        {
+            return res;
+        }
+        bool IsOp(int i, string op) => i < t.Count && t[i].Kind == OpenFD.Script.Tok.Op && t[i].Text == op;
+        bool IsIdent(int i) => i < t.Count && t[i].Kind == OpenFD.Script.Tok.Ident;
+        int depth = 0;
+        for (int i = 0; i < t.Count; i++)
+        {
+            if (IsOp(i, "{"))
+            {
+                depth++;
+                continue;
+            }
+            if (IsOp(i, "}"))
+            {
+                depth = Math.Max(0, depth - 1);
+                continue;
+            }
+            if (depth != 0 || !IsIdent(i) || !OpenFD.Script.Parser.Types.Contains(t[i].Text) || !IsIdent(i + 1) || !IsOp(i + 2, "("))
+                continue;
+            // paramètres : le premier mot de chacun est son type (« void » seul : aucun)
+            List<string> types = new List<string>();
+            int j = i + 3;
+            bool first = true;
+            while (j < t.Count && !IsOp(j, ")") && !IsOp(j, "{") && !IsOp(j, ";"))
+            {
+                if (IsIdent(j) && first && !(t[j].Text == "void" && IsOp(j + 1, ")")))
+                    types.Add(t[j].Text);
+                first = IsOp(j, ",");
+                j++;
+            }
+            res.Add((t[i + 1].Text, string.Join(", ", types), Math.Max(0, t[i].Line - 1)));
+            i = j;
+        }
+        return res;
+    }
+
+    /// <summary>À gauche : les fonctions écrites dans le fichier ouvert ; un double-clic va à sa ligne.</summary>
+    private void DrawFileFunctions()
+    {
+        (float x, float y, float w, float h) = FuncRect;
+        float s = _scale, pad = 6 * s, sbW = 14 * s, rowH = _ui.LineHeight + 4 * s;
+        ScriptDoc? doc = Doc;
+        if (doc == null)
+            _funcs.Clear();
+        else if (_funcKey.doc != doc || _funcKey.edited != doc.EditedAt || _funcKey.lines != doc.Lines.Count)
+        {
+            _funcs = ScanFunctions(doc);
+            _funcKey = (doc, doc.EditedAt, doc.Lines.Count);
+        }
+        _ui.Begin();
+        _ui.Rect(x, y, w, h, Panel);
+        _ui.Frame(x, y, w, h, LineCol, MathF.Max(1, s));
+        _ui.Text(x + pad, y + pad, Fit(Tr("FileFunctionsTitle", "Fonctions du fichier ({0})", _funcs.Count), w - 2 * pad), Accent);
+        _ui.Text(x + pad, y + pad + rowH, Fit(Tr("FileFunctionsHelp", "double-clic : y aller"), w - 2 * pad), Muted, _scale * 0.85f);
+        float top = y + pad + 2 * rowH + 4 * s, area = h - (top - y) - pad;
+        float total = _funcs.Count * rowH;
+        bool modal = _newName != null || _confirmDelete >= 0;
+        if (!modal && Hit(x, top, w, area) && _wheel != 0)
+        {
+            _funcBar.Value -= _wheel / 120f * rowH * 3;
+            _wheel = 0;
+        }
+        float sx = x + w - sbW - 2 * s;
+        bool press = !modal && _press;
+        _funcBar.Run(_ui, sx, top, sbW, area, total, area, rowH, _mx, _my, ref press, _m.LeftButton == ButtonState.Pressed, _clock);
+        if (!modal)
+            _press = press;
+        _ui.End();
+        float scroll = _funcBar.Value;
+        _ui.BeginClipped(new Rectangle((int)x, (int)top, (int)MathF.Max(1, w - sbW - 4 * s), (int)MathF.Max(1, area)));
+        for (int i = 0; i < _funcs.Count; i++)
+        {
+            float ry = top + i * rowH - scroll;
+            if (ry + rowH < top || ry > top + area)
+                continue;
+            (string name, string types, int line) = _funcs[i];
+            bool hover = !modal && Hit(x, ry, w - sbW - 4 * s, rowH) && _my >= top && _my < top + area;
+            // la fonction où se trouve le curseur : surlignée
+            bool here = doc != null && doc.Line >= line && (i + 1 >= _funcs.Count || doc.Line < _funcs[i + 1].line);
+            if (hover || here)
+                _ui.Rect(x + 2 * s, ry, w - sbW - 6 * s, rowH, Hover);
+            float tx = x + pad;
+            tx += _ui.Text(tx, ry + 2 * s, Fit(name, x + w - sbW - pad - tx), new SN.Vector4(0.55f, 0.85f, 1f, 1));
+            _ui.Text(tx, ry + 2 * s, Fit("(" + types + ")", x + w - sbW - pad - tx), Muted);
+            if (hover && _press)
+            {
+                _press = false;
+                if (_funcClicked == i && _clock - _funcClickAt < 0.45)
+                {
+                    // double-clic : la fonction, en haut du texte
+                    ShowLine(_cur, line);
+                    _findFocus = false;
+                    _funcClicked = -1;
+                }
+                else
+                {
+                    _funcClicked = i;
+                    _funcClickAt = _clock;
+                }
+            }
+        }
+        _ui.End();
+    }
+
     private void DrawProblems()
     {
         (float x, float y, float w, float h) = ProblemsRect;
@@ -1244,7 +1452,21 @@ public sealed class ScriptEditorGame : Microsoft.Xna.Framework.Game
         w -= sbW + 4 * s;
         _ui.BeginClipped(new Rectangle((int)x, (int)(y + pad), (int)w, (int)(h - 2 * pad)));
         if (_problems.Count == 0)
-            _ui.Text(x + 8 * s, y + pad, Tr("CompileHelp", "Compiler (F7) : vérifie les scripts (syntaxe, commandes inconnues du jeu). Ctrl+S : enregistrer. Ctrl+N : nouveau fichier. Ctrl+F : rechercher (F3 : suivant)."), Muted);
+        {
+            // l'aide, coupée entre les mots pour tenir dans la largeur (lignes suivantes)
+            string help = Tr("CompileHelp", "Compiler (F7) : vérifie les scripts (syntaxe, commandes inconnues du jeu). Ctrl+S : enregistrer (Maj+Ctrl+S : tous). Ctrl+N : nouveau fichier. Ctrl+F : rechercher (F3 : suivant).");
+            float room = w - 16 * s;
+            List<string> lines = new List<string>();
+            foreach (string word in help.Split(' '))
+            {
+                if (lines.Count > 0 && _ui.Measure(lines[^1] + " " + word) <= room)
+                    lines[^1] += " " + word;
+                else
+                    lines.Add(word);
+            }
+            for (int i = 0; i < lines.Count; i++)
+                _ui.Text(x + 8 * s, y + pad + i * rowH, lines[i], Muted);
+        }
         for (int i = 0; i < _problems.Count; i++)
         {
             ScriptCheck.Problem p = _problems[i];

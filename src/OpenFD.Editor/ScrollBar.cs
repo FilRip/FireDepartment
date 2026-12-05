@@ -5,9 +5,12 @@ namespace OpenFD.MG;
 /// <summary>
 /// Barre de défilement verticale des listes de l'éditeur : une flèche en haut (remonter), une en bas (descendre), la
 /// poignée entre les deux (à tirer) ; un clic à côté de la poignée saute d'une page. Une flèche tenue défile en continu.
+/// Horizontal : la même barre couchée (flèche gauche, flèche droite), Value étant le décalage du bord gauche.
 /// </summary>
 public sealed class ScrollBar
 {
+    /// <summary>Barre couchée, en bas d'une vue (défilement de gauche à droite).</summary>
+    public bool Horizontal;
     /// <summary>Décalage (en pixels de l'image) du haut du contenu.</summary>
     public float Value;
     private bool _drag;
@@ -28,6 +31,13 @@ public sealed class ScrollBar
     /// </summary>
     public void Run(Ui ui, float x, float y, float w, float h, float total, float view, float step, float mx, float my, ref bool press, bool down, double clock)
     {
+        // couchée : tout est calculé comme pour une barre debout, axes échangés, puis redressé au dessin
+        if (Horizontal)
+        {
+            (x, y) = (y, x);
+            (w, h) = (h, w);
+            (mx, my) = (my, mx);
+        }
         float max = MathF.Max(0, total - view);
         float a = MathF.Min(w, h / 3), ty = y + a, th = h - 2 * a;
         float thumbH = max > 0 ? MathF.Max(MathF.Min(th, 18), th * view / MathF.Max(view, total)) : th;
@@ -67,25 +77,34 @@ public sealed class ScrollBar
             Value = (my - ty - thumbH / 2) / MathF.Max(1, th - thumbH) * max;
         Value = Math.Clamp(Value, 0, max);
         thumbY = ty + (th - thumbH) * (max > 0 ? Value / max : 0);
-        ui.Rect(x, y, w, h, Track);
-        ui.Rect(x, y, w, a, Hit(x, y, w, a) || _hold < 0 ? ButtonHover : Button);
-        ui.Rect(x, y + h - a, w, a, Hit(x, y + h - a, w, a) || _hold > 0 ? ButtonHover : Button);
+        Box(ui, x, y, w, h, Track);
+        Box(ui, x, y, w, a, Hit(x, y, w, a) || _hold < 0 ? ButtonHover : Button);
+        Box(ui, x, y + h - a, w, a, Hit(x, y + h - a, w, a) || _hold > 0 ? ButtonHover : Button);
         SN.Vector4 arrow = max > 0 ? new SN.Vector4(0.9f, 0.9f, 0.9f, 1) : new SN.Vector4(0.5f, 0.5f, 0.55f, 1);
         Triangle(ui, x + w / 2, y + a / 2, w * 0.3f, true, arrow);
         Triangle(ui, x + w / 2, y + h - a / 2, w * 0.3f, false, arrow);
         if (max > 0)
-            ui.Rect(x + w * 0.18f, thumbY, w * 0.64f, thumbH, _drag ? Active : Thumb);
+            Box(ui, x + w * 0.18f, thumbY, w * 0.64f, thumbH, _drag ? Active : Thumb);
     }
 
-    /// <summary>Petit triangle plein (une ligne de pixels à la fois), pointe en haut ou en bas.</summary>
-    private static void Triangle(Ui ui, float cx, float cy, float r, bool up, SN.Vector4 c)
+    /// <summary>Rectangle donné comme pour une barre debout (redressé si la barre est couchée).</summary>
+    private void Box(Ui ui, float x, float y, float w, float h, SN.Vector4 c)
+    {
+        if (Horizontal)
+            ui.Rect(y, x, h, w, c);
+        else
+            ui.Rect(x, y, w, h, c);
+    }
+
+    /// <summary>Petit triangle plein (une ligne de pixels à la fois), pointe en haut ou en bas (à gauche ou à droite couchée).</summary>
+    private void Triangle(Ui ui, float cx, float cy, float r, bool up, SN.Vector4 c)
     {
         int rows = Math.Max(2, (int)MathF.Round(r));
         for (int i = 0; i < rows; i++)
         {
             float t = (i + 0.5f) / rows, half = r * t;
             float yy = up ? cy - r / 2 + i : cy + r / 2 - i - 1;
-            ui.Rect(cx - half, yy, 2 * half, 1, c);
+            Box(ui, cx - half, yy, 2 * half, 1, c);
         }
     }
 }

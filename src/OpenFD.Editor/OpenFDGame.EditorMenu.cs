@@ -132,7 +132,61 @@ public sealed partial class OpenFDGame
         }
     }
 
+    /// <summary>
+    /// Fenêtre des scripts ouverte : lui demande d'enregistrer ses fichiers modifiés et attend qu'elle l'ait fait (au plus
+    /// 3 secondes), pour que la mission et le test lisent les scripts tels qu'ils sont à l'écran.
+    /// </summary>
+    private void EdSaveScripts()
+    {
+        EdControl("save");
+        if (_edScriptProc is not { HasExited: false })
+            return;
+        string want = $"{_edControlSeq} {Environment.ProcessId} save";
+        string done = Path.Combine(EdWork, ".controle_fait");
+        Stopwatch wait = Stopwatch.StartNew();
+        while (wait.ElapsedMilliseconds < 3000 && !_edScriptProc.HasExited)
+        {
+            try
+            {
+                if (File.Exists(done) && File.ReadAllText(done).Trim() == want)
+                    return;
+            }
+            catch (IOException)
+            {
+            }
+            Thread.Sleep(30);
+        }
+    }
+
     private string EdShortName => new string(_edName.Where(ch => char.IsLetterOrDigit(ch) || ch is '_' or '-').ToArray());
+
+    /// <summary>
+    /// Mission de la campagne du jeu de ce nom (sections [CAMPAIGNn_MISSIONm] de Design\Mission\campaign.ini, d'après le
+    /// dossier de leur MissionFile) : « campagne n, mission m », ou null si ce n'en est pas une.
+    /// </summary>
+    private string? EdCampaignMission(string name)
+    {
+        try
+        {
+            ClassFile ini = ClassFile.Load(_files, "Design\\Mission\\campaign.ini");
+            foreach (string section in ini.Sections)
+            {
+                System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(section, @"^CAMPAIGN(\d+)_MISSION(\d+)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                string? file = ini.Get(section, "MissionFile")?.Trim().Trim('"').Trim();
+                if (!m.Success || string.IsNullOrEmpty(file))
+                    continue;
+                string[] parts = file.Replace('/', '\\').Split('\\', StringSplitOptions.RemoveEmptyEntries);
+                int at = Array.FindIndex(parts, p => p.Equals("Mission", StringComparison.OrdinalIgnoreCase));
+                if (at >= 0 && at + 1 < parts.Length && parts[at + 1].Equals(name, StringComparison.OrdinalIgnoreCase))
+                    return Tr("CampaignMissionOf", "campagne {0}, mission {1}", m.Groups[1].Value, m.Groups[2].Value);
+            }
+        }
+        catch
+        {
+            // pas de campaign.ini (mission hors jeu) : pas une mission de la campagne
+        }
+        return null;
+    }
 
     /// <summary>« Sauver » : si des fichiers existent déjà, on demande avant de les écraser.</summary>
     private void EdSave() => EdSaveAsk(null);
@@ -149,21 +203,36 @@ public sealed partial class OpenFDGame
             EdMessage(Tr("NeedName", "Donnez un nom court à la mission (propriétés de la mission)"), true);
             return;
         }
+        EdSaveScripts();   // les scripts lus par EdWriter : ceux de la fenêtre des scripts, enregistrés
         MissionWriter w = EdWriter();
         List<string> existing = w.ExistingFiles();
-        if (existing.Count == 0)
+        // mission de la campagne du jeu (campaign.ini) : toujours demander, même si ses fichiers ne sont que dans les .pak
+        string? campaign = EdCampaignMission(EdShortName);
+        if (existing.Count == 0 && campaign == null)
         {
             if (EdDoSave(w))
                 then?.Invoke();
             return;
         }
         string data = _files.DataDir.TrimEnd('\\', '/');
-        List<string> lines = new List<string> { Tr("OverwriteText", "Ces fichiers existent déjà dans le dossier Data du jeu :") };
-        lines.AddRange(existing.Take(8).Select(f => "  " + (f.StartsWith(data, StringComparison.OrdinalIgnoreCase) ? f[(data.Length + 1)..] : f)));
-        if (existing.Count > 8)
-            lines.Add("  " + Tr("OverwriteMore", "… et {0} autre(s)", existing.Count - 8));
-        lines.Add(Tr("OverwriteBak", "Les fichiers remplacés sont gardés une fois en « .bak »."));
-        EdAsk(Tr("OverwriteTitle", "Écraser les fichiers de « {0} » ?", EdShortName), lines,
+        List<string> lines = new List<string>();
+        if (campaign != null)
+        {
+            lines.Add(Tr("OverwriteCampaign", "ATTENTION : « {0} » est une mission de la campagne du jeu ({1}, dans campaign.ini).", EdShortName, campaign));
+            lines.Add(Tr("OverwriteCampaignNote", "La sauvegarder remplace cette mission de la campagne pour le jeu."));
+        }
+        if (existing.Count > 0)
+        {
+            lines.Add(Tr("OverwriteText", "Ces fichiers existent déjà dans le dossier Data du jeu :"));
+            lines.AddRange(existing.Take(8).Select(f => "  " + (f.StartsWith(data, StringComparison.OrdinalIgnoreCase) ? f[(data.Length + 1)..] : f)));
+            if (existing.Count > 8)
+                lines.Add("  " + Tr("OverwriteMore", "… et {0} autre(s)", existing.Count - 8));
+            lines.Add(Tr("OverwriteBak", "Les fichiers remplacés sont gardés une fois en « .bak »."));
+        }
+        string title = campaign != null
+            ? Tr("OverwriteCampaignTitle", "Remplacer la mission de la campagne « {0} » ?", EdShortName)
+            : Tr("OverwriteTitle", "Écraser les fichiers de « {0} » ?", EdShortName);
+        EdAsk(title, lines,
             (Tr("Overwrite", "Écraser"), () =>
             {
                 if (EdDoSave(EdWriter()))
@@ -281,8 +350,8 @@ public sealed partial class OpenFDGame
             return false;
         try
         {
+            EdSaveScripts();
             w ??= EdWriter();
-            EdControl("save");
             w.Write();
             _files.Rescan();
             _assets.ClearCaches();
@@ -312,7 +381,7 @@ public sealed partial class OpenFDGame
         if (!_edLoaded)
             return;
         EdCommitFocus();
-        EdControl("save");
+        EdSaveScripts();
         List<ScriptCheck.Problem> problems = ScriptCheck.Check(ScriptCheck.ReadFolder(EdWork), CasePath.Combine(_files.DataDir, "Script", "_Common"));
         List<ScriptCheck.Problem> errors = problems.Where(p => p.Error).ToList();
         if (errors.Count > 0)

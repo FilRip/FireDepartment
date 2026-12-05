@@ -15,6 +15,8 @@ public sealed class ScriptDoc
     public float ScrollX;         // décalage horizontal (colonnes)
     public bool Dirty;
     public double EditedAt;
+    // texte tel qu'il est sur le disque (lu ou enregistré) : revenu à lui (Ctrl+Z…), le fichier n'est plus modifié
+    private string _savedText = "";
     private readonly List<(string text, int line, int col)> _undo = new();
     private double _lastUndoAt = -10;
 
@@ -25,6 +27,7 @@ public sealed class ScriptDoc
         ScriptDoc d = new ScriptDoc { Path = path };
         if (File.Exists(path))
             d.SetText(File.ReadAllText(path, System.Text.Encoding.Latin1));
+        d._savedText = d.Text;
         return d;
     }
 
@@ -40,7 +43,9 @@ public sealed class ScriptDoc
 
     public void Save()
     {
-        File.WriteAllText(Path, Text, System.Text.Encoding.Latin1);
+        string text = Text;
+        File.WriteAllText(Path, text, System.Text.Encoding.Latin1);
+        _savedText = text;
         Dirty = false;
     }
 
@@ -91,7 +96,7 @@ public sealed class ScriptDoc
 
     private void Changed(double now)
     {
-        Dirty = true;
+        Dirty = Text != _savedText;
         EditedAt = now;
     }
 
