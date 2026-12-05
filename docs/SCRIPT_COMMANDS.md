@@ -71,6 +71,7 @@ Conventions:
 | `ENT_SetPropertyValueString(entity, section, key, value)` | Changes a text value of the entity's class. |
 | `ENT_SetWindPower(value)` | Wind strength (fire spreads faster with more wind). |
 | `ENT_ActivateTeleport(entity, on)` | Enables or disables a staircase (teleporter). |
+| `ENT_CreatePath(class, name, x, y, z)` | Creates an object of this class at this point (only explosives are supported) and returns its id (0 if the class is not an explosive). Make it explode with ENT_SetDamage(id, 0) or ENT_AddDamage(id, -100). |
 | `ENT_CreateUnitPath(class, name, x, y, z)` | Creates a unit of this class at this point; returns its id. |
 
 ## Groups

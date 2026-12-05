@@ -22,6 +22,7 @@ public static class ScriptCommands
         "cos(float)",
         "ENT_ActivateTeleport(int, int)",
         "ENT_AddDamage(int, float)",
+        "ENT_CreatePath(string, string, float, float, float)",
         "ENT_CreateUnitPath(string, string, float, float, float)",
         "ENT_Destroy(int)",
         "ENT_FindByName(string)",
