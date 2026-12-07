@@ -7,8 +7,12 @@ fichier, les images (RGBA) et le son (16 bits entrelacés). Voir les commentaire
   statique dans la bibliothèque. Licence de FFmpeg : **LGPL 2.1 ou plus** (aucune partie GPL activée) ; sources :
   https://github.com/FFmpeg/FFmpeg (étiquette `n7.1`).
 - Binaires fournis : `openfdvideo.dll` (Windows 64 bits), `libopenfdvideo.so` (Linux 64 bits), copiés dans
-  `src/OpenFD.Video/runtimes/<système>/native/`.
-- Recompiler : `./build.sh` (Linux, avec gcc, make, nasm, mingw-w64, git).
+  `src/OpenFD.Video/runtimes/<système>/native/` (`win-x64`, `linux-x64`), et leurs versions ARM 64 bits
+  (`win-arm64`, `linux-arm64`).
+- Recompiler : `./build.sh` (Linux, avec gcc, make, nasm, mingw-w64, git) pour x64 ; `./build_arm64.sh` pour ARM64
+  (Linux, avec gcc-aarch64-linux-gnu, et llvm-mingw pour Windows ARM64).
+- `src/OpenFD.Video` copie à côté du programme la bibliothèque du système visé (`dotnet publish -r linux-arm64`…) ;
+  sans système visé, celles de Windows, Linux et macOS pour le processeur de la machine qui compile.
 - Portage macOS : compiler FFmpeg de la même façon sur un Mac, puis
   `clang -shared -O2 -I<ffmpeg>/include openfdvideo.c <les .a> -framework CoreFoundation -o libopenfdvideo.dylib`,
   et le mettre dans `src/OpenFD.Video/runtimes/osx-x64/native/`. Le code C# ne change pas.

@@ -12,7 +12,7 @@ namespace OpenFD.MG;
 public sealed partial class OpenFDGame
 {
     /// <summary>Numéro de la livraison (openfdN) : mention du menu principal et titre de l'éditeur.</summary>
-    internal const string BuildNumber = "364";
+    internal const string BuildNumber = "367";
 
     private Settings _settings = new();
     private int _screen;          // 0 menu principal, 1 choix de la mission, 2 options, 3 pause, 4 sauvegardes, 9 choix du jeu
@@ -385,8 +385,64 @@ public sealed partial class OpenFDGame
         _audio?.PauseAll(true);
     }
 
+    // ---- confirmation de « Recommencer » et « Abandonner » dans la pause : Oui (Entrée, clic) ou Non (Échap, clic droit, clic) ----
+    private (string ask, Action act)? _pauseAsk;
+
+    private void PauseAskInput(KeyboardState k, MouseState m)
+    {
+        if (_pauseAsk is not { } pa)
+            return;
+        (float mx, float my) = Fb(m.X, m.Y);
+        bool click = m.LeftButton == ButtonState.Pressed && _mPrev.LeftButton == ButtonState.Released;
+        (_, _, _, _, (float x, float y, float w, float h) yes, (float x, float y, float w, float h) no) = PauseAskLayout();
+        if (Pressed(k, Keys.Enter) || click && Inside(yes, mx, my))
+        {
+            _pauseAsk = null;
+            pa.act();
+            return;
+        }
+        if (MenuBack(k, m) || click && Inside(no, mx, my))
+            _pauseAsk = null;
+    }
+
+    private (float x, float y, float w, float h, (float x, float y, float w, float h) yes, (float x, float y, float w, float h) no) PauseAskLayout()
+    {
+        float lh = _ui.LineHeight;
+        string ask = _pauseAsk?.ask ?? "";
+        float w = MathF.Min(_fbW * 0.9f, MathF.Max(460 * _scale, _ui.Measure(ask) + 60 * _scale)), h = lh * 5f + 30 * _scale;
+        float x = (_fbW - w) / 2, y = (_fbH - h) / 2;
+        float bw = MathF.Max(MathF.Max(_ui.Measure(Hud("AskYes")), _ui.Measure(Hud("AskNo"))) + 40 * _scale, 120 * _scale), bh = lh * 1.7f;
+        float by = y + h - bh - 14 * _scale, gap = 24 * _scale;
+        return (x, y, w, h, ((_fbW - gap) / 2 - bw, by, bw, bh), ((_fbW + gap) / 2, by, bw, bh));
+    }
+
+    private void DrawPauseAsk()
+    {
+        if (_pauseAsk is not { } pa)
+            return;
+        (float x, float y, float w, float h, (float x, float y, float w, float h) yes, (float x, float y, float w, float h) no) = PauseAskLayout();
+        float lh = _ui.LineHeight;
+        SN.Vector4 accent = new SN.Vector4(1f, 0.48f, 0.18f, 1), txt = new SN.Vector4(0.93f, 0.92f, 0.9f, 1), muted = new SN.Vector4(0.6f, 0.6f, 0.6f, 1);
+        _ui.Rect(0, 0, _fbW, _fbH, new SN.Vector4(0, 0, 0, 0.55f));
+        _ui.Rect(x, y, w, h, new SN.Vector4(0.09f, 0.09f, 0.11f, 0.97f));
+        _ui.Frame(x, y, w, h, accent, MathF.Max(1, 2 * _scale));
+        string keys = Hud("AskKeys");
+        float ty = y + 14 * _scale;
+        _ui.Text((_fbW - _ui.Measure(pa.ask)) / 2, ty, pa.ask, accent);
+        _ui.Text((_fbW - _ui.Measure(keys)) / 2, ty + lh * 1.5f, keys, muted);
+        (float mx, float my) = Fb(Mouse.GetState().X, Mouse.GetState().Y);
+        foreach (((float x, float y, float w, float h) b, string label, SN.Vector4 col) in new[] {
+            (yes, Hud("AskYes"), new SN.Vector4(0.75f, 0.2f, 0.12f, 0.95f)), (no, Hud("AskNo"), new SN.Vector4(0.25f, 0.25f, 0.28f, 0.95f)) })
+        {
+            bool over = Inside(b, mx, my);
+            _ui.Rect(b.x, b.y, b.w, b.h, over ? col * new SN.Vector4(1.3f, 1.3f, 1.3f, 1) : col);
+            _ui.Text(b.x + (b.w - _ui.Measure(label)) / 2, b.y + (b.h - lh) / 2, label, txt);
+        }
+    }
+
     private void ClosePause()
     {
+        _pauseAsk = null;
         _menu = false;
         _inGame = false;
         _paused = false;
@@ -429,6 +485,12 @@ public sealed partial class OpenFDGame
         if (_screen == 4)
         {
             LoadScreenInput(k, m);
+            return;
+        }
+        // pause : « Recommencer » ou « Abandonner » attend sa confirmation
+        if (_screen == 3 && _pauseAsk != null)
+        {
+            PauseAskInput(k, m);
             return;
         }
         List<Row> rows = Rows();
@@ -541,18 +603,18 @@ public sealed partial class OpenFDGame
             _screen = 2;
             _optIndex = 0;
         }),
-        new(L("&RestartMission", "Recommencer la mission"), null, true, _ =>
+        new(L("&RestartMission", "Recommencer la mission"), null, true, _ => _pauseAsk = (Hud("AskRestartMission"), () =>
         {
             _inGame = false;
             _audio?.PauseAll(false);
             LoadMission(_mission, _difficulty);
-        }),
-        new(L("&AbortMission", "Abandonner la mission"), null, true, _ =>
+        })),
+        new(L("&AbortMission", "Abandonner la mission"), null, true, _ => _pauseAsk = (Hud("AskAbortMission"), () =>
         {
             _inGame = false;
             _audio?.PauseAll(false);
             OpenMenu();
-        }),
+        })),
         new(L("&ExitGame", "Quitter le jeu"), null, true, _ => Exit()),
     };
 
@@ -567,7 +629,7 @@ public sealed partial class OpenFDGame
             _screen = 2;
             _optIndex = 0;
         }),
-        new(L("&AbortMission", "Abandonner la mission"), null, true, _ => LeaveNetGame()),
+        new(L("&AbortMission", "Abandonner la mission"), null, true, _ => _pauseAsk = (Hud("AskAbortMission"), LeaveNetGame)),
         new(L("&ExitGame", "Quitter le jeu"), null, true, _ =>
         {
             LeaveNetwork();
@@ -925,6 +987,8 @@ public sealed partial class OpenFDGame
                 _ui.Text((_fbW - _ui.Measure(again)) / 2, ly + rows.Count * lh + 24 * _scale + _ui.LineHeight * 2.7f, again, new SN.Vector4(1f, 0.6f, 0.25f, 1));
             }
         }
+        if (_screen == 3)
+            DrawPauseAsk();
         _ui.End();
     }
 

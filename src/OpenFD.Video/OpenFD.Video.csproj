@@ -9,14 +9,28 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- le système visé par le programme (dotnet publish -r win-arm64…) arrive jusqu'ici : sans cela, .NET ne le
+         transmet pas à une bibliothèque, qui copierait alors toujours la version x64 de openfdvideo -->
+    <IsRidAgnostic>false</IsRidAgnostic>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\OpenFD.Mpeg\OpenFD.Mpeg.csproj" />
   </ItemGroup>
-  <ItemGroup>
-    <None Include="runtimes\win-x64\native\openfdvideo.dll" Link="openfdvideo.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('runtimes\win-x64\native\openfdvideo.dll')" />
-    <None Include="runtimes\linux-x64\native\libopenfdvideo.so" Link="libopenfdvideo.so" CopyToOutputDirectory="PreserveNewest" Condition="Exists('runtimes\linux-x64\native\libopenfdvideo.so')" />
-    <!-- macOS : une seule bibliothèque « universelle » (Intel et Apple Silicon), faite par .github/workflows/macos.yml -->
-    <None Include="runtimes\osx\native\libopenfdvideo.dylib" Link="libopenfdvideo.dylib" CopyToOutputDirectory="PreserveNewest" Condition="Exists('runtimes\osx\native\libopenfdvideo.dylib')" />
+  <!--
+    Bibliothèques copiées à côté du programme. Pour un système visé (dotnet publish -r win-arm64, linux-arm64, osx-x64…) :
+    la sienne seulement. Sans système visé (compilation ordinaire) : celles de Windows, de Linux et de macOS pour le
+    processeur de la machine qui compile (x64, ou ARM64), comme avant : le même dossier marche sous Windows et sous Linux.
+    macOS : une seule bibliothèque « universelle » (Intel et Apple Silicon), faite par .github/workflows/macos.yml.
+  -->
+  <PropertyGroup>
+    <VideoArch>$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant())</VideoArch>
+    <VideoRid>$(RuntimeIdentifier)</VideoRid>
+    <VideoRid Condition="$(VideoRid.StartsWith('osx'))">osx</VideoRid>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(VideoRid)' != ''">
+    <None Include="runtimes\$(VideoRid)\native\*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(VideoRid)' == ''">
+    <None Include="runtimes\win-$(VideoArch)\native\*;runtimes\linux-$(VideoArch)\native\*;runtimes\osx\native\*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

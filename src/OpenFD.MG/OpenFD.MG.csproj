@@ -28,7 +28,7 @@
   </PropertyGroup>
   <!-- normal : paquet NuGet ; MonoGameLocal=chemin\MonoGame.Framework.dll : version compilée à la main (essais hors ligne) -->
   <ItemGroup Condition="'$(MonoGameLocal)' == ''">
-    <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.2.1105" />
+    <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.6.1" />
   </ItemGroup>
   <ItemGroup Condition="'$(MonoGameLocal)' != ''">
     <Reference Include="MonoGame.Framework"><HintPath>$(MonoGameLocal)</HintPath></Reference>

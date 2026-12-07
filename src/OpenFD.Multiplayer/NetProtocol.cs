@@ -8,7 +8,7 @@ public static class NetProtocol
     /// <summary>Port UDP du jeu (serveur).</summary>
     public const int Port = 27999;
     /// <summary>Version du protocole : un client d'une autre version est refusé.</summary>
-    public const int Version = 1;
+    public const int Version = 2;   // 2 : la partie se joue de nuit ou de jour (NetSession.Night)
     /// <summary>
     /// Avance donnée aux ordres : un ordre reçu par le serveur au pas N est appliqué partout au pas N + InputDelay
     /// (3 pas = 0,3 s), le temps qu'il arrive chez tous les joueurs.

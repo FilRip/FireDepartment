@@ -321,6 +321,7 @@ public sealed partial class OpenFDGame
         _menu = false;
         _ended = false;
         _menuNote = null;
+        _loadNight = n.Night;   // de nuit ou de jour : le choix du serveur, pour tous les joueurs
         try
         {
             LoadMission(n.Mission, n.Difficulty);
@@ -328,6 +329,7 @@ public sealed partial class OpenFDGame
         finally
         {
             _loadNat = null;
+            _loadNight = null;
         }
         _paused = false;
         Log(n.IsServer ? "Partie en réseau : en attente des autres joueurs…" : "Partie en réseau : " + n.ServerName);
@@ -344,6 +346,7 @@ public sealed partial class OpenFDGame
             Mission = n.Mission, Difficulty = n.Difficulty, Nationality = n.Nationality, Steps = step,
             Journal = all.Where(c => c.Step <= step).Select(c => new JournalEntry { Step = c.Step, Op = c.Op, A = c.A, B = c.B, X = c.X, Y = c.Y, S = c.S }).ToList(),
             Camera = new[] { _target.X, _target.Y, _target.Z, _yaw, _pitch, _dist },
+            Night = n.Night,
         };
         bool menu = _menu;
         LoadGame(g);
@@ -482,6 +485,7 @@ public sealed partial class OpenFDGame
         _net.Mission = missions.Count > 0 ? missions[_netMissionIndex] : "";
         _netMissionScroll = Math.Max(0, _netMissionIndex - 2);   // la mission choisie se voit en ouvrant la liste
         _net.Difficulty = Diffs[_menuDiff];
+        _net.Night = _settings.NightMode;   // « Normal / Nuit » : le dernier choix du joueur, que le serveur peut changer
         _lanIp = NetAddresses.Lan();
         _wanIp = "…";
         _wanTask = NetAddresses.WanAsync();
@@ -790,6 +794,14 @@ public sealed partial class OpenFDGame
 
     // ------------------------------------------------------------------ écran 7 : serveur
     private (float x, float y, float w, float h) HostPlayersRect() => (NetMargin * 2, NetMargin + 120 * _scale, _fbW / 2f - NetMargin * 3, _fbH - NetMargin * 3 - BtnH * 2 - 120 * _scale);
+    /// <summary>Boutons « Normal » (0) et « Nuit » (1) du serveur, sous la liste des missions.</summary>
+    private (float x, float y, float w, float h) NetNightRect(int i)
+    {
+        (float mx, float my, float mw, float mh) = HostMissionsRect();
+        (float _, float _, float w, float h) = DifficultyRect(0, 0, mx, mw);
+        return (mx + i * (w + 8 * _scale), my + mh + 12 * _scale, w, h);
+    }
+
     private (float x, float y, float w, float h) HostMissionsRect() => (_fbW / 2f + NetMargin, NetMargin + 120 * _scale + BtnH + 12 * _scale, _fbW / 2f - NetMargin * 3, _fbH - NetMargin * 3 - BtnH * 3 - 132 * _scale);
 
     private void NetHostInput(KeyboardState k, MouseState m)
@@ -844,6 +856,15 @@ public sealed partial class OpenFDGame
             if (Clicked(m, DifficultyRect(i, NetMargin + 120 * _scale, mx, mw)))
             {
                 _menuDiff = i;
+                changed = true;
+            }
+        // « Normal / Nuit » sous la liste : choisi par le serveur pour tous les joueurs (gardé aussi dans ses réglages)
+        for (int i = 0; i < 2; i++)
+            if (Clicked(m, NetNightRect(i)) && n.Night != (i == 1))
+            {
+                n.Night = i == 1;
+                _settings.NightMode = n.Night;
+                _settings.Save();
                 changed = true;
             }
         if (changed && missions.Count > 0)
@@ -910,6 +931,13 @@ public sealed partial class OpenFDGame
             (float bx, float by, float bwid, float bh) = DifficultyRect(i, NetMargin + 120 * _scale, mx, mw);
             _ui.Rect(bx, by, bwid, bh, i == _menuDiff ? new SN.Vector4(0.85f, 0.35f, 0.1f, 0.95f) : new SN.Vector4(0.1f, 0.1f, 0.12f, 0.9f));
             _ui.Text(bx + (bwid - _ui.Measure(DiffNames[i])) / 2, by + (bh - _ui.LineHeight) / 2, DiffNames[i], txt);
+        }
+        string[] dayNight = { O("NightNormal"), O("NightDark") };
+        for (int i = 0; i < 2; i++)
+        {
+            (float bx, float by, float bwid, float bh) = NetNightRect(i);
+            _ui.Rect(bx, by, bwid, bh, (i == 1) == n.Night ? new SN.Vector4(0.85f, 0.35f, 0.1f, 0.95f) : new SN.Vector4(0.1f, 0.1f, 0.12f, 0.9f));
+            _ui.Text(bx + (bwid - _ui.Measure(dayNight[i])) / 2, by + (bh - _ui.LineHeight) / 2, dayNight[i], txt);
         }
         _ui.Rect(mx, my, mw, mh, new SN.Vector4(0.06f, 0.06f, 0.08f, 0.88f));
         List<string> missions = NetMissions();
@@ -992,7 +1020,7 @@ public sealed partial class OpenFDGame
         _ui.Text((_fbW - _font.Measure(mission) * ms) / 2, cy, mission, accent, ms);
         cy += _font.LineHeight * ms + 8 * _scale;
         int di = Math.Max(0, Array.IndexOf(Diffs, n.Difficulty));
-        string diff = string.Format(O("Difficulty"), DiffNames[di]);
+        string diff = string.Format(O("Difficulty"), DiffNames[di]) + (n.Night ? " · " + O("NightDark") : "");
         _ui.Text((_fbW - _ui.Measure(diff)) / 2, cy, diff, muted);
         cy += _ui.LineHeight + 30 * _scale;
         // les autres joueurs
@@ -1082,6 +1110,8 @@ public sealed partial class OpenFDGame
                 List<string> missions = NetMissions();
                 _netMissionIndex = Math.Max(0, missions.FindIndex(m => m.Equals(host, StringComparison.OrdinalIgnoreCase)));
                 _net!.Mission = missions[_netMissionIndex];
+                if (Environment.GetEnvironmentVariable("FD3_NUIT") == "1")
+                    _net.Night = true;   // essai : partie de nuit choisie par le serveur
                 _net.SendLobby();
             }
             else

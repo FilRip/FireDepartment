@@ -26,6 +26,7 @@ public sealed class NetSession : IDisposable
     public string ServerName { get; private set; } = "";
     public string Mission = "";
     public string Difficulty = "EASY";
+    public bool Night;   // choix du serveur : la mission se joue de nuit chez tous les joueurs
     /// <summary>Paramètres de la partie, choisis par le serveur : nationalité des unités et réglages de jeu (JSON).</summary>
     public string Nationality = "", Settings = "";
     /// <summary>Les autres joueurs (pour le serveur : les clients ; pour un client : le serveur et les autres clients).</summary>
@@ -261,6 +262,7 @@ public sealed class NetSession : IDisposable
         {
             w.Write(Mission);
             w.Write(Difficulty);
+            w.Write(Night);
             w.Write(Players.Count + 1);
             w.Write(MyId);
             w.Write(MyName);
@@ -296,6 +298,7 @@ public sealed class NetSession : IDisposable
         {
             w.Write(Mission);
             w.Write(Difficulty);
+            w.Write(Night);
             w.Write(Nationality);
             w.Write(Settings);
         }));
@@ -367,6 +370,7 @@ public sealed class NetSession : IDisposable
         {
             w.Write(Mission);
             w.Write(Difficulty);
+            w.Write(Night);
             w.Write(Nationality);
             w.Write(Settings);
         }));
@@ -397,6 +401,7 @@ public sealed class NetSession : IDisposable
             {
                 Mission = r.ReadString();
                 Difficulty = r.ReadString();
+                Night = r.ReadBoolean();
                 int n = r.ReadInt32();
                 Players.Clear();
                 for (int i = 0; i < n; i++)
@@ -413,6 +418,7 @@ public sealed class NetSession : IDisposable
             case MessageType.StartGame:
                 Mission = r.ReadString();
                 Difficulty = r.ReadString();
+                Night = r.ReadBoolean();
                 Nationality = r.ReadString();
                 Settings = r.ReadString();
                 ResetGame();
@@ -438,6 +444,7 @@ public sealed class NetSession : IDisposable
             case MessageType.ResyncBegin:
                 Mission = r.ReadString();
                 Difficulty = r.ReadString();
+                Night = r.ReadBoolean();
                 Nationality = r.ReadString();
                 Settings = r.ReadString();
                 _resyncing = true;
