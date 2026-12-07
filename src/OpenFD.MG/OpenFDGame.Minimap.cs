@@ -312,7 +312,7 @@ public sealed partial class OpenFDGame
         if (!SenseButtonShown)
             return;
         (float x, float y, float s) = SenseButton();
-        Microsoft.Xna.Framework.Input.MouseState ms = Microsoft.Xna.Framework.Input.Mouse.GetState();
+        Microsoft.Xna.Framework.Input.MouseState ms = PointerState();
         (float mx, float my) = Fb(ms.X, ms.Y);
         bool hover = mx >= x && my >= y && mx <= x + s && my <= y + s;
         bool busy = _sel.Where(u => u.IsDog).All(u => u.SenseTimer > 0);

@@ -81,7 +81,7 @@ public partial class OpenFDGame
         float alpha = 1;
         if (_airTargeting)
         {
-            MouseState ms = Mouse.GetState();
+            MouseState ms = PointerState();
             at = Ground(ms.X, ms.Y);
         }
         else if (um.Strike is { Dropped: false } st)

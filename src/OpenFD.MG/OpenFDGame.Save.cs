@@ -565,7 +565,7 @@ public sealed partial class OpenFDGame
         _ui.Text((_fbW - _ui.Measure(ask)) / 2, ty, ask, accent);
         _ui.Text((_fbW - _ui.Measure(what)) / 2, ty + lh * 1.5f, what, txt);
         _ui.Text((_fbW - _ui.Measure(keys)) / 2, ty + lh * 3f, keys, muted);
-        (float mx, float my) = Fb(Mouse.GetState().X, Mouse.GetState().Y);
+        (float mx, float my) = Fb(PointerState().X, PointerState().Y);
         foreach (((float x, float y, float w, float h) b, string label, SN.Vector4 col) in new[] {
             (yes, Hud("DeleteYes"), new SN.Vector4(0.75f, 0.2f, 0.12f, 0.95f)), (no, Hud("DeleteNo"), new SN.Vector4(0.25f, 0.25f, 0.28f, 0.95f)) })
         {

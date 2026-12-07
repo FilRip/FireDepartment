@@ -12,7 +12,7 @@ namespace OpenFD.MG;
 public sealed partial class OpenFDGame
 {
     /// <summary>Numéro de la livraison (openfdN) : mention du menu principal et titre de l'éditeur.</summary>
-    internal const string BuildNumber = "367";
+    internal const string BuildNumber = "371";
 
     private Settings _settings = new();
     private int _screen;          // 0 menu principal, 1 choix de la mission, 2 options, 3 pause, 4 sauvegardes, 9 choix du jeu
@@ -149,6 +149,7 @@ public sealed partial class OpenFDGame
     private void ApplySettings()
     {
         ApplyResolution();
+        TouchScreen.MouseFromTouch(!_settings.TouchScreen);
         if (_fontLang != _settings.Language)
         {
             _fontLang = _settings.Language;
@@ -310,6 +311,7 @@ public sealed partial class OpenFDGame
         ["GpReanimateFirefighter"] = "Autoriser la réanimation des pompiers", ["GpEnableHoses"] = "Activer la gestion des tuyaux",
         ["CameraFollow"] = "Suivi caméra", ["Preview"] = "Caméra aperçu (touche P)", ["FireParticles"] = "Feu en particules", ["TreeWind"] = "Arbres dans la brise",
         ["Nationality"] = "Nationalité des unités",
+        ["TabControls"] = "Commandes", ["TouchScreenOpt"] = "Utiliser l'écran tactile", ["ShowOrders"] = "Afficher les ordres en cours",
         ["Yes"] = "Oui", ["No"] = "Non", ["High"] = "Haute", ["Medium"] = "Moyenne", ["Low"] = "Basse",
         ["Auto"] = "Automatique (langue installée)", ["MissionNat"] = "Celle de la mission",
         ["USA"] = "États-Unis", ["France"] = "France", ["England"] = "Angleterre", ["Germany"] = "Allemagne", ["Ukraine"] = "Ukraine",
@@ -430,7 +432,7 @@ public sealed partial class OpenFDGame
         float ty = y + 14 * _scale;
         _ui.Text((_fbW - _ui.Measure(pa.ask)) / 2, ty, pa.ask, accent);
         _ui.Text((_fbW - _ui.Measure(keys)) / 2, ty + lh * 1.5f, keys, muted);
-        (float mx, float my) = Fb(Mouse.GetState().X, Mouse.GetState().Y);
+        (float mx, float my) = Fb(PointerState().X, PointerState().Y);
         foreach (((float x, float y, float w, float h) b, string label, SN.Vector4 col) in new[] {
             (yes, Hud("AskYes"), new SN.Vector4(0.75f, 0.2f, 0.12f, 0.95f)), (no, Hud("AskNo"), new SN.Vector4(0.25f, 0.25f, 0.28f, 0.95f)) })
         {
@@ -495,8 +497,9 @@ public sealed partial class OpenFDGame
         }
         List<Row> rows = Rows();
         ref int idx = ref (_screen == 0 ? ref _mainIndex : ref _screen == 3 ? ref _pauseIndex : ref _optIndex);
-        // clic droit : pas sur l'écran principal (il quitterait le jeu) ni dans la pause ou ses options
-        if (MenuBack(k, m, _screen != 0 && _screen != 3 && _optionsFrom != 3) || (_screen == 3 && Pressed(k, Keys.Space)))
+        // clic droit : pas sur l'écran principal (il quitterait le jeu) ni dans la pause ou ses options ; deux doigts : pas
+        // sur l'écran principal
+        if (MenuBack(k, m, _screen != 0 && _screen != 3 && _optionsFrom != 3, _screen != 0) || (_screen == 3 && Pressed(k, Keys.Space)))
         {
             if (_screen == 0)
                 Exit();
@@ -607,7 +610,7 @@ public sealed partial class OpenFDGame
         {
             _inGame = false;
             _audio?.PauseAll(false);
-            LoadMission(_mission, _difficulty);
+            StartBriefing(_mission, _difficulty, BriefingOf(_mission));   // le briefing repasse, puis la mission recommence
         })),
         new(L("&AbortMission", "Abandonner la mission"), null, true, _ => _pauseAsk = (Hud("AskAbortMission"), () =>
         {
@@ -637,10 +640,14 @@ public sealed partial class OpenFDGame
         }),
     };
 
-    private const int OptionTabCount = 4;
+    private const int OptionTabCount = 5;
+
+    /// <summary>Ordres en cours affichés en haut à droite : le réglage, sinon oui (non en mode tactile).</summary>
+    private bool ShowOrdersNow => _settings.ShowOrders ?? !_settings.TouchScreen;
+
 
     /// <summary>Noms des onglets des options, dans l'ordre de _optTab.</summary>
-    private string[] OptionTabNames() => new[] { O("TabSound"), O("TabGraphics"), O("TabGame"), O("TabGameplay") };
+    private string[] OptionTabNames() => new[] { O("TabSound"), O("TabGraphics"), O("TabGame"), O("TabGameplay"), O("TabControls") };
 
     /// <summary>
     /// Lignes pour placer la liste : les options gardent la place de leur onglet le plus long (titre et onglets ne bougent
@@ -771,6 +778,21 @@ public sealed partial class OpenFDGame
                 {
                     Gp.EnableHoses = !Gp.EnableHoses;
                     GameplayChanged();
+                }),
+                // affichage seulement (pas une règle du jeu) : gardé dans les réglages du joueur
+                new(O("ShowOrders"), YN(ShowOrdersNow), true, _ =>
+                {
+                    _settings.ShowOrders = !ShowOrdersNow;
+                    _settings.Save();
+                }),
+            },
+            // « Commandes » : écran tactile (grisé s'il n'y en a pas, sauf pour le décocher)
+            4 => new()
+            {
+                new(O("TouchScreenOpt"), YN(_settings.TouchScreen), TouchScreen.Available() || _settings.TouchScreen, _ =>
+                {
+                    _settings.TouchScreen = !_settings.TouchScreen;
+                    Changed();
                 }),
             },
             _ => new()
@@ -955,9 +977,10 @@ public sealed partial class OpenFDGame
             {
                 // réglage sur deux lignes (boutons étroits) : son nom, puis sa valeur
                 float ty1 = y + (lh - 2 * _ui.LineHeight) / 2 - 2 * _scale;
-                _ui.Text(lx + (lw - _ui.Measure(r.Label)) / 2, ty1, r.Label, txt);
+                // réglage impossible à changer (pas d'écran tactile…) : en gris
+                _ui.Text(lx + (lw - _ui.Measure(r.Label)) / 2, ty1, r.Label, r.Enabled ? txt : muted);
                 string v = $"< {r.Value} >";
-                _ui.Text(lx + (lw - _ui.Measure(v)) / 2, ty1 + _ui.LineHeight, v, new SN.Vector4(0.98f, 0.85f, 0.45f, 1));
+                _ui.Text(lx + (lw - _ui.Measure(v)) / 2, ty1 + _ui.LineHeight, v, r.Enabled ? new SN.Vector4(0.98f, 0.85f, 0.45f, 1) : muted);
             }
         }
         string help = _screen == 0 ? O("HelpMain") : _screen == 3 ? O("HelpPause") : O("HelpOptions");

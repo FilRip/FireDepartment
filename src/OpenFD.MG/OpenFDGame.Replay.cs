@@ -365,7 +365,7 @@ public sealed partial class OpenFDGame
         SN.Vector4 accent = new SN.Vector4(1f, 0.48f, 0.18f, 1);
         SN.Vector4 txt = new SN.Vector4(0.93f, 0.92f, 0.9f, 1);
         SN.Vector4 muted = new SN.Vector4(0.62f, 0.62f, 0.62f, 1);
-        (float mx, float my) = Fb(Mouse.GetState().X, Mouse.GetState().Y);
+        (float mx, float my) = Fb(PointerState().X, PointerState().Y);
         _ui.Begin();
         _ui.Rect(l.X, l.Y, l.W, l.H, new SN.Vector4(0.07f, 0.07f, 0.09f, 0.82f));
         // barre de progression

@@ -277,7 +277,7 @@ public sealed partial class OpenFDGame
     {
         if (_map || _session == null || _cineOn)
             return;
-        Microsoft.Xna.Framework.Input.MouseState ms = Microsoft.Xna.Framework.Input.Mouse.GetState();
+        Microsoft.Xna.Framework.Input.MouseState ms = PointerState();
         if ((ms.X < 0 || ms.Y < 0 || ms.X >= _winW || ms.Y >= _winH) && Environment.GetEnvironmentVariable("FD3_SURVOL_FEU") == null)
             return;
         // essai (captures) : FD3_SURVOL_FEU → le feu le plus proche du centre de la vue

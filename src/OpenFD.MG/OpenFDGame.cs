@@ -131,6 +131,9 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
             }
         };
         Window.TextInput += (_, e) => OnChar(e.Character);
+        // écran tactile : lu dans SDL (Touch.cs) ; en mode tactile, SDL ne change plus le doigt en souris
+        TouchScreen.Start();
+        TouchScreen.MouseFromTouch(!_settings.TouchScreen);
     }
 
     protected override void LoadContent()
@@ -200,7 +203,11 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
             if (StartScreen != 0)
                 OpenScreenOfGame(StartScreen);   // relancé sur l'autre jeu : son écran « Campagne » ou « Autres missions »
             else if (int.TryParse(Environment.GetEnvironmentVariable("FD3_ECRAN"), out int e0))
+            {
                 _screen = e0;
+                if (int.TryParse(Environment.GetEnvironmentVariable("FD3_ONGLET"), out int tab0))
+                    _optTab = Math.Clamp(tab0, 0, OptionTabCount - 1);   // essais : onglet des options
+            }
             if (TestMission != null)
                 StartTestMission(TestMission);
         }
@@ -389,7 +396,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     /// <summary>Chaque bouton de la souris enfoncé, partout (menus, briefing, partie) : le clic du jeu (UI_GAME_cLIC).</summary>
     private void ClickSound()
     {
-        MouseState m = Mouse.GetState();
+        MouseState m = PointerState();
         bool inside = m.X >= 0 && m.Y >= 0 && m.X < Window.ClientBounds.Width && m.Y < Window.ClientBounds.Height;
         bool pressed = (m.LeftButton == ButtonState.Pressed && _clickPrev.LeftButton == ButtonState.Released)
             || (m.RightButton == ButtonState.Pressed && _clickPrev.RightButton == ButtonState.Released)
@@ -419,6 +426,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
             base.Update(gameTime);
             return;
         }
+        TouchFrame(dt);   // écran tactile : doigts posés, déplacés, levés (OpenFDGame.Touch.cs)
         NetUpdate();
         NetTestHooks();
         UpdateMusic();
@@ -443,7 +451,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
             if (IsActive)
             {
                 KeyboardState mk = Keyboard.GetState();
-                MouseState mm = Mouse.GetState();
+                MouseState mm = PointerState();
                 ScreenInput(mk, mm);
                 _kPrev = mk;
                 _mPrev = mm;
@@ -3368,6 +3376,8 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     private void RenderHud()
     {
         RenderHudCore();
+        RenderPauseButton();   // mode tactile : icône « pause » en haut à droite
+        RenderRadial();        // mode tactile : cercle des actions possibles
         RenderNetHud();
         RenderReplayBar();
     }
@@ -3430,8 +3440,10 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         List<Civilian> civs = _session.Units.Civilians.Where(c => !c.Hidden).ToList();
         lines.Add((Hud("HudCivilians", civs.Count(c => c.State == CivilianState.Rescued), civs.Count, civs.Count(c => c.State == CivilianState.Unconscious)), txt));
         lines.Add((Hud("HudUnits", _session.Units.Active.Count, _sel.Count), txt));
-        foreach (Unit u in _sel.Take(6))
-            lines.Add(($"  {UnitLabel(u)} : {StatusShown(u.Status)}{UnitExtra(u)}", new SN.Vector4(0.45f, 0.75f, 1, 1)));
+        // ordres en cours des unités choisies (option « Afficher les ordres en cours »)
+        if (ShowOrdersNow)
+            foreach (Unit u in _sel.Take(6))
+                lines.Add(($"  {UnitLabel(u)} : {StatusShown(u.Status)}{UnitExtra(u)}", new SN.Vector4(0.45f, 0.75f, 1, 1)));
         if (_debugAi)
         {
             // commandes de débogage (seulement dans ce mode)
@@ -3456,6 +3468,8 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         float m = 12 * _scale, pad = 14 * _scale;
         float lh = _ui.LineHeight + 4 * _scale, w = lines.Max(l => _ui.Measure(l.s)) + 2 * pad, h = lines.Count * lh + 20 * _scale;
         float px0 = _fbW - w - m;   // en haut à droite (les objectifs sont à gauche)
+        if (PauseButtonShown)
+            px0 -= PauseButtonRect().w + m;   // mode tactile : l'icône « pause » prend le coin
         _ui.Rect(px0, m, w, h, panel);
         float y = m + 10 * _scale;
         foreach ((string? s, SN.Vector4 c) in lines)

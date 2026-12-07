@@ -234,7 +234,7 @@ public sealed partial class OpenFDGame
             DrawMenuBack();
         SN.Vector4 accent = new(1f, 0.48f, 0.18f, 1), text = new(0.93f, 0.92f, 0.9f, 1), muted = new(0.65f, 0.65f, 0.65f, 1);
         SN.Vector4 panel = new(0.05f, 0.05f, 0.07f, 0.82f);
-        (float mx, float my) = Fb(Mouse.GetState().X, Mouse.GetState().Y);
+        (float mx, float my) = Fb(PointerState().X, PointerState().Y);
 
         // flèches : première image au repos, deuxième au survol
         DrawSprite("BUT_PREVIOUS_CAMPAIGN.png", PrevArrowRect(), new Rectangle(0, 0, 48, 48), 48, Inside(PrevArrowRect(), mx, my) ? 1 : 0, _campaignIndex > 0, _edition.WhiteCampaignArrows);

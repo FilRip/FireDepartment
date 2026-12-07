@@ -22,6 +22,11 @@ public static class Display
         });
     }
 
+    /// <summary>Rien : appeler une fonction de Display installe la recherche de SDL2 (avant toute fonction de SDL2 d'ailleurs).</summary>
+    public static void Init()
+    {
+    }
+
     [DllImport("SDL2", CallingConvention = CallingConvention.Cdecl)] private static extern int SDL_GetWindowDisplayIndex(IntPtr window);
     [DllImport("SDL2", CallingConvention = CallingConvention.Cdecl)] private static extern int SDL_GetDisplayDPI(int index, out float ddpi, out float hdpi, out float vdpi);
     [DllImport("user32.dll")] private static extern uint GetDpiForSystem();

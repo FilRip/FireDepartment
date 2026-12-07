@@ -569,7 +569,7 @@ public sealed partial class OpenFDGame
             _iconExit = new Texture2D(GraphicsDevice, 32, 32);
             _iconExit.SetData(px);
         }
-        (float sx, float sy) = Fb(Mouse.GetState().X, Mouse.GetState().Y);
+        (float sx, float sy) = Fb(PointerState().X, PointerState().Y);
         bool over = sx >= ic.x && sx <= ic.x + ic.s && sy >= ic.y && sy <= ic.y + ic.s;
         _ui.Rect(ic.x - 4 * _scale, ic.y - 4 * _scale, ic.s + 8 * _scale, ic.s + 8 * _scale, over ? new SN.Vector4(0.85f, 0.35f, 0.1f, 0.9f) : new SN.Vector4(0.08f, 0.08f, 0.1f, 0.8f));
         if (icons != null)

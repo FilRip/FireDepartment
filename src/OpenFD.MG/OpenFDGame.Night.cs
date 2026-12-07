@@ -549,7 +549,7 @@ public partial class OpenFDGame
 
     private void DrawNightChoice()
     {
-        (float mx, float my) = Fb(Mouse.GetState().X, Mouse.GetState().Y);
+        (float mx, float my) = Fb(PointerState().X, PointerState().Y);
         string[] names = { O("NightNormal"), O("NightDark") };
         for (int i = 0; i < 2; i++)
         {

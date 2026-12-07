@@ -24,8 +24,10 @@ public sealed class Settings
     /// <summary>Réglages du jeu sans place dans le menu : modifiables à la main dans ce fichier.</summary>
     public GameplaySettings Gameplay { get; set; } = new();
     public string Textures { get; set; } = "high";  // high, med, low
-    public bool TreeWind { get; set; } = true;
-    public bool NightMode { get; set; }   // missions de jour jouées de nuit (choix « Normal / Nuit » de l'écran des missions, OpenFDGame.Night.cs)   // arbres qui bougent un peu, comme dans une petite brise (DrawTrees)
+    public bool TreeWind { get; set; } = true;   // arbres qui bougent un peu, comme dans une petite brise (DrawTrees)
+    public bool NightMode { get; set; }   // missions de jour jouées de nuit (choix « Normal / Nuit » de l'écran des missions, OpenFDGame.Night.cs)
+    public bool TouchScreen { get; set; }   // jouer avec l'écran tactile (onglet « Commandes », OpenFDGame.Touch.cs)
+    public bool? ShowOrders { get; set; }   // ordres en cours des unités choisies, en haut à droite ; vide : oui, sauf en mode tactile
     public bool FireParticles { get; set; } = true;   // feu en particules (OpenFDGame.FireParticles.cs) ; non : flammes en images posées
     public bool Preview { get; set; } = true;       // caméra aperçu : petite vue 3D de l'unité choisie, en bas à droite (touche P)
     public bool Shadows { get; set; } = true;       // ombres du soleil (au sol, et sur les objets et unités dans l'ombre du décor)

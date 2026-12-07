@@ -488,7 +488,7 @@ public sealed partial class OpenFDGame
         if (hovered != _tipUnit)
         {
             _tipUnit = hovered;
-            MouseState ms = Mouse.GetState();
+            MouseState ms = PointerState();
             (float mx, float my) = Fb(ms.X, ms.Y);
             _tipAt = new SN.Vector2(mx, my);
         }
@@ -520,7 +520,7 @@ public sealed partial class OpenFDGame
 
     private bool MouseOver(float x, float y, float w, float h)
     {
-        MouseState ms = Mouse.GetState();
+        MouseState ms = PointerState();
         (float mx, float my) = Fb(ms.X, ms.Y);
         return mx >= x && mx < x + w && my >= y && my < y + h;
     }
@@ -560,13 +560,15 @@ public sealed partial class OpenFDGame
     }
 
     /// <summary>Clic gauche sur le panneau : une image → cette unité seule (la caméra y va si elle était déjà choisie ;
-    /// Ctrl ou Maj : l'ajoute ou la retire) ; le cadre d'une équipe → toutes ses unités.</summary>
+    /// Ctrl ou Maj : l'ajoute ou la retire) ; le cadre d'une équipe → toutes ses unités, puis, cliqué encore, seulement
+    /// ses unités à pied.</summary>
     // dernier clic sur une image d'unité du panneau (pour reconnaître le double clic)
     private Unit? _panelClick;
     private float _panelClickAt;
     private const float DoubleClickTime = 0.4f;
 
-    private bool SelectionPanelPress(double x, double y)
+    /// <param name="add">Comme avec Maj : tactile, un autre doigt est posé (ajoute ou retire l'unité, ajoute l'équipe).</param>
+    private bool SelectionPanelPress(double x, double y, bool add = false)
     {
         if (SelectionPanelRect() is not { } pr)
             return false;
@@ -581,7 +583,7 @@ public sealed partial class OpenFDGame
             List<Unit> units = rows[ri].units;
             KeyboardState kb = Keyboard.GetState();
             // Maj ou Ctrl : plusieurs unités (ajoute ou retire celle-ci)
-            bool shift = kb.IsKeyDown(Keys.LeftShift) || kb.IsKeyDown(Keys.RightShift) || kb.IsKeyDown(Keys.LeftControl) || kb.IsKeyDown(Keys.RightControl);
+            bool shift = add || kb.IsKeyDown(Keys.LeftShift) || kb.IsKeyDown(Keys.RightShift) || kb.IsKeyDown(Keys.LeftControl) || kb.IsKeyDown(Keys.RightControl);
             if (sx >= pr.x && sx < pr.x + pr.tabW)
             {
                 // caserne aérienne : visée de la zone à arroser (OpenFDGame.AirSupport.cs)
@@ -596,7 +598,19 @@ public sealed partial class OpenFDGame
                 if (units.Count == 0)
                     return true;
                 if (!shift)
+                {
+                    // déjà toute l'équipe choisie : seulement ses unités à pied (encore un clic : toute l'équipe)
+                    List<Unit> all = units.Where(u => !u.Destroyed && !u.OnBoard && !u.Unconscious).ToList();
+                    List<Unit> foot = all.Where(u => !u.IsVehicle).ToList();
+                    bool onlyFoot = foot.Count > 0 && foot.Count < all.Count && _sel.SetEquals(all);
                     _sel.Clear();
+                    if (onlyFoot)
+                    {
+                        foreach (Unit u in foot)
+                            _sel.Add(u);
+                        return true;
+                    }
+                }
                 foreach (Unit u in units.Where(u => !u.Destroyed))
                     _sel.Add(u);
                 return true;

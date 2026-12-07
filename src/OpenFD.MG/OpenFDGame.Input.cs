@@ -22,13 +22,14 @@ public sealed partial class OpenFDGame
     /// Menus : revenir à l'écran précédent, avec Échap ou un clic droit (right : false là où le clic droit ne doit rien
     /// faire, l'écran principal, la pause et ce qui s'ouvre depuis elle).
     /// </summary>
-    private bool MenuBack(KeyboardState k, MouseState m, bool right = true) =>
-        Pressed(k, Keys.Escape) || (right && m.RightButton == ButtonState.Pressed && _mPrev.RightButton == ButtonState.Released);
+    /// <summary>Retour dans un menu : Échap, le clic droit (si right), ou deux doigts qui touchent l'écran ensemble (si touch).</summary>
+    private bool MenuBack(KeyboardState k, MouseState m, bool right = true, bool touch = true) =>
+        Pressed(k, Keys.Escape) || (right && m.RightButton == ButtonState.Pressed && _mPrev.RightButton == ButtonState.Released) || (touch && _touchBack);
 
     private void HandleInput(float dt)
     {
         KeyboardState k = Keyboard.GetState();
-        MouseState m = Mouse.GetState();
+        MouseState m = PointerState();
         _sel.RemoveWhere(u => u.OnBoard || u.Unconscious);   // pompiers montés dans un véhicule, ou tombés inconscients
         // replay : pause, vitesse, ±30 s, boutons et barre (OpenFDGame.Replay.cs) ; la souris sur son panneau ne va pas au jeu
         if (ReplayInput(k, m))
@@ -136,6 +137,13 @@ public sealed partial class OpenFDGame
         HandleArrows(k, dt);
         HandleHeight(k, dt);
         UpdateFollow(k, dt);
+        // écran tactile (OpenFDGame.Touch.cs) : tant qu'un doigt a la main, la souris ne fait rien
+        if (TouchGame())
+        {
+            _kPrev = k;
+            _mPrev = m;
+            return;
+        }
 
         // molette : zoom
         int wheel = m.ScrollWheelValue - _mPrev.ScrollWheelValue;
@@ -203,6 +211,13 @@ public sealed partial class OpenFDGame
             }
             else
                 Log("Débogage : pas de feu à cet endroit");
+        }
+        if (pressL && PauseButtonHit(m.X, m.Y))
+        {
+            OpenPause();   // icône « pause » du mode tactile, cliquée à la souris
+            _kPrev = k;
+            _mPrev = m;
+            return;
         }
         if (pressL && PreviewPress(m.X, m.Y, true))
             pressL = false;   // aperçu en bas à droite : la vue va sur l'unité
@@ -448,7 +463,7 @@ public sealed partial class OpenFDGame
         // comme la flèche de ce côté (en haut : en avant ; en bas : en arrière), même avec Ctrl enfoncé
         if (_settings.EdgeScroll && IsActive && !_dragL && !_dragM && !_dragR)
         {
-            MouseState ms = Mouse.GetState();
+            MouseState ms = PointerState();
             if (ms.X >= 0 && ms.Y >= 0 && ms.X < _winW && ms.Y < _winH)
             {
                 if (x == 0)
@@ -539,7 +554,7 @@ public sealed partial class OpenFDGame
     {
         if (!_dragL || !_moved)
             return null;
-        MouseState m = Mouse.GetState();
+        MouseState m = PointerState();
         (float ax, float ay) = Fb(Math.Min(_downX, m.X), Math.Min(_downY, m.Y));
         (float bx, float by) = Fb(Math.Max(_downX, m.X), Math.Max(_downY, m.Y));
         return (ax, ay, bx - ax, by - ay);
@@ -557,7 +572,8 @@ public sealed partial class OpenFDGame
     }
 
     private (float sx, float sy) Fb(double x, double y) => ((float)(x * _fbW / Math.Max(1, _winW)), (float)(y * _fbH / Math.Max(1, _winH)));
-    private float Tol(float px) => px * _scale;
+    // au doigt : des cibles plus larges qu'à la souris
+    private float Tol(float px) => px * _scale * (TouchActive ? 1.6f : 1f);
 
     // point du sol visé (plan z = 0)
     private SN.Vector2? Ground(double x, double y)
@@ -744,8 +760,7 @@ public sealed partial class OpenFDGame
         }
         Unit? veh = _sel.Any(u => !u.IsVehicle) ? VehicleAt(x, y) : null;
         // voiture civile : une unité à pied y monte (Ctrl + clic droit), puis on la conduit comme un véhicule de pompiers
-        KeyboardState carKeys = Keyboard.GetState();
-        bool carCtrl = carKeys.IsKeyDown(Keys.LeftControl) || carKeys.IsKeyDown(Keys.RightControl) || _fps != null;   // vue FPS : clic droit seul
+        bool carCtrl = CtrlHeld() || _fps != null;   // vue FPS : clic droit seul
         uint? car = carCtrl && veh == null && _sel.Any(u => !u.IsVehicle && !u.Unconscious && !u.OnBoard) ? CivilianCarAt(x, y) : null;
         if (car != null || (carCtrl && veh is { IsCivilianCar: true }))
         {
@@ -768,8 +783,7 @@ public sealed partial class OpenFDGame
         if (veh != null)
         {
             List<Unit> walkers = _sel.Where(u => !u.IsVehicle && !u.Unconscious).ToList();
-            KeyboardState kb = Keyboard.GetState();
-            if (kb.IsKeyDown(Keys.LeftControl) || kb.IsKeyDown(Keys.RightControl) || _fps != null)
+            if (CtrlHeld() || _fps != null)
             {
                 // Ctrl + clic droit (vue FPS : clic droit seul) : monter à bord
                 if (veh.Seats <= 0)
@@ -1043,8 +1057,7 @@ public sealed partial class OpenFDGame
     /// </summary>
     private (Unit medic, Unit? unit, Civilian? civilian)? CareTarget(double x, double y)
     {
-        KeyboardState k = Keyboard.GetState();
-        if (!k.IsKeyDown(Keys.LeftControl) && !k.IsKeyDown(Keys.RightControl))
+        if (!CtrlHeld())
             return null;
         List<Unit> medics = _sel.Where(UnitManager.CanTreat).ToList();
         if (medics.Count == 0)
@@ -1466,6 +1479,7 @@ public sealed partial class OpenFDGame
     private enum Cur { Syringe = 7, Grapple = 12, Normal = 0, Unit = 1, Use = 2, Heal = 3, Axe = 4, Move = 5, Target = 8, Rescue = 3, Forbidden = 13, Enter = 14, Water = 15, Ladder = 11, HosePick = 10, Bulldozer = 20, Extricate = 16 }
     private readonly Dictionary<Cur, MouseCursor> _cursors = new();
     private readonly List<Texture2D> _cursorTex = new();
+    private readonly Dictionary<Cur, Texture2D> _cursorImg = new();
     private Cur _cur = (Cur)(-1);
     private float _cursorScale;
 
@@ -1519,6 +1533,7 @@ public sealed partial class OpenFDGame
             t.Dispose();
         _cursors.Clear();
         _cursorTex.Clear();
+        _cursorImg.Clear();
         _cur = (Cur)(-1);
         foreach (Cur c in Enum.GetValues<Cur>())
         {
@@ -1529,6 +1544,7 @@ public sealed partial class OpenFDGame
                 tex.SetData(px);
                 _cursorTex.Add(tex);
                 _cursors[c] = MouseCursor.FromTexture2D(tex, 0, 0);
+                _cursorImg[c] = tex;   // aussi dessinés dans le cercle des actions du mode tactile
             }
             catch (Exception e) { Console.WriteLine("Curseur : " + e.Message); }
         }
@@ -1565,8 +1581,17 @@ public sealed partial class OpenFDGame
         _arrowShown = false;
         if (_cursors.Count == 0 || _session == null)
             return;
-        MouseState ms = Mouse.GetState();
-        double x = ms.X, y = ms.Y;
+        MouseState ms = PointerState();
+        Cur want = CursorAt(ms.X, ms.Y);
+        if (want == _cur)
+            return;
+        _cur = want;
+        try { Mouse.SetCursor(_cursors.TryGetValue(want, out MouseCursor? c) ? c : MouseCursor.Arrow); } catch { }
+    }
+
+    /// <summary>Ce que ferait un clic droit en ce point de la fenêtre (son curseur), d'après les unités choisies et Ctrl.</summary>
+    private Cur CursorAt(double x, double y)
+    {
         List<Unit> walkers = _sel.Where(u => !u.IsVehicle).ToList();
         Cur want = Cur.Normal;
         walkers = walkers.Where(u => !u.Unconscious).ToList();
@@ -1596,10 +1621,10 @@ public sealed partial class OpenFDGame
             want = Cur.Heal;   // pompier ou médecin inconscient : le ranimer
         else if (CivilianAt(x, y) is { } civ)
             want = civ.State == CivilianState.Unconscious && walkers.Any(u => u.CanHeal) ? Cur.Heal : Cur.Rescue;   // inconscient : le médecin le soigne, un pompier le porte
-        else if ((Keyboard.GetState().IsKeyDown(Keys.LeftControl) || Keyboard.GetState().IsKeyDown(Keys.RightControl)) && walkers.Any(u => !u.OnBoard && !u.IsCarrying) && CivilianCarAt(x, y) != null)
+        else if (CtrlHeld() && walkers.Any(u => !u.OnBoard && !u.IsCarrying) && CivilianCarAt(x, y) != null)
             want = Cur.Enter;   // Ctrl : véhicule civil pas encore pris (CivilianCars.cs) : un pompier y monte
         else if (VehicleAt(x, y) is { } v)
-            want = (ms.X >= 0 && (Keyboard.GetState().IsKeyDown(Keys.LeftControl) || Keyboard.GetState().IsKeyDown(Keys.RightControl))) ? (v.Seats > 0 ? Cur.Enter : Cur.Forbidden)
+            want = CtrlHeld() ? (v.Seats > 0 ? Cur.Enter : Cur.Forbidden)
                 : v.IsAmbulance ? Cur.Heal   // ambulance : soins (Ctrl : y monter)
                 : v.ResupplyPower > 0 && walkers.Any(u => u.Nozzle != null) ? Cur.Water : Cur.Move;
         else if (HoseEndAt(x, y) != null && walkers.Any(u => UnitManager.NeedsHose(u) && u.Hose == null))
@@ -1624,9 +1649,6 @@ public sealed partial class OpenFDGame
             want = walkers.Any(u => u.Nozzle != null) ? Cur.Target : Cur.Forbidden;
         else if (UnitAt(x, y) != null)
             want = Cur.Unit;
-        if (want == _cur)
-            return;
-        _cur = want;
-        try { Mouse.SetCursor(_cursors.TryGetValue(want, out MouseCursor? c) ? c : MouseCursor.Arrow); } catch { }
+        return want;
     }
 }

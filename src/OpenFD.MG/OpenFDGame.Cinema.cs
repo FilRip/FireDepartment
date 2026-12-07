@@ -235,7 +235,7 @@ public sealed partial class OpenFDGame
         if (!_cineOn || _replay != null)
             return false;   // replay : la cinématique est passée (ou non) comme dans la partie revue
         // essai (captures) : FD3_SANS_CINE passe chaque cinématique, comme Échap
-        if (Pressed(k, Keys.Escape) || Pressed(k, Keys.Enter) || Pressed(k, Keys.Space) || Environment.GetEnvironmentVariable("FD3_SANS_CINE") != null)
+        if (Pressed(k, Keys.Escape) || Pressed(k, Keys.Enter) || Pressed(k, Keys.Space) || _doubleTap || Environment.GetEnvironmentVariable("FD3_SANS_CINE") != null)
         {
             // en réseau : seul le serveur passe la cinématique, au même pas chez tous
             if (_netGame && _net != null)
@@ -327,7 +327,7 @@ public sealed partial class OpenFDGame
         DrawMissionVideo(bar);
         if (_cineOn && bar > 0.5f)
         {
-            const string hint = "Échap : passer";
+            string hint = TouchOn ? "Toucher deux fois : passer" : "Échap : passer";
             _ui.Text(_fbW - _ui.Measure(hint) - 16 * _scale, (bar - _ui.LineHeight) / 2, hint, new SN.Vector4(0.6f, 0.6f, 0.6f, _cineBars));
         }
         _ui.End();

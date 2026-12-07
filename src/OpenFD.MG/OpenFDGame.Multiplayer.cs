@@ -608,7 +608,7 @@ public sealed partial class OpenFDGame
 
     private void Button((float x, float y, float w, float h) r, string label, bool enabled = true, bool primary = false)
     {
-        (float mx, float my) = Fb(Mouse.GetState().X, Mouse.GetState().Y);
+        (float mx, float my) = Fb(PointerState().X, PointerState().Y);
         bool hover = enabled && Inside(r, mx, my);
         SN.Vector4 bg = !enabled ? new SN.Vector4(0.12f, 0.12f, 0.14f, 0.7f)
             : primary ? (hover ? new SN.Vector4(0.95f, 0.45f, 0.15f, 1) : new SN.Vector4(0.85f, 0.35f, 0.1f, 0.95f))
