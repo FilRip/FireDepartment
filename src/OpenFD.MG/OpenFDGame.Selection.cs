@@ -413,7 +413,8 @@ public sealed partial class OpenFDGame
             }
             // souris sur le cadre d'une caserne pas encore là (à choisir, en route ou pas encore accordée) : aperçu de ses
             // unités à droite
-            if ((choosable || !here) && (MouseOver(x, y, pr.tabW, pr.iconH) || Environment.GetEnvironmentVariable("FD3_APERCU") == team))
+            // (manette : le cadre rouge sur cette caserne)
+            if ((choosable || !here) && (MouseOver(x, y, pr.tabW, pr.iconH) || (PadShown && _padTeam == ri) || Environment.GetEnvironmentVariable("FD3_APERCU") == team))
                 DrawTeamPreview(team, x + pr.tabW + gap, y, pr);
             x += pr.tabW + gap;
             if (units.Count > 0)

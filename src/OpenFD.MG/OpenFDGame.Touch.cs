@@ -51,7 +51,11 @@ public sealed partial class OpenFDGame
     private const double LongPress = 1.0;            // appui long : une seconde
     private const float RadialRange = 200;           // appui long : actions à 2 m autour du doigt
 
-    private bool TouchOn => (_settings.TouchScreen || Environment.GetEnvironmentVariable("FD3_TOUCHER") != null) && !EditorMode;
+    private bool TouchOn => ((_settings.TouchScreen && TouchAvailable) || Environment.GetEnvironmentVariable("FD3_TOUCHER") != null) && !EditorMode;
+
+    /// <summary>Un écran tactile est là (demandé une fois au système).</summary>
+    private static bool TouchAvailable => _touchAvailable ??= TouchScreen.Available();
+    private static bool? _touchAvailable;
 
     /// <summary>Le tactile a la main : un doigt est posé, ou s'est levé il y a moins d'une demi-seconde.</summary>
     private bool TouchActive => TouchOn && (_fingers.Count > 0 || _touchClock - _touchLast < 0.5);
@@ -234,6 +238,11 @@ public sealed partial class OpenFDGame
             OpenPause();
             return;
         }
+        if (MuteIconHit(x, y))
+        {
+            ToggleMute();   // haut-parleur barré : le son revient
+            return;
+        }
         // panneaux du jeu, comme un clic gauche (barre des unités : avec un autre doigt posé, comme avec Maj)
         if (PreviewPress((int)x, (int)y, true) || SelectionPanelPress(x, y, others) || ObjButtonPress(x, y) || ObjectivePress(x, y) || SenseButtonPress(x, y) || ExitIconHit(x, y))
             return;
@@ -300,6 +309,16 @@ public sealed partial class OpenFDGame
     /// </summary>
     private void OpenRadialAround(float x, float y)
     {
+        List<RadialItem> items = RadialItemsAround(x, y);
+        if (items.Count == 0)
+            return;   // rien à faire autour du doigt
+        (float cx, float cy) = Fb(x, y);
+        _radial = (cx, cy, items, _touchClock);
+    }
+
+    /// <summary>Actions possibles à 2 m (au sol) autour de ce point de la fenêtre, la plus proche d'abord.</summary>
+    private List<RadialItem> RadialItemsAround(float x, float y)
+    {
         (float cx, float cy) = Fb(x, y);
         float r = 60 * _scale;
         if (Ground(x, y) is { } g)
@@ -332,11 +351,8 @@ public sealed partial class OpenFDGame
                 }
             }
         // la même icône avec et sans Ctrl : celle sans Ctrl suffit
-        List<RadialItem> items = best.Where(kv => !(kv.Key.Item2 && best.ContainsKey((kv.Key.Item1, false))))
+        return best.Where(kv => !(kv.Key.Item2 && best.ContainsKey((kv.Key.Item1, false))))
             .OrderBy(kv => kv.Value.d).Select(kv => new RadialItem(kv.Key.Item1, kv.Key.Item2, kv.Value.x, kv.Value.y, null)).ToList();
-        if (items.Count == 0)
-            return;   // rien à faire autour du doigt
-        _radial = (cx, cy, items, _touchClock);
     }
 
     /// <summary>Véhicule touché, des pompiers choisis : ses ordres (aller y remplir l'eau, monter à bord…) et le choisir lui.</summary>
@@ -381,22 +397,29 @@ public sealed partial class OpenFDGame
         {
             if (SN.Vector2.Distance(new SN.Vector2(ix, iy), new SN.Vector2(fx, fy)) > iconR * 1.25f)
                 continue;
-            if (item.Choose is { } u)
-            {
-                _sel.Clear();
-                _sel.Add(u);
-                return;
-            }
-            _touchCtrl = item.Ctrl;
-            try
-            {
-                CommandWithFeedback(item.X, item.Y);
-            }
-            finally
-            {
-                _touchCtrl = false;
-            }
+            RadialDo(item, false);
             return;
+        }
+    }
+
+    /// <summary>Une action du cercle : l'ordre, ou choisir l'unité (seule, ou ajoutée au choix si add).</summary>
+    private void RadialDo(RadialItem item, bool add)
+    {
+        if (item.Choose is { } u)
+        {
+            if (!add)
+                _sel.Clear();
+            _sel.Add(u);
+            return;
+        }
+        _touchCtrl = item.Ctrl;
+        try
+        {
+            CommandWithFeedback(item.X, item.Y);
+        }
+        finally
+        {
+            _touchCtrl = false;
         }
     }
 
@@ -415,11 +438,14 @@ public sealed partial class OpenFDGame
         List<(RadialItem item, float x, float y)> layout = RadialLayout(out float iconR);
         float grow = (float)Math.Clamp((_touchClock - r.opened) / 0.12, 0.3, 1);   // ouverture rapide
         _ui.Begin();
-        foreach ((RadialItem item, float x, float y) in layout)
+        for (int i = 0; i < layout.Count; i++)
         {
-            float ix = r.cx + (x - r.cx) * grow, iy = r.cy + (y - r.cy) * grow, rr = iconR;
+            (RadialItem item, float x, float y) = layout[i];
+            // manette : l'ordre choisi au stick, plus grand et cerclé de jaune
+            bool picked = _padActive && i == _padPick;
+            float ix = r.cx + (x - r.cx) * grow, iy = r.cy + (y - r.cy) * grow, rr = picked ? iconR * 1.2f : iconR;
             _ui.Rect(ix - rr, iy - rr, rr * 2, rr * 2, new SN.Vector4(0.08f, 0.08f, 0.1f, 0.88f));
-            _ui.Frame(ix - rr, iy - rr, rr * 2, rr * 2, new SN.Vector4(1f, 0.48f, 0.18f, 1), MathF.Max(1, 2 * _scale));
+            _ui.Frame(ix - rr, iy - rr, rr * 2, rr * 2, picked ? new SN.Vector4(1f, 0.9f, 0.2f, 1) : new SN.Vector4(1f, 0.48f, 0.18f, 1), MathF.Max(1, (picked ? 3 : 2) * _scale));
             if (_cursorImg.TryGetValue(item.Icon, out Texture2D? tex))
                 _ui.Image(tex, ix - rr * 0.75f, iy - rr * 0.75f, rr * 1.5f, rr * 1.5f, SN.Vector4.One);
             string label = Hud(RadialKey(item.Icon));
@@ -462,6 +488,50 @@ public sealed partial class OpenFDGame
         SN.Vector4 c = new SN.Vector4(0.93f, 0.92f, 0.9f, 1);
         _ui.Rect(x + w / 2 - bw * 1.35f, y + (h - ih) / 2, bw, ih, c);
         _ui.Rect(x + w / 2 + bw * 0.35f, y + (h - ih) / 2, bw, ih, c);
+        _ui.End();
+    }
+
+    // ---- son coupé (touche S) : un haut-parleur barré en haut à droite, sous l'icône « pause » s'il y en a une ; le
+    // toucher (ou le cliquer) remet le son ----
+
+    private bool MuteIconShown => _muted && _session != null && !_menu && !_ended;
+
+    private (float x, float y, float w, float h) MuteIconRect()
+    {
+        float s = 48 * _scale, m = 12 * _scale;
+        float y = PauseButtonShown ? m + s + 8 * _scale : m;
+        return (_fbW - s - m, y, s, s);
+    }
+
+    private bool MuteIconHit(double x, double y)
+    {
+        if (!MuteIconShown)
+            return false;
+        (float fx, float fy) = Fb(x, y);
+        return Inside(MuteIconRect(), fx, fy);
+    }
+
+    private void RenderMuteIcon()
+    {
+        if (!MuteIconShown)
+            return;
+        (float x, float y, float w, float h) = MuteIconRect();
+        _ui.Begin();
+        _ui.Rect(x, y, w, h, new SN.Vector4(0.09f, 0.09f, 0.11f, 0.88f));
+        _ui.Frame(x, y, w, h, new SN.Vector4(0.45f, 0.45f, 0.48f, 1), MathF.Max(1, _scale));
+        SN.Vector4 c = new SN.Vector4(0.93f, 0.92f, 0.9f, 1);
+        // haut-parleur : le boîtier, puis le pavillon qui s'ouvre vers la droite (colonnes de plus en plus hautes)
+        _ui.Rect(x + w * 0.2f, y + h * 0.38f, w * 0.14f, h * 0.24f, c);
+        float x1 = x + w * 0.34f, x2 = x + w * 0.6f, step = MathF.Max(1, _scale);
+        for (float cx = x1; cx < x2; cx += step)
+        {
+            float k = (cx - x1) / (x2 - x1), half = h * (0.12f + 0.2f * k);
+            _ui.Rect(cx, y + h / 2 - half, step, half * 2, c);
+        }
+        // barré : un trait rouge (liseré sombre dessous)
+        float ax = x + w * 0.16f, ay = y + h * 0.84f, bx = x + w * 0.84f, by = y + h * 0.16f;
+        _ui.Line(ax, ay, bx, by, new SN.Vector4(0, 0, 0, 0.8f), 6 * _scale);
+        _ui.Line(ax, ay, bx, by, new SN.Vector4(0.95f, 0.2f, 0.15f, 1), 3.5f * _scale);
         _ui.End();
     }
 

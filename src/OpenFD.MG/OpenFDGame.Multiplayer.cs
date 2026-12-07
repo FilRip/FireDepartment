@@ -609,12 +609,15 @@ public sealed partial class OpenFDGame
     private void Button((float x, float y, float w, float h) r, string label, bool enabled = true, bool primary = false)
     {
         (float mx, float my) = Fb(PointerState().X, PointerState().Y);
-        bool hover = enabled && Inside(r, mx, my);
+        bool padFocus = _padBtnRect is { } pf && pf == r;   // manette : le bouton visé
+        bool hover = enabled && (Inside(r, mx, my) || padFocus);
         SN.Vector4 bg = !enabled ? new SN.Vector4(0.12f, 0.12f, 0.14f, 0.7f)
             : primary ? (hover ? new SN.Vector4(0.95f, 0.45f, 0.15f, 1) : new SN.Vector4(0.85f, 0.35f, 0.1f, 0.95f))
             : hover ? new SN.Vector4(0.24f, 0.24f, 0.28f, 0.95f) : new SN.Vector4(0.12f, 0.12f, 0.15f, 0.92f);
         _ui.Rect(r.x, r.y, r.w, r.h, bg);
         _ui.Frame(r.x, r.y, r.w, r.h, new SN.Vector4(1, 1, 1, enabled ? 0.25f : 0.1f), MathF.Max(1, _scale));
+        if (padFocus)
+            _ui.Frame(r.x - 2 * _scale, r.y - 2 * _scale, r.w + 4 * _scale, r.h + 4 * _scale, new SN.Vector4(1f, 0.88f, 0.2f, 1), MathF.Max(2, 3 * _scale));
         SN.Vector4 tc = enabled ? new SN.Vector4(0.95f, 0.94f, 0.92f, 1) : new SN.Vector4(0.5f, 0.5f, 0.5f, 1);
         _ui.Text(r.x + (r.w - _ui.Measure(label)) / 2, r.y + (r.h - _ui.LineHeight) / 2, label, tc);
     }
@@ -788,6 +791,10 @@ public sealed partial class OpenFDGame
             Button((dx + 20 * _scale, dy + dh - 20 * _scale - BtnH, 180 * _scale, BtnH), L("&Back", "Retour"));
             Button((dx + dw - 20 * _scale - 180 * _scale, dy + dh - 20 * _scale - BtnH, 180 * _scale, BtnH), L("&Join", "Rejoindre"), _ipText.Trim().Length > 0 && _net == null, true);
         }
+        // manette : Start pour changer le pseudo, et le clavier visuel quand il est ouvert
+        if (_padActive && !_padKbd && !_ipDialog)
+            _ui.Text(fx + fw + 14 * _scale, fy + (fh - _ui.LineHeight) / 2, Hud("PadNameHint"), new SN.Vector4(0.65f, 0.65f, 0.68f, 1));
+        DrawPadKeyboard();
         NetNote();
         _ui.End();
     }
@@ -858,6 +865,25 @@ public sealed partial class OpenFDGame
                 _menuDiff = i;
                 changed = true;
             }
+        // gauche / droite (flèches, manette) : la difficulté
+        if (Pressed(k, Keys.Left) && _menuDiff > 0)
+        {
+            _menuDiff--;
+            changed = true;
+        }
+        if (Pressed(k, Keys.Right) && _menuDiff < 2)
+        {
+            _menuDiff++;
+            changed = true;
+        }
+        // N (X de la manette) : normal / nuit
+        if (Pressed(k, Keys.N))
+        {
+            n.Night = !n.Night;
+            _settings.NightMode = n.Night;
+            _settings.Save();
+            changed = true;
+        }
         // « Normal / Nuit » sous la liste : choisi par le serveur pour tous les joueurs (gardé aussi dans ses réglages)
         for (int i = 0; i < 2; i++)
             if (Clicked(m, NetNightRect(i)) && n.Night != (i == 1))

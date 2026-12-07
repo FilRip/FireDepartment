@@ -188,7 +188,8 @@ public sealed partial class OpenFDGame
     private BasicEffect? _ringFx;
     private void RenderSelectionRings(Matrix viewProj)
     {
-        if (_map || _session == null || _cineOn || _sel.Count == 0)
+        SN.Vector3? selector = PadSelectorGround();   // manette : le sélecteur, au centre de l'écran
+        if (_map || _session == null || _cineOn || (_sel.Count == 0 && selector == null))
             return;
         _ringFx ??= new BasicEffect(GraphicsDevice) { LightingEnabled = false, VertexColorEnabled = true, TextureEnabled = false };
         _ringFx.World = Matrix.Identity;
@@ -196,10 +197,12 @@ public sealed partial class OpenFDGame
         _ringFx.Projection = viewProj;
         const int N = 48;
         List<VertexPositionColor> v = new List<VertexPositionColor>();
-        foreach (Unit u in _sel.Where(u => !u.OnBoard && !u.Hidden))
+        List<(SN.Vector3 c, float r)> rings = _sel.Where(u => !u.OnBoard && !u.Hidden)
+            .Select(u => (new SN.Vector3(u.Position.X, u.Position.Y, u.Position.Z + 8), u.IsVehicle ? VehicleRingRadius(u.Model) : 75f)).ToList();
+        if (selector is { } sp)
+            rings.Add((sp, 90f));
+        foreach ((SN.Vector3 c, float r) in rings)
         {
-            float r = u.IsVehicle ? VehicleRingRadius(u.Model) : 75;
-            SN.Vector3 c = new SN.Vector3(u.Position.X, u.Position.Y, u.Position.Z + 8);
             // épaisseur : environ 2,5 pixels à l'écran, quel que soit le zoom (liseré sombre de 1,5 pixel de chaque côté)
             if (Project(c) is not { } pc || Project(c + new SN.Vector3(100, 0, 0)) is not { } pa || Project(c + new SN.Vector3(0, 100, 0)) is not { } pb)
                 continue;

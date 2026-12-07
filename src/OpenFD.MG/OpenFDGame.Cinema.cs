@@ -327,7 +327,7 @@ public sealed partial class OpenFDGame
         DrawMissionVideo(bar);
         if (_cineOn && bar > 0.5f)
         {
-            string hint = TouchOn ? "Toucher deux fois : passer" : "Échap : passer";
+            string hint = _padActive ? "Start : passer" : TouchOn ? "Toucher deux fois : passer" : "Échap : passer";
             _ui.Text(_fbW - _ui.Measure(hint) - 16 * _scale, (bar - _ui.LineHeight) / 2, hint, new SN.Vector4(0.6f, 0.6f, 0.6f, _cineBars));
         }
         _ui.End();

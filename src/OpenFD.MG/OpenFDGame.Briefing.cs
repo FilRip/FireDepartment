@@ -304,13 +304,13 @@ public sealed partial class OpenFDGame
     {
         if (_briefWaiting)
         {
-            _kPrev = Keyboard.GetState();
+            _kPrev = KeyState();
             _mPrev = PointerState();
             return true;
         }
         if (_briefing == null)
             return false;
-        KeyboardState k = Keyboard.GetState();
+        KeyboardState k = KeyState();
         // en réseau, seul le serveur passe le briefing
         bool skip = IsActive && (Pressed(k, Keys.Escape) || _doubleTap) && (_net == null || _net.IsServer || _net.State != OpenFD.Multiplayer.NetState.Briefing);
         _kPrev = k;
@@ -385,7 +385,7 @@ public sealed partial class OpenFDGame
                 y += lh;
             }
         }
-        string hint = _net != null && !_net.IsServer && _net.State == OpenFD.Multiplayer.NetState.Briefing ? "Le serveur lance la mission" : TouchOn ? "Toucher deux fois : passer" : "Échap : passer";
+        string hint = _net != null && !_net.IsServer && _net.State == OpenFD.Multiplayer.NetState.Briefing ? "Le serveur lance la mission" : _padActive ? "Start : passer" : TouchOn ? "Toucher deux fois : passer" : "Échap : passer";
         _ui.Text(videoW - _ui.Measure(hint) - 16 * _scale, 12 * _scale, hint, new SN.Vector4(0.6f, 0.6f, 0.6f, 1));
         _ui.End();
     }

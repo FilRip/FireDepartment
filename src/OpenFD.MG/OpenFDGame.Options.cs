@@ -12,7 +12,7 @@ namespace OpenFD.MG;
 public sealed partial class OpenFDGame
 {
     /// <summary>Numéro de la livraison (openfdN) : mention du menu principal et titre de l'éditeur.</summary>
-    internal const string BuildNumber = "371";
+    internal const string BuildNumber = "375";
 
     private Settings _settings = new();
     private int _screen;          // 0 menu principal, 1 choix de la mission, 2 options, 3 pause, 4 sauvegardes, 9 choix du jeu
@@ -149,7 +149,7 @@ public sealed partial class OpenFDGame
     private void ApplySettings()
     {
         ApplyResolution();
-        TouchScreen.MouseFromTouch(!_settings.TouchScreen);
+        TouchScreen.MouseFromTouch(!(_settings.TouchScreen && TouchAvailable));
         if (_fontLang != _settings.Language)
         {
             _fontLang = _settings.Language;
@@ -311,7 +311,7 @@ public sealed partial class OpenFDGame
         ["GpReanimateFirefighter"] = "Autoriser la réanimation des pompiers", ["GpEnableHoses"] = "Activer la gestion des tuyaux",
         ["CameraFollow"] = "Suivi caméra", ["Preview"] = "Caméra aperçu (touche P)", ["FireParticles"] = "Feu en particules", ["TreeWind"] = "Arbres dans la brise",
         ["Nationality"] = "Nationalité des unités",
-        ["TabControls"] = "Commandes", ["TouchScreenOpt"] = "Utiliser l'écran tactile", ["ShowOrders"] = "Afficher les ordres en cours",
+        ["TabControls"] = "Commandes", ["TouchScreenOpt"] = "Utiliser l'écran tactile", ["GamepadOpt"] = "Utiliser la manette", ["ShowOrders"] = "Afficher les ordres en cours",
         ["Yes"] = "Oui", ["No"] = "Non", ["High"] = "Haute", ["Medium"] = "Moyenne", ["Low"] = "Basse",
         ["Auto"] = "Automatique (langue installée)", ["MissionNat"] = "Celle de la mission",
         ["USA"] = "États-Unis", ["France"] = "France", ["England"] = "Angleterre", ["Germany"] = "Allemagne", ["Ukraine"] = "Ukraine",
@@ -643,7 +643,7 @@ public sealed partial class OpenFDGame
     private const int OptionTabCount = 5;
 
     /// <summary>Ordres en cours affichés en haut à droite : le réglage, sinon oui (non en mode tactile).</summary>
-    private bool ShowOrdersNow => _settings.ShowOrders ?? !_settings.TouchScreen;
+    private bool ShowOrdersNow => _settings.ShowOrders ?? !(_settings.TouchScreen && TouchAvailable);
 
 
     /// <summary>Noms des onglets des options, dans l'ordre de _optTab.</summary>
@@ -786,12 +786,17 @@ public sealed partial class OpenFDGame
                     _settings.Save();
                 }),
             },
-            // « Commandes » : écran tactile (grisé s'il n'y en a pas, sauf pour le décocher)
+            // « Commandes » : écran tactile (grisé, à « Non », s'il n'y en a pas), manette
             4 => new()
             {
-                new(O("TouchScreenOpt"), YN(_settings.TouchScreen), TouchScreen.Available() || _settings.TouchScreen, _ =>
+                new(O("TouchScreenOpt"), YN(_settings.TouchScreen && TouchAvailable), TouchAvailable, _ =>
                 {
                     _settings.TouchScreen = !_settings.TouchScreen;
+                    Changed();
+                }),
+                new(O("GamepadOpt"), YN(_settings.Gamepad), true, _ =>
+                {
+                    _settings.Gamepad = !_settings.Gamepad;
                     Changed();
                 }),
             },

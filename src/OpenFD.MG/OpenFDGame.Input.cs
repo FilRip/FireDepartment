@@ -28,7 +28,7 @@ public sealed partial class OpenFDGame
 
     private void HandleInput(float dt)
     {
-        KeyboardState k = Keyboard.GetState();
+        KeyboardState k = KeyState();
         MouseState m = PointerState();
         _sel.RemoveWhere(u => u.OnBoard || u.Unconscious);   // pompiers montés dans un véhicule, ou tombés inconscients
         // replay : pause, vitesse, ±30 s, boutons et barre (OpenFDGame.Replay.cs) ; la souris sur son panneau ne va pas au jeu
@@ -144,6 +144,13 @@ public sealed partial class OpenFDGame
             _mPrev = m;
             return;
         }
+        // manette (OpenFDGame.Gamepad.cs) : tant qu'elle a la main, la souris ne fait rien
+        if (PadGame(dt))
+        {
+            _kPrev = k;
+            _mPrev = m;
+            return;
+        }
 
         // molette : zoom
         int wheel = m.ScrollWheelValue - _mPrev.ScrollWheelValue;
@@ -218,6 +225,11 @@ public sealed partial class OpenFDGame
             _kPrev = k;
             _mPrev = m;
             return;
+        }
+        if (pressL && MuteIconHit(m.X, m.Y))
+        {
+            ToggleMute();   // haut-parleur barré, cliqué : le son revient
+            pressL = false;
         }
         if (pressL && PreviewPress(m.X, m.Y, true))
             pressL = false;   // aperçu en bas à droite : la vue va sur l'unité
@@ -461,7 +473,7 @@ public sealed partial class OpenFDGame
         float y = (k.IsKeyDown(Keys.Up) ? 1 : 0) - (k.IsKeyDown(Keys.Down) ? 1 : 0);
         // option « déplacer la caméra par la souris aux limites de l'écran » : la souris tout au bord de la fenêtre agit
         // comme la flèche de ce côté (en haut : en avant ; en bas : en arrière), même avec Ctrl enfoncé
-        if (_settings.EdgeScroll && IsActive && !_dragL && !_dragM && !_dragR)
+        if (_settings.EdgeScroll && IsActive && !_dragL && !_dragM && !_dragR && !_padActive)
         {
             MouseState ms = PointerState();
             if (ms.X >= 0 && ms.Y >= 0 && ms.X < _winW && ms.Y < _winH)

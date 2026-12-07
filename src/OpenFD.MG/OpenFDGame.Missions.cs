@@ -158,8 +158,11 @@ public sealed partial class OpenFDGame
             float y = ly + i * lh;
             if (mx < lx || mx > lx + lw || my < y || my > y + lh)
                 continue;
-            _menuIndex = i;
-            if (m.LeftButton == ButtonState.Pressed && _mPrev.LeftButton == ButtonState.Released)
+            bool clickL = m.LeftButton == ButtonState.Pressed && _mPrev.LeftButton == ButtonState.Released;
+            // la souris qui bouge (ou clique) choisit la ligne : immobile, elle laisse le clavier et la manette choisir
+            if (m.X != _mPrev.X || m.Y != _mPrev.Y || clickL)
+                _menuIndex = i;
+            if (clickL)
                 go = true;
         }
         if (go && _missions.Count > 0)

@@ -76,13 +76,13 @@ public partial class OpenFDGame
             return;
         UnitManager um = _session.Units;
         if (_fps == null)
-            IsMouseVisible = !_airTargeting;   // vue FPS : le curseur est géré par FpsInput
+            IsMouseVisible = !_airTargeting && !_padHidMouse;   // vue FPS : le curseur est géré par FpsInput ; manette : caché
         SN.Vector2? at = null;
         float alpha = 1;
         if (_airTargeting)
         {
             MouseState ms = PointerState();
-            at = Ground(ms.X, ms.Y);
+            at = _padActive ? Ground(_winW / 2f, _winH / 2f) : Ground(ms.X, ms.Y);   // manette : au sélecteur
         }
         else if (um.Strike is { Dropped: false } st)
         {

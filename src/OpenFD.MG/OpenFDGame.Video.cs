@@ -145,7 +145,7 @@ public sealed partial class OpenFDGame
         }
         if (_intro == null)
             return false;
-        KeyboardState k = Keyboard.GetState();
+        KeyboardState k = KeyState();
         MouseState m = PointerState();
         bool skip = IsActive && (Pressed(k, Keys.Escape) || Pressed(k, Keys.Enter) || Pressed(k, Keys.Space)
             || (m.LeftButton == ButtonState.Pressed && _mPrev.LeftButton == ButtonState.Released));

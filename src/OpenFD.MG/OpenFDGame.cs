@@ -133,7 +133,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         Window.TextInput += (_, e) => OnChar(e.Character);
         // écran tactile : lu dans SDL (Touch.cs) ; en mode tactile, SDL ne change plus le doigt en souris
         TouchScreen.Start();
-        TouchScreen.MouseFromTouch(!_settings.TouchScreen);
+        TouchScreen.MouseFromTouch(!(_settings.TouchScreen && TouchAvailable));
     }
 
     protected override void LoadContent()
@@ -427,6 +427,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
             return;
         }
         TouchFrame(dt);   // écran tactile : doigts posés, déplacés, levés (OpenFDGame.Touch.cs)
+        PadFrame(dt);     // manette : boutons, sticks, et qui a la main (OpenFDGame.Gamepad.cs)
         NetUpdate();
         NetTestHooks();
         UpdateMusic();
@@ -450,7 +451,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
                 StopMenuVideo();
             if (IsActive)
             {
-                KeyboardState mk = Keyboard.GetState();
+                KeyboardState mk = KeyState();
                 MouseState mm = PointerState();
                 ScreenInput(mk, mm);
                 _kPrev = mk;
@@ -3377,7 +3378,9 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     {
         RenderHudCore();
         RenderPauseButton();   // mode tactile : icône « pause » en haut à droite
+        RenderMuteIcon();      // son coupé (touche S) : haut-parleur barré, dessous
         RenderRadial();        // mode tactile : cercle des actions possibles
+        RenderPadHud();        // manette : le sélecteur au centre, l'objectif visé
         RenderNetHud();
         RenderReplayBar();
     }
@@ -3468,8 +3471,8 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         float m = 12 * _scale, pad = 14 * _scale;
         float lh = _ui.LineHeight + 4 * _scale, w = lines.Max(l => _ui.Measure(l.s)) + 2 * pad, h = lines.Count * lh + 20 * _scale;
         float px0 = _fbW - w - m;   // en haut à droite (les objectifs sont à gauche)
-        if (PauseButtonShown)
-            px0 -= PauseButtonRect().w + m;   // mode tactile : l'icône « pause » prend le coin
+        if (PauseButtonShown || MuteIconShown)
+            px0 -= PauseButtonRect().w + m;   // mode tactile : l'icône « pause » prend le coin ; son coupé : le haut-parleur barré
         _ui.Rect(px0, m, w, h, panel);
         float y = m + 10 * _scale;
         foreach ((string? s, SN.Vector4 c) in lines)
