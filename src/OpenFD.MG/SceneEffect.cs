@@ -18,7 +18,10 @@ public sealed class SceneEffect
 {
     public const int ModePlain = 0, ModeGround = 1, ModeBuilding = 2;
     public Effect Fx { get; }
-    private readonly EffectParameter _wvp, _world, _eye, _fog, _shadowVp, _params, _fogColor, _shadow, _sun, _tint, _diff, _dirt, _light, _shadowMap, _roofMask, _roofMaskTex, _refl, _reflTex, _normal, _shadowObj;
+    private readonly EffectParameter _wvp, _world, _eye, _fog, _shadowVp, _params, _fogColor, _shadow, _sun, _tint, _diff, _dirt, _light, _shadowMap, _roofMask, _roofMaskTex, _refl, _reflTex, _normal, _shadowObj, _night, _nightTex, _nightIn, _nightMask;
+    // nuit (OpenFDGame.Night.cs) : carte des lumières, x = 1 en marche, y z = 1 / taille de la carte ; Bright : sans la nuit (repères)
+    private Vector4 _nightOn;
+    public bool Bright;
 
     private const string Vs = @"
 uniform vec4 vs_uniforms_vec4[14];
@@ -52,7 +55,7 @@ void main()
 ";
 
     private const string Ps = @"
-uniform vec4 ps_uniforms_vec4[7];
+uniform vec4 ps_uniforms_vec4[8];
 uniform sampler2D ps_s0;
 uniform sampler2D ps_s1;
 uniform sampler2D ps_s2;
@@ -61,13 +64,16 @@ uniform sampler2D ps_s4;
 uniform samplerCube ps_s5;
 uniform sampler2D ps_s6;
 uniform sampler2D ps_s7;
+uniform sampler2D ps_s8;
+uniform sampler2D ps_s9;
+uniform sampler2D ps_s10;
 varying vec4 vTex0;
 varying vec4 vTex1;
 varying vec4 vShadow;
 varying vec4 vNormal;
 varying vec4 vWorld;
 varying vec4 vRefl;
-" + NormalMapEffect.Perturb + @"
+" + NormalMapEffect.Perturb + NightLight + @"
 void main()
 {
     // toit par pièce : la carte des pièces découvertes (une case de grille par texel) efface le toit au-dessus
@@ -123,7 +129,12 @@ void main()
     vec3 keep = vec3(1.0 - sh.y);
     if (ps_uniforms_vec4[0].w > 0.0)
         keep = clamp(1.0 - light / ps_uniforms_vec4[0].w, 0.0, 1.0);
-    vec3 col = c * light * ps_uniforms_vec4[0].x * ps_uniforms_vec4[4].rgb * mix(vec3(1.0), keep, shade * facing);
+    // nuit : teinte très sombre, plus la lumière des phares, des feux, des lampes (repères : teinte du jour)
+    vec4 nt = ps_uniforms_vec4[7];
+    vec3 tint = nt.x > 1.5 ? vec3(1.0) : ps_uniforms_vec4[4].rgb;
+    vec3 col = c * light * ps_uniforms_vec4[0].x * tint * mix(vec3(1.0), keep, shade * facing);
+    if (nt.x > 0.5 && nt.x < 1.5)
+        col += c * NightAt(ps_s8, ps_s9, ps_s10, nt, vWorld.xyz, normalize(vNormal.xyz + vec3(0.0, 0.0, 1e-5)));
     gl_FragColor = vec4(mix(col, ps_uniforms_vec4[1].rgb, vTex1.z), 1.0);
 }
 ";
@@ -135,9 +146,9 @@ void main()
                 new GlslEffect.Param("WorldViewProj", 4, true), new GlslEffect.Param("World", 4, true), new GlslEffect.Param("Eye", 1, true),
                 new GlslEffect.Param("Fog", 1, true), new GlslEffect.Param("ShadowViewProj", 4, true),
                 new GlslEffect.Param("Params", 1, false), new GlslEffect.Param("FogColor", 1, false), new GlslEffect.Param("Shadow", 1, false), new GlslEffect.Param("SunDir", 1, false), new GlslEffect.Param("Tint", 1, false),
-                new GlslEffect.Param("RoofMask", 1, false), new GlslEffect.Param("Refl", 1, false),
+                new GlslEffect.Param("RoofMask", 1, false), new GlslEffect.Param("Refl", 1, false), new GlslEffect.Param("Night", 1, false),
             },
-            new[] { "DiffTex", "DirtTex", "LightTex", "ShadowMap", "RoofMaskTex", "ReflCube", "NormalTex", "ShadowMapObj" },
+            new[] { "DiffTex", "DirtTex", "LightTex", "ShadowMap", "RoofMaskTex", "ReflCube", "NormalTex", "ShadowMapObj", "NightTex@8", "NightInTex@9", "NightMaskTex@10" },
             new[] { ("vs_v0", VertexElementUsage.Position, 0), ("vs_v1", VertexElementUsage.TextureCoordinate, 0), ("vs_v2", VertexElementUsage.TextureCoordinate, 1), ("vs_v3", VertexElementUsage.TextureCoordinate, 2), ("vs_v4", VertexElementUsage.Normal, 0) });
         EffectParameterCollection p = Fx.Parameters;
         _wvp = p["WorldViewProj"];
@@ -160,6 +171,13 @@ void main()
         _reflTex = p["ReflCube"];
         _normal = p["NormalTex"];
         _shadowObj = p["ShadowMapObj"];
+        _night = p["Night"];
+        _nightTex = p["NightTex"];
+        _nightIn = p["NightInTex"];
+        _nightMask = p["NightMaskTex"];
+        _nightTex.SetValue(Tex.White);
+        _nightIn.SetValue(Tex.White);
+        _nightMask.SetValue(Tex.White);
         _shadowObj.SetValue(Tex.White);
         _roofMaskTex.SetValue(Tex.White);
         _normal.SetValue(Tex.White);
@@ -173,6 +191,39 @@ void main()
     {
         _roofMaskTex.SetValue(mask ?? Tex.White);
         _roofMask.SetValue(mask != null ? new Vector4(1f / (cell * w), 1f / (cell * h), 1, 0) : Vector4.Zero);
+    }
+
+    /// <summary>
+    /// Lumière de la nuit au point p (normale n) : deux cartes vues de dessus, celle des lumières du dehors (unité 8) et celle
+    /// du dedans (unité 9) ; la carte du dedans (unité 10, une case de grille par texel) dit laquelle prendre, lue un peu
+    /// devant la surface : la face extérieure d'un mur n'est pas éclairée par les lampes de la pièce derrière, ni le sol d'une
+    /// pièce par un lampadaire de la rue. Couleur × 2 (1,4 au plus), éteinte au-dessus de la hauteur écrite dans l'alpha
+    /// (de −2000 à 8000) ; nt.yz : 1 / taille de la carte.
+    /// </summary>
+    public const string NightLight = @"
+vec3 NightOne(vec4 l, float z)
+{
+    float top = l.a * 10000.0 - 2000.0;
+    return l.rgb * 2.0 * clamp((top - z) / 150.0, 0.0, 1.0);
+}
+vec3 NightAt(sampler2D outTex, sampler2D inTex, sampler2D mask, vec4 nt, vec3 p, vec3 n)
+{
+    vec2 uv = p.xy * nt.yz;
+    float inside = step(0.5, texture2D(mask, (p.xy + n.xy * 150.0) * nt.yz).r);
+    vec3 l = mix(NightOne(texture2D(outTex, uv), p.z), NightOne(texture2D(inTex, uv), p.z), inside);
+    // plusieurs lumières qui se croisent (pompiers groupés) : pas plus claires que le plein jour
+    return min(l, vec3(1.4));
+}
+";
+
+    /// <summary>Nuit : cartes des lumières du dehors et du dedans, carte du dedans (null : le jour), taille du monde couvert.</summary>
+    public void SetNight(Texture2D? map, Texture2D? inside, Texture2D? mask, float width, float height)
+    {
+        _nightIn.SetValue(inside ?? Tex.White);
+        _nightMask.SetValue(mask ?? Tex.White);
+        _nightTex.SetValue(map ?? Tex.White);
+        _nightOn = map != null ? new Vector4(1, 1f / width, 1f / height, 0) : Vector4.Zero;
+        _night.SetValue(_nightOn);
     }
 
     private Matrix _vp;
@@ -215,5 +266,6 @@ void main()
         _dirt.SetValue(dirt ?? Tex.White);
         _light.SetValue(light ?? Tex.White);
         _params.SetValue(new Vector4(bright, alpha ? 0.4f : -1f, dirt != null ? mode : ModePlain, light != null ? lightScale : 0));
+        _night.SetValue(Bright && _nightOn.X > 0 ? new Vector4(2, 0, 0, 0) : _nightOn);
     }
 }

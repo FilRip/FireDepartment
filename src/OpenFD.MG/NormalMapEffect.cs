@@ -16,7 +16,10 @@ namespace OpenFD.MG;
 public sealed class NormalMapEffect
 {
     public Effect Fx { get; }
-    private readonly EffectParameter _wvp, _world, _eye, _fog, _shadowVp, _ambient, _sun0, _sun1, _sunDir, _fogColor, _shadow, _params, _color, _diff, _normal, _shadowMap;
+    private readonly EffectParameter _wvp, _world, _eye, _fog, _shadowVp, _ambient, _sun0, _sun1, _sunDir, _fogColor, _shadow, _params, _color, _diff, _normal, _shadowMap, _night, _nightTex, _nightIn, _nightMask;
+    // nuit : comme SceneEffect (carte des lumières) ; Bright : dessiné comme de jour (repères d'action)
+    private Vector4 _nightOn;
+    public bool Bright;
 
     private const string Vs = @"
 uniform vec4 vs_uniforms_vec4[14];
@@ -43,18 +46,22 @@ void main()
 ";
 
     private const string Ps = @"
-uniform vec4 ps_uniforms_vec4[8];
+uniform vec4 ps_uniforms_vec4[9];
 uniform sampler2D ps_s0;
 uniform sampler2D ps_s1;
 uniform sampler2D ps_s2;
+uniform sampler2D ps_s3;
+uniform sampler2D ps_s4;
+uniform sampler2D ps_s5;
 varying vec4 vTex0;
 varying vec4 vNormal;
 varying vec4 vWorld;
 varying vec4 vShadow;
-" + Perturb + @"
+" + Perturb + SceneEffect.NightLight + @"
 void main()
 {
-    vec4 diff = texture2D(ps_s0, vTex0.xy) * ps_uniforms_vec4[7];
+    vec4 raw = texture2D(ps_s0, vTex0.xy);
+    vec4 diff = raw * ps_uniforms_vec4[7];
     vec4 prm = ps_uniforms_vec4[6];
     if (diff.a < prm.y) discard;
     vec3 n = normalize(vNormal.xyz + vec3(0.0, 0.0, 1e-5));
@@ -80,6 +87,10 @@ void main()
         }
     }
     vec3 col = diff.rgb * light * mix(1.0, 1.0 - sh.y, shade);
+    // nuit : la lumière des phares, des feux, des lampes, sur la couleur de la texture
+    vec4 nt = ps_uniforms_vec4[8];
+    if (nt.x > 0.5 && nt.x < 1.5)
+        col += raw.rgb * NightAt(ps_s3, ps_s4, ps_s5, nt, vWorld.xyz, normalize(vNormal.xyz + vec3(0.0, 0.0, 1e-5)));
     gl_FragColor = vec4(mix(col, ps_uniforms_vec4[4].rgb, vTex0.z), 1.0);
 }
 ";
@@ -117,9 +128,9 @@ vec3 PerturbNormal(vec3 n, vec3 p, vec2 uv, vec3 texel)
                 new GlslEffect.Param("Fog", 1, true), new GlslEffect.Param("ShadowViewProj", 4, true),
                 new GlslEffect.Param("Ambient", 1, false), new GlslEffect.Param("Sun0", 1, false), new GlslEffect.Param("Sun1", 1, false),
                 new GlslEffect.Param("SunDir", 1, false), new GlslEffect.Param("FogColor", 1, false), new GlslEffect.Param("Shadow", 1, false),
-                new GlslEffect.Param("Params", 1, false), new GlslEffect.Param("Color", 1, false),
+                new GlslEffect.Param("Params", 1, false), new GlslEffect.Param("Color", 1, false), new GlslEffect.Param("Night", 1, false),
             },
-            new[] { "DiffTex", "NormalTex", "ShadowMap" },
+            new[] { "DiffTex", "NormalTex", "ShadowMap", "NightTex@8", "NightInTex@9", "NightMaskTex@10" },
             new[] { ("vs_v0", VertexElementUsage.Position, 0), ("vs_v1", VertexElementUsage.Normal, 0), ("vs_v2", VertexElementUsage.TextureCoordinate, 0) });
         EffectParameterCollection p = Fx.Parameters;
         _wvp = p["WorldViewProj"];
@@ -138,9 +149,26 @@ vec3 PerturbNormal(vec3 n, vec3 p, vec2 uv, vec3 texel)
         _diff = p["DiffTex"];
         _normal = p["NormalTex"];
         _shadowMap = p["ShadowMap"];
+        _night = p["Night"];
+        _nightTex = p["NightTex"];
+        _nightIn = p["NightInTex"];
+        _nightMask = p["NightMaskTex"];
+        _nightTex.SetValue(Tex.White);
+        _nightIn.SetValue(Tex.White);
+        _nightMask.SetValue(Tex.White);
         _normal.SetValue(Tex.White);
         _shadowMap.SetValue(Tex.White);
         _shadow.SetValue(Vector4.Zero);
+    }
+
+    /// <summary>Nuit : comme SceneEffect.SetNight.</summary>
+    public void SetNight(Texture2D? map, Texture2D? inside, Texture2D? mask, float width, float height)
+    {
+        _nightIn.SetValue(inside ?? Tex.White);
+        _nightMask.SetValue(mask ?? Tex.White);
+        _nightTex.SetValue(map ?? Tex.White);
+        _nightOn = map != null ? new Vector4(1, 1f / width, 1f / height, 0) : Vector4.Zero;
+        _night.SetValue(_nightOn);
     }
 
     private Matrix _vp;
@@ -211,5 +239,6 @@ vec3 PerturbNormal(vec3 n, vec3 p, vec2 uv, vec3 texel)
         _normal.SetValue(normal ?? Tex.White);
         _params.SetValue(new Vector4(normal != null ? 1 : 0, alphaCut, lit ? 1 : 0, 0));
         _color.SetValue(new Vector4(color, 1));
+        _night.SetValue(Bright && _nightOn.X > 0 ? new Vector4(2, 0, 0, 0) : _nightOn);
     }
 }

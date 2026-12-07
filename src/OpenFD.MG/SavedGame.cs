@@ -20,4 +20,5 @@ public sealed class SavedGame
     public bool? Won { get; set; }   // replay : mission gagnée ou perdue (null : une sauvegarde)
     public string? Gameplay { get; set; }   // sauvegarde et replay : réglages de jeu de la partie (GameplaySettings en JSON ; en réseau, ceux du serveur) ; absent dans les anciens fichiers : ceux du joueur
     public int Players { get; set; }   // replay d'une partie en réseau : nombre de joueurs (0 : partie seul)
+    public bool? Night { get; set; }   // sauvegarde et replay : mission jouée de nuit (choix « Nuit ») ; absent dans les anciens fichiers : le choix actuel
 }

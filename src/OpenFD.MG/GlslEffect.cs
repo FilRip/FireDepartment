@@ -46,7 +46,8 @@ public static class GlslEffect
         // shaders : 0 = sommets, 1 = pixels
         w.Write(2);
         WriteShader(w, true, vs, Array.Empty<(string, int, int, bool)>(), 0, attributes);
-        WriteShader(w, false, ps, textures.Select((t, k) => ($"ps_s{k}", k, parameters.Length + k, t.Contains("Cube"))).ToArray(), 1, Array.Empty<(string, VertexElementUsage, int)>());
+        // « Nom@8 » : texture liée à l'unité 8 (sinon : son rang dans la liste)
+        WriteShader(w, false, ps, textures.Select((t, k) => ($"ps_s{k}", Slot(t, k), parameters.Length + k, t.Contains("Cube"))).ToArray(), 1, Array.Empty<(string, VertexElementUsage, int)>());
 
         // paramètres : flottants puis textures
         w.Write(parameters.Length + textures.Length);
@@ -69,7 +70,7 @@ public static class GlslEffect
         {
             w.Write((byte)3);
             w.Write((byte)6);
-            w.Write(t);
+            w.Write(t.Contains('@') ? t[..t.IndexOf('@')] : t);
             w.Write("");
             w.Write(0);
             w.Write((byte)0);
@@ -92,6 +93,9 @@ public static class GlslEffect
         w.Write(Signature);
         return new Effect(gd, ms.ToArray());
     }
+
+    /// <summary>Unité de texture : celle écrite après « @ » dans le nom, sinon le rang k.</summary>
+    private static int Slot(string name, int k) => name.Contains('@') && int.TryParse(name[(name.IndexOf('@') + 1)..], out int s) ? s : k;
 
     // textures dont le nom contient « Cube » : décor en 6 faces (samplerCube)
     private static void WriteShader(BinaryWriter w, bool vertex, string glsl, (string name, int slot, int param, bool cube)[] samplers, byte cbuffer,

@@ -727,10 +727,14 @@ public sealed partial class OpenFDGame
                 DrawMesh(mesh, (part * w).X());
         }
         if (Host is { } hv)
+        {
+            _nightBright = true;   // repères d'objectif : comme de jour, même la nuit
             foreach ((uint id, string? model, SN.Matrix4x4 world) in _scriptShown)
                 if (hv.Visibility.TryGetValue(id, out bool vis) && vis)
                     foreach ((MeshGpu? mesh, SN.Matrix4x4 part) in UnitModel(model))
                         DrawMesh(mesh, (part * world).X());
+            _nightBright = false;
+        }
         foreach (Unit u in _session.Units.Active.Where(u => u.IsVehicle || stillUnits.Contains(u)))
         {
             _charred = u.Destroyed;

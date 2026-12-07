@@ -363,6 +363,7 @@ public sealed partial class OpenFDGame
             Camera = new[] { _target.X, _target.Y, _target.Z, _yaw, _pitch, _dist },
             // réglages de jeu de la partie : rechargée (ici ou chez un ami), elle se rejoue avec les mêmes règles
             Gameplay = _netGame && _net != null && !string.IsNullOrEmpty(_net.Settings) ? _net.Settings : _activeGameplay,
+            Night = _night,   // rechargée de nuit si elle était jouée de nuit
         };
         try
         {
@@ -420,7 +421,8 @@ public sealed partial class OpenFDGame
         }
         if (saved != null)
             ApplyGameplay(saved);
-        try { LoadMission(g.Mission, g.Difficulty); } finally { _loadNat = null; }
+        _loadNight = g.Night;   // de nuit ou de jour comme à la sauvegarde (anciens fichiers : le choix actuel)
+        try { LoadMission(g.Mission, g.Difficulty); } finally { _loadNat = null; _loadNight = null; }
         _replayGameplay = saved != null;
         _replaying = true;
         System.Diagnostics.Stopwatch sw = System.Diagnostics.Stopwatch.StartNew();

@@ -141,6 +141,7 @@ public sealed partial class OpenFDGame
             _menuDiff = Math.Max(0, _menuDiff - 1);
         if (Pressed(k, Keys.Right))
             _menuDiff = Math.Min(2, _menuDiff + 1);
+        NightChoiceInput(k, m);   // « Normal / Nuit », en bas à gauche
         bool go = Pressed(k, Keys.Enter);
         (float lx, float ly, float lw, float lh) = MenuLayout();
         (float mx, float my) = Fb(m.X, m.Y);
@@ -213,6 +214,7 @@ public sealed partial class OpenFDGame
         }
         string help = _menuNote ?? O("HelpMissions");
         _ui.Text((_fbW - _ui.Measure(help)) / 2, ly + _missions.Count * lh + 24 * _scale, help, _menuNote != null ? accent : muted);
+        DrawNightChoice();
         _ui.End();
     }
 

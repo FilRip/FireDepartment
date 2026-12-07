@@ -188,6 +188,7 @@ public sealed partial class OpenFDGame
         int wheel = m.ScrollWheelValue - _mPrev.ScrollWheelValue;
         if (wheel != 0)
             _storyScroll = MathF.Max(0, _storyScroll - wheel / 120f * _ui.LineHeight * 3);
+        NightChoiceInput(k, m);   // « Normal / Nuit », en bas à gauche
         bool go = Pressed(k, Keys.Enter) || (click && Inside(StartButtonRect(), mx, my));
         if (!go)
             return;
@@ -314,6 +315,7 @@ public sealed partial class OpenFDGame
 
         string help = _menuNote ?? "← → : mission · ↑ ↓ : difficulté · Entrée : démarrer · Échap : retour";
         _ui.Text(CampaignMargin, _fbH - CampaignMargin - _ui.LineHeight, help, _menuNote != null ? accent : muted);
+        DrawNightChoice();
         _ui.End();
     }
 

@@ -493,6 +493,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         if (_fbW == 0 || _fbH == 0)
             return;
         float time = _visTime;   // s'arrête en pause : flammes, fumée et eau figées
+        _nightFrameDt = (float)gameTime.ElapsedGameTime.TotalSeconds;
         if (EditorMode)
         {
             EditorDraw(time);
@@ -1151,6 +1152,9 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         {
             SN.Vector3 mid = (a.P + b.P + c.P) / 3;
             building = RoofLink(building, CoverAt(mid.X, mid.Y));
+            // nuit : le dessus d'un bâtiment marque le dedans (lampes du plafond)
+            if (_night && _curBuilding >= 0)
+                NightMarkIndoor(a.P, b.P, c.P);
         }
         (Texture2D? tex, Texture2D? dirt, Texture2D? lm, bool alpha, bool roof, int mode, bool caster, int _curBuilding) key = (tex, dirt, lm, alpha, roof, mode, caster, building);
         if (!_sceneBatches.TryGetValue(key, out SceneBatch? bt))
@@ -1196,7 +1200,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
             return;
         }
         Mesh m = a.Mesh;
-        Texture2D? lm = a.Uv1 != null ? TexOf(lightmap ?? a.Lightmap) : null;
+        Texture2D? lm = a.Uv1 != null && layer != 2 ? TexOf(lightmap ?? a.Lightmap) : null;
         int[] map = new int[m.VertexCount];
         foreach (SceneAssets.Group gr in a.Groups)
         {
@@ -1637,6 +1641,8 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
                     foreach (SceneAssets.Placed p in grp)
                     {
                         SN.Matrix4x4 w = part.World * p.World;
+                        if (_night)
+                            NightCollectLamp(p.Name, a, w);   // nuit : forme des lampes (où est leur tête)
                         // objet suspendu (verrière, auvent, passerelle…) : un toit à lui seul, qui part quand un pompier est dessous
                         if (OverheadBox(a, w) is { } ob)
                         {
@@ -1653,6 +1659,8 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
                             _curBuilding = -1;
                             AddRoofCut(a, w, allRoof: true);
                         }
+                        else if (byName.TryGetValue(p.Name, out LevelObject? sym) && sym.ClassPath.EndsWith("_symbol", StringComparison.OrdinalIgnoreCase))
+                            AddStatic(a, w, false, 2);   // repère d'action : dessiné comme de jour, même la nuit
                         else
                             AddStatic(a, w, false, 1, byName.TryGetValue(p.Name, out LevelObject? po) ? ObjectLightmap(mission, part.Mesh, po.Id) : null);
                     }
@@ -1939,6 +1947,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         _sceneTint = bakedNight ? SN.Vector3.One : _tint;
         _assets.GroundLightmaps = bakedNight;
         _lmScale = 2f;
+        DecideNight(night || bakedNight);
         Console.WriteLine($"Soleil : direction {_sunDir}, teinte {_tint}, ombres {_shadowOpacity:0.##}{(ground >= 0 ? $", éclairage du sol {ground:0}" : "")}{(bakedNight ? " (nuit précalculée)" : "")}");
         foreach (BasicEffect e in new[] { _lit, _plain })
         {
@@ -2092,6 +2101,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     private void Render3D(float time)
     {
         float brightSaved = _bright;
+        RenderNightMap(_nightFrameDt);   // nuit : carte des lumières de cette image, avant la scène
         _bright *= 1 + 0.6f * _flash;   // éclair d'une explosion
         try { Render3DCore(time); } finally { _bright = brightSaved; }
     }
@@ -2153,6 +2163,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
 
         // décor : effet « sol / bâtiment » d'après les shaders du jeu
         _scene.SetFrame((_viewProj).X(), _eye.X(), 30000, 90000, Sky.X(), _sceneTint.X());
+        ApplyNight();
         _refl.SetFrame(_view.X(), _viewProj.X(), _eye.X());
         bool shadows = _shadowsOn && _shadowOpacity > 0 && _shadowMap != null;
         _scene.SetShadow(shadows ? _shadowMap : null, shadows && _shadowObjReady ? _shadowMapObj : null, _lightVp, _shadowOpacity, 0.0008f, _sunDir.X());
@@ -2189,7 +2200,9 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
                 continue;
             if (layer > 0 && !_objects)
                 continue;
+            _nightBright = layer == 2;
             DrawMesh(mesh, Matrix.Identity);
+            _nightBright = false;
         }
         if (_objects)
             DrawTrees(new BoundingFrustum(_viewProj));
@@ -2297,7 +2310,16 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         foreach ((int start, int count, Texture2D? tex, Texture2D? lm, bool alpha) in mesh.Groups)
         {
             Effect fx;
-            if (mesh.Dual && lm != null)
+            _nmFx.Bright = _nightBright;
+            // repère d'action la nuit : couleurs du jour (l'éclairage de l'effet porte la nuit dans _tint)
+            SN.Vector3 dayFix = _nightBright && _night ? new SN.Vector3(1 / _tint.X, 1 / _tint.Y, 1 / _tint.Z) : SN.Vector3.One;
+            if (_night && mesh.Dual && lm != null && !_shadowPass)
+            {
+                // la nuit, l'éclairage précalculé (de jour) d'un objet n'a plus de sens : éclairé comme les autres objets
+                _nmFx.Set(world, tex ?? Tex.White, null, alpha ? 0.4f : -1, true, (dayFix).X());
+                fx = _nmFx.Fx;
+            }
+            else if (mesh.Dual && lm != null)
             {
                 _dual.Texture = tex ?? Tex.White;
                 _dual.Texture2 = lm;
@@ -2309,14 +2331,14 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
             else if (alpha && tex != null)
             {
                 // détouré (grillage, feuillage) : sans éclairage, comme AlphaTestEffect ; assombri dans l'ombre du décor
-                _nmFx.Set(world, tex, null, 0.4f, false, (0.95f * _bright * _tint).X());
+                _nmFx.Set(world, tex, null, 0.4f, false, (0.95f * _bright * (_nightBright ? SN.Vector3.One : _tint)).X());
                 fx = _nmFx.Fx;
             }
             else
             {
                 // objets, véhicules, personnages : éclairage du jeu, ombre du décor, carte de normales (« <texture>_normal »)
                 Texture2D? nmap = tex != null ? _texNormal.GetValueOrDefault(tex) : null;
-                _nmFx.Set(world, tex ?? Tex.White, nmap, -1, true, tex != null ? Vector3.One : new Vector3(0.55f, 0.55f, 0.58f));
+                _nmFx.Set(world, tex ?? Tex.White, nmap, -1, true, ((tex != null ? SN.Vector3.One : new SN.Vector3(0.55f, 0.55f, 0.58f)) * dayFix).X());
                 fx = _nmFx.Fx;
             }
             // véhicule détruit : carcasse calcinée, presque noire (comme un objet entièrement consumé) ; effet sans éclairage,
@@ -2495,6 +2517,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     private void RenderOpenings()
     {
         bool Vis(uint id, bool def) => Host?.Visibility.TryGetValue(id, out bool v) == true ? v : def;
+        _nightBright = true;   // repères d'action (hache, escalier, rouages, croix…) : comme de jour, même la nuit
         foreach ((uint id, string? model, SN.Matrix4x4 world, Opening? ob) in _axeMarks)
             if (ob.State != OpeningState.Broken && Vis(id, !_scriptHiddenAtStart.Contains(id)))
                 foreach ((MeshGpu? mesh, SN.Matrix4x4 part) in UnitModel(model))
@@ -2523,6 +2546,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         foreach (HealPoint hp in _session.Units.HealPoints.Where(h => h.Model.Length > 0 && _session.Units.HealPointActive(h)))
             foreach ((MeshGpu? mesh, SN.Matrix4x4 part) in UnitModel(hp.Model))
                 DrawMesh(mesh, (part * hp.World).X());
+        _nightBright = false;
         // enrouleurs de tuyau du niveau (faux véhicules qui ravitaillent : Eurotunnel)
         foreach (WaterReel wr in _session.Units.WaterReels.Where(r => r.Model.Length > 0 && _session.Units.WaterReelActive(r)))
             foreach ((MeshGpu? mesh, SN.Matrix4x4 part) in UnitModel(wr.Model))
@@ -2737,6 +2761,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
             SN.Vector2 lv = o.Lever!.Value;
             P(new SN.Vector3(lv, _session.Units.GroundZ(lv) + 15), 220, new SN.Vector4(1f, 0.85f, 0.2f, 0.45f), right, up);
         }
+        int smokeOnly = _pv.Count;   // la nuit, seule la fumée est assombrie (pas les repères qui suivent)
         foreach (Civilian c in _session.Units.Civilians.Where(c => !c.Hidden && c.Carrier == null && (c.State == CivilianState.Unconscious || c.Leader != null)))
             P(c.Position + new SN.Vector3(0, 0, 230), 120, c.State == CivilianState.Unconscious ? new SN.Vector4(1f, 0.2f, 0.2f, 0.9f) : new SN.Vector4(0.3f, 1f, 0.4f, 0.9f), right, up);
         // pompier inconscient (fumée, backdraft) : le même point rouge que pour un civil, en attendant qu'un collègue le ranime
@@ -2879,11 +2904,20 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         if (smokeCount > 0)
         {
             gd.BlendState = BlendState.NonPremultiplied;
-            foreach (EffectPass pass in _part.CurrentTechnique.Passes)
+            // la nuit : fumée sombre ; les repères (points rouges des inconscients, cercles des portails) et les jets comme de jour
+            int dark = Math.Min(smokeOnly, smokeCount);
+            foreach ((int from, int n, float dim) in new[] { (0, dark, _nightDim), (dark, smokeCount - dark, 1f) })
             {
-                pass.Apply();
-                gd.DrawUserPrimitives(PrimitiveType.TriangleList, arr, 0, smokeCount / 3);
+                if (n < 3)
+                    continue;
+                _part.DiffuseColor = new Vector3(dim);
+                foreach (EffectPass pass in _part.CurrentTechnique.Passes)
+                {
+                    pass.Apply();
+                    gd.DrawUserPrimitives(PrimitiveType.TriangleList, arr, from, n / 3);
+                }
             }
+            _part.DiffuseColor = Vector3.One;
         }
         if (arr.Length > smokeCount)
         {

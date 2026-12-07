@@ -215,11 +215,11 @@ public sealed partial class OpenFDGame
         _hoseFx.World = Matrix.Identity;
         _hoseFx.View = Matrix.Identity;
         _hoseFx.Projection = viewProj;
-        _hoseFx.AmbientLightColor = new Vector3(0.45f, 0.45f, 0.45f);
+        _hoseFx.AmbientLightColor = new Vector3(0.45f, 0.45f, 0.45f) * _nightDim;
         _hoseFx.DirectionalLight0.Enabled = true;
         _hoseFx.DirectionalLight0.Direction = new Vector3(_sunDir.X, _sunDir.Y, _sunDir.Z);
-        _hoseFx.DirectionalLight0.DiffuseColor = new Vector3(0.7f, 0.7f, 0.7f);
-        _hoseFx.DirectionalLight0.SpecularColor = new Vector3(0.15f, 0.15f, 0.15f);
+        _hoseFx.DirectionalLight0.DiffuseColor = new Vector3(0.7f, 0.7f, 0.7f) * _nightDim;
+        _hoseFx.DirectionalLight0.SpecularColor = new Vector3(0.15f, 0.15f, 0.15f) * _nightDim;
         _hoseFx.DirectionalLight1.Enabled = false;
         _hoseFx.DirectionalLight2.Enabled = false;
         _hoseFx.SpecularPower = 16;
