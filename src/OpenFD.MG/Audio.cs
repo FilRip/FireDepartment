@@ -33,6 +33,42 @@ public sealed class Audio : IDisposable
     /// <summary>Sons enregistrés trop bas dans le jeu (on ne les entend pas sous la vidéo) : remontés à NormalizePeak au chargement.</summary>
     private static readonly HashSet<string> Louder = new(StringComparer.OrdinalIgnoreCase) { "UI_BRIEFING_TEXT_DISPLAY" };
     private const float NormalizePeak = 0.7f;
+    /// <summary>
+    /// Sons joués en même temps, au plus : MonoGame en permet 32 sur Android (256 ailleurs) et refuse les suivants par
+    /// une exception, très lente sur Android (des dizaines par image avec beaucoup de feux : une image toutes les deux
+    /// secondes). Au-delà, le son le plus faible cède sa place à un plus fort, sinon le nouveau son n'est pas joué.
+    /// </summary>
+    private static readonly int MaxVoices = OperatingSystem.IsAndroid() || OperatingSystem.IsIOS() ? 30 : 240;
+    /// <summary>Après un refus du moteur audio : plus de nouveau son pendant un instant (pas d'exception à chaque image).</summary>
+    private long _blockedUntil;
+    private const int BlockDelayMs = 500;
+
+    /// <summary>Une place pour un nouveau son de cette force (gain) : libre, ou prise au son en boucle le plus faible.</summary>
+    private bool VoiceFree(float gain)
+    {
+        if (Environment.TickCount64 < _blockedUntil)
+            return false;
+        if (_loops.Count + _oneShots.Count < MaxVoices)
+            return true;
+        ReleaseFinished();
+        if (_loops.Count + _oneShots.Count < MaxVoices)
+            return true;
+        object? weakest = null;
+        float low = float.MaxValue;
+        foreach ((object k, Loop l) in _loops)
+            if (MathF.Max(l.Target, l.Gain) < low)
+            {
+                low = MathF.Max(l.Target, l.Gain);
+                weakest = k;
+            }
+        if (weakest == null || low >= gain)
+            return false;
+        Loop w = _loops[weakest];
+        w.Inst.Stop();
+        w.Inst.Dispose();
+        _loops.Remove(weakest);
+        return true;
+    }
 
     private static void Normalize(short[] samples)
     {
@@ -118,16 +154,23 @@ public sealed class Audio : IDisposable
         (float g, float pan) = Spatial(e, pos);
         if (g <= 0.01f)
             return;
+        float vol = Math.Clamp(g * e.Volume * volume * Master * GroupVolume(e), 0, 1);
+        if (!VoiceFree(vol))
+            return;
         try
         {
             Microsoft.Xna.Framework.Audio.SoundEffectInstance inst = fx.CreateInstance();
-            inst.Volume = Math.Clamp(g * e.Volume * volume * Master * GroupVolume(e), 0, 1);
+            inst.Volume = vol;
             inst.Pan = pan;
             inst.IsLooped = false;
-            inst.Play();
             _oneShots.Add(inst);
+            inst.Play();
         }
-        catch (Exception ex) { Console.WriteLine("Son : " + ex.Message); }
+        catch (Exception ex)
+        {
+            Console.WriteLine("Son : " + ex.Message);
+            _blockedUntil = Environment.TickCount64 + BlockDelayMs;
+        }
     }
 
     /// <summary>Une étiquette au hasard parmi celles qui existent (« VOCAL_SELECTION1 » … « VOCAL_SELECTION6 »).</summary>
@@ -153,17 +196,23 @@ public sealed class Audio : IDisposable
                 l.Inst.Dispose();
                 _loops.Remove(key);
             }
-            if (g <= 0.01f)
+            if (g <= 0.01f || !VoiceFree(g * e.Volume * volume * Master * GroupVolume(e)))
                 return;
             try
             {
                 Microsoft.Xna.Framework.Audio.SoundEffectInstance inst = fx.CreateInstance();
                 inst.IsLooped = true;
                 inst.Volume = 0;
-                inst.Play();
                 _loops[key] = l = new Loop { Inst = inst, File = e.File };
+                inst.Play();
             }
-            catch { return; }
+            catch
+            {
+                if (_loops.Remove(key, out Loop? bad))
+                    bad.Inst.Dispose();
+                _blockedUntil = Environment.TickCount64 + BlockDelayMs;
+                return;
+            }
         }
         l.Target = g * e.Volume * volume * Master * GroupVolume(e);
         l.Inst.Pan = pan;

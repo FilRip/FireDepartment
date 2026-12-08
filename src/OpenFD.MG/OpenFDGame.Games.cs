@@ -23,6 +23,30 @@ public sealed partial class OpenFDGame
     /// <summary>Écran ouvert au démarrage (après un changement de jeu) : 1 campagne, 5 autres missions ; 0 menu principal.</summary>
     public int StartScreen { get; init; }
 
+    /// <summary>
+    /// Changement de jeu, sous Android : appelé au lieu de quitter (Exit y met seulement l'application en arrière-plan) ;
+    /// l'activité relance alors l'application sur SwitchTo. Null (PC) : le jeu se termine et Program le relance.
+    /// </summary>
+    public Action? SwitchRequested { get; init; }
+
+    /// <summary>
+    /// « Quitter », sous Android : appelé au lieu de Exit (qui y met seulement l'application en arrière-plan) ; l'activité
+    /// ferme alors l'application pour de bon (plus de trace dans la liste des applications récentes). Null (PC) : Exit.
+    /// </summary>
+    public Action? QuitRequested { get; init; }
+
+    /// <summary>Le joueur quitte le jeu (menus) : les options sont enregistrées, puis le programme se termine.</summary>
+    private void QuitGame()
+    {
+        _settings.Save();
+        if (QuitRequested != null)
+        {
+            QuitRequested();
+            return;
+        }
+        Exit();
+    }
+
     /// <summary>Ce qui diffère entre les deux jeux pour les mêmes données (OpenFD.Game.IEdition) : FD3 (OpenFD.FD3) ou FD2 (OpenFD.FD2).</summary>
     private readonly IEdition _edition;
 
@@ -88,6 +112,11 @@ public sealed partial class OpenFDGame
         // l'autre jeu : le programme se relance sur ses données (textures, sons, textes, missions…)
         _settings.Save();
         SwitchTo = (dir, screen);
+        if (SwitchRequested != null)
+        {
+            SwitchRequested();
+            return;
+        }
         Exit();
     }
 
@@ -116,7 +145,7 @@ public sealed partial class OpenFDGame
         _fd1LogoTried = true;
         try
         {
-            string path = Path.Combine(AppContext.BaseDirectory, "Assets", "FD1_LOGO.png");
+            string path = Path.Combine(AppDirs.Base, "Assets", "FD1_LOGO.png");
             if (File.Exists(path))
             {
                 using FileStream fs = File.OpenRead(path);

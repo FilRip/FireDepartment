@@ -11,8 +11,27 @@ public static class Tex
     public static Texture2D White = null!;
     public static Texture2D Soft = null!;      // disque à bord adouci (particules, disques de la carte)
 
+    /// <summary>
+    /// La carte graphique lit les textures DXT1/3/5 (S3TC), comme celles des PC. Non sur la plupart des téléphones et
+    /// tablettes (Mali, Adreno…) : elles sont alors décompressées au chargement (couleurs 32 bits, mêmes niveaux de
+    /// détail que le fichier). Essais : FD3_SANS_DXT=1 fait comme si la carte ne les lisait pas.
+    /// </summary>
+    public static bool S3tc { get; private set; } = true;
+
     public static void Init(GraphicsDevice gd)
     {
+        try
+        {
+            if (Environment.GetEnvironmentVariable("FD3_SANS_DXT") == "1")
+                throw new NotSupportedException("FD3_SANS_DXT");
+            using Texture2D t1 = new Texture2D(gd, 4, 4, false, SurfaceFormat.Dxt1);
+            using Texture2D t5 = new Texture2D(gd, 4, 4, false, SurfaceFormat.Dxt5);
+        }
+        catch (NotSupportedException)
+        {
+            S3tc = false;
+            Console.WriteLine("Carte graphique sans textures DXT (S3TC) : elles sont décompressées au chargement.");
+        }
         White = new Texture2D(gd, 1, 1);
         White.SetData(new[] { Color.White });
         const int S = 64;
@@ -53,13 +72,23 @@ public static class Tex
             return null;
         // toute la chaîne de niveaux dans le fichier : on la garde ; sinon le premier niveau seul
         bool chain = mips >= full;
-        TextureCube t = new TextureCube(gd, size, chain, fmt);
+        int kind = block == 8 ? 1 : fmt == SurfaceFormat.Dxt3 ? 3 : 5;
+        TextureCube t = new TextureCube(gd, size, chain, S3tc ? fmt : SurfaceFormat.Color);
         for (int f = 0; f < 6; f++)
         {
             int off = 128 + f * faceBytes;
             for (int l = 0; l < (chain ? full : 1); l++)
             {
-                t.SetData((CubeMapFace)f, l, null, d, off, LevelBytes(l));
+                if (S3tc)
+                    t.SetData((CubeMapFace)f, l, null, d, off, LevelBytes(l));
+                else
+                {
+                    // sans DXT : le niveau décompressé
+                    int ls = Math.Max(1, size >> l);
+                    byte[] rgba = new byte[ls * ls * 4];
+                    DecodeLevel(d, off, kind, ls, ls, rgba);
+                    t.SetData((CubeMapFace)f, l, null, rgba, 0, rgba.Length);
+                }
                 off += LevelBytes(l);
             }
         }
@@ -121,6 +150,8 @@ public static class Tex
             for (int x = Math.Max(w, h); x > 1; x /= 2)
                 full++;
             bool mip = levels.Count == full;
+            if (!S3tc)
+                return DecodedDxt(gd, d, levels, block == 8 ? 1 : fourcc == 0x33545844 ? 3 : 5, w, h, mip);
             Texture2D t = new Texture2D(gd, w, h, mip, fmt);
             for (int i = 0; i < (mip ? levels.Count : 1); i++)
                 t.SetData(i, null, d, levels[i].off, levels[i].size);
@@ -292,6 +323,97 @@ public static class Tex
             o[i * 4 + 3] = 255;
         }
         return (w, h, o);
+    }
+
+    /// <summary>
+    /// Carte graphique sans DXT : texture 32 bits faite des niveaux du fichier décompressés (tous, si le fichier a toute la
+    /// chaîne ; sinon le premier).
+    /// </summary>
+    private static Texture2D DecodedDxt(GraphicsDevice gd, byte[] d, List<(int off, int size)> levels, int kind, int w, int h, bool mip)
+    {
+        Texture2D t = new Texture2D(gd, w, h, mip, Srgb ? SurfaceFormat.ColorSRgb : SurfaceFormat.Color);
+        byte[] rgba = new byte[w * h * 4];
+        int lw = w, lh = h;
+        for (int i = 0; i < (mip ? levels.Count : 1); i++)
+        {
+            DecodeLevel(d, levels[i].off, kind, lw, lh, rgba);
+            t.SetData(i, null, rgba, 0, lw * lh * 4);
+            lw = Math.Max(1, lw / 2);
+            lh = Math.Max(1, lh / 2);
+        }
+        return t;
+    }
+
+    /// <summary>
+    /// Un niveau DXT1 (kind 1), DXT3 (3) ou DXT5 (5) → RGBA (w × h × 4 octets au début de rgba). Même résultat que DxtBlock,
+    /// sans allocation par bloc (les textures entières d'une mission, au chargement).
+    /// </summary>
+    public static void DecodeLevel(byte[] d, int off, int kind, int w, int h, byte[] rgba)
+    {
+        int bw = (w + 3) / 4, bh = (h + 3) / 4, block = kind == 1 ? 8 : 16;
+        Span<byte> pal = stackalloc byte[16];
+        Span<byte> alpha = stackalloc byte[16];
+        Span<byte> ap = stackalloc byte[8];
+        for (int by = 0; by < bh; by++)
+            for (int bx = 0; bx < bw; bx++)
+            {
+                int o = off + (by * bw + bx) * block;
+                if (o + block > d.Length)
+                    return;
+                int colorOff = kind == 1 ? o : o + 8;
+                ushort c0 = (ushort)(d[colorOff] | d[colorOff + 1] << 8), c1 = (ushort)(d[colorOff + 2] | d[colorOff + 3] << 8);
+                pal[0] = (byte)((c0 >> 11 & 31) * 255 / 31);
+                pal[1] = (byte)((c0 >> 5 & 63) * 255 / 63);
+                pal[2] = (byte)((c0 & 31) * 255 / 31);
+                pal[3] = 255;
+                pal[4] = (byte)((c1 >> 11 & 31) * 255 / 31);
+                pal[5] = (byte)((c1 >> 5 & 63) * 255 / 63);
+                pal[6] = (byte)((c1 & 31) * 255 / 31);
+                pal[7] = 255;
+                bool four = kind != 1 || c0 > c1;
+                for (int c = 0; c < 3; c++)
+                    if (four)
+                    {
+                        pal[8 + c] = (byte)((2 * pal[c] + pal[4 + c]) / 3);
+                        pal[12 + c] = (byte)((pal[c] + 2 * pal[4 + c]) / 3);
+                    }
+                    else
+                    {
+                        pal[8 + c] = (byte)((pal[c] + pal[4 + c]) / 2);
+                        pal[12 + c] = 0;
+                    }
+                pal[11] = 255;
+                pal[15] = (byte)(four ? 255 : 0);
+                uint bits = (uint)(d[colorOff + 4] | d[colorOff + 5] << 8 | d[colorOff + 6] << 16 | d[colorOff + 7] << 24);
+                if (kind == 3)
+                    for (int i = 0; i < 16; i++)
+                        alpha[i] = (byte)((d[o + i / 2] >> (i % 2 * 4) & 15) * 17);
+                else if (kind == 5)
+                {
+                    byte a0 = d[o], a1 = d[o + 1];
+                    ap[0] = a0;
+                    ap[1] = a1;
+                    for (int i = 2; i < 8; i++)
+                        ap[i] = a0 > a1 ? (byte)(((8 - i) * a0 + (i - 1) * a1) / 7) : i < 6 ? (byte)(((6 - i) * a0 + (i - 1) * a1) / 5) : i == 6 ? (byte)0 : (byte)255;
+                    ulong ab = 0;
+                    for (int i = 0; i < 6; i++)
+                        ab |= (ulong)d[o + 2 + i] << (8 * i);
+                    for (int i = 0; i < 16; i++)
+                        alpha[i] = ap[(int)(ab >> (3 * i) & 7)];
+                }
+                int x0 = bx * 4, y0 = by * 4;
+                for (int i = 0; i < 16; i++)
+                {
+                    int x = x0 + (i & 3), y = y0 + (i >> 2);
+                    if (x >= w || y >= h)
+                        continue;
+                    int idx = (int)(bits >> (2 * i) & 3) * 4, p = (y * w + x) * 4;
+                    rgba[p] = pal[idx];
+                    rgba[p + 1] = pal[idx + 1];
+                    rgba[p + 2] = pal[idx + 2];
+                    rgba[p + 3] = kind == 1 ? pal[idx + 3] : alpha[i];
+                }
+            }
     }
 
     private static void DxtBlock(byte[] d, int off, int kind, byte[] rgba, int w, int h, int x0, int y0)

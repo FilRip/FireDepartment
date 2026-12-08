@@ -590,7 +590,7 @@ public sealed partial class OpenFDGame
         foreach (EffectPass pass in _part.CurrentTechnique.Passes)
         {
             pass.Apply();
-            gd.DrawUserPrimitives(PrimitiveType.TriangleList, arr, 0, arr.Length / 3);
+            _partStream.Draw(gd, arr, 0, arr.Length / 3);
         }
         _part.Texture = Tex.Soft;
         gd.DepthStencilState = oldDepth;

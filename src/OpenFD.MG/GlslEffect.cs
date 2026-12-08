@@ -14,9 +14,28 @@ public static class GlslEffect
 {
     public sealed record Param(string Name, int Vec4Count, bool Vertex);   // 4 = matrice, 1 = vecteur
 
+    /// <summary>
+    /// OpenGL ES (Android, iOS) : la précision des nombres doit être donnée dans chaque shader (GLSL ES 1.00) ; haute
+    /// précision partout (ombres, nuit, profondeur). Sans effet sur OpenGL (PC), où GL_ES n'est pas défini.
+    /// </summary>
+    private const string EsPrecision = "#ifdef GL_ES\nprecision highp float;\nprecision highp int;\n#endif\n";
+
+    /// <summary>Shaders de pixels sous OpenGL ES : en plus, dFdx / dFdy (cartes de normales), à demander avant tout le reste.</summary>
+    private const string EsPixel = "#ifdef GL_ES\n#extension GL_OES_standard_derivatives : enable\n#endif\n" + EsPrecision;
+
     public static Effect Create(GraphicsDevice gd, string vs, string ps, Param[] parameters, string[] textures,
         (string name, VertexElementUsage usage, int index)[] attributes)
     {
+        vs = EsPrecision + vs;
+        ps = EsPixel + ps;
+        // essais : FD3_SHADERS=<dossier> → les shaders y sont écrits (pour les vérifier avec un compilateur GLSL ES)
+        if (Environment.GetEnvironmentVariable("FD3_SHADERS") is { Length: > 0 } dump)
+        {
+            Directory.CreateDirectory(dump);
+            string id = ((vs + ps).GetHashCode() & 0x7FFFFFFF).ToString("X8");
+            File.WriteAllText(Path.Combine(dump, id + ".vert"), vs);
+            File.WriteAllText(Path.Combine(dump, id + ".frag"), ps);
+        }
         MemoryStream ms = new MemoryStream();
         BinaryWriter w = new BinaryWriter(ms);
         const int Signature = 0x5846474D;   // « MGFX »

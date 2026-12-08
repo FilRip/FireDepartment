@@ -1,0 +1,70 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Version Android d'Open Fire Department (MonoGame, OpenGL ES 3). Point d'entrée : MainActivity.cs.
+    Le code du jeu est celui d'OpenFD.MG, compilé ici tel quel (sauf Program.cs, point d'entrée du PC, et Touch.cs,
+    remplacé par TouchScreen.Android.cs) : les différences sont dans des « OperatingSystem.IsAndroid() » ou des #if ANDROID.
+    Android 13 au minimum (API 33). Au premier lancement, le joueur choisit le dossier de Fire Department 3 sur
+    l'appareil (ou annule : la version de démonstration, fournie dans l'APK) ; voir LISEZMOI.md.
+    Compilation : dotnet publish src/OpenFD.Android/OpenFD.Android.csproj -c Release
+  -->
+  <PropertyGroup>
+    <!-- .NET pour Android de la version du SDK .NET installé (8.0, 9.0, 10.0…) : le paquet Android de MonoGame
+         (net8.0-android) marche avec toutes -->
+    <TargetFramework>net$(BundledNETCoreAppTargetFrameworkVersion)-android</TargetFramework>
+    <SupportedOSPlatformVersion>33</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <ApplicationId>org.openfd.game</ApplicationId>
+    <ApplicationTitle>Open Fire Department</ApplicationTitle>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+    <AssemblyName>OpenFD</AssemblyName>
+    <RootNamespace>OpenFD.Droid</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- téléphones et tablettes (arm64) ; x64 : émulateur Android du PC -->
+    <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <!-- le jeu se sert de la réflexion (JSON) : pas d'élagage du code, donc pas de précompilation ReadyToRun (.NET 11 et
+         plus, moteur CoreCLR ; avant, moteur Mono : rien à régler) -->
+    <PublishTrimmed>false</PublishTrimmed>
+    <PublishReadyToRun>false</PublishReadyToRun>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MonoGame.Framework.Android" Version="3.8.6.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\OpenFD.Game\OpenFD.Game.csproj" />
+    <ProjectReference Include="..\OpenFD.FD2\OpenFD.FD2.csproj" />
+    <ProjectReference Include="..\OpenFD.FD3\OpenFD.FD3.csproj" />
+    <ProjectReference Include="..\OpenFD.EzTree\OpenFD.EzTree.csproj" />
+    <!-- OpenFD.Video n'est pas « indépendant du système » (IsRidAgnostic=false, pour choisir sa bibliothèque native sur
+         PC) : sans cela, il recevrait le système Android visé (android-arm64…), qu'il ne connaît pas. Ici, la
+         bibliothèque native passe par AndroidNativeLibrary, plus bas. -->
+    <ProjectReference Include="..\OpenFD.Video\OpenFD.Video.csproj" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" />
+    <ProjectReference Include="..\OpenFD.Multiplayer\OpenFD.Multiplayer.csproj" />
+    <ProjectReference Include="..\OpenFD.Mp3\OpenFD.Mp3.csproj" />
+  </ItemGroup>
+
+  <!-- le code du jeu, partagé avec la version PC -->
+  <ItemGroup>
+    <Compile Include="..\OpenFD.MG\**\*.cs" Exclude="..\OpenFD.MG\bin\**;..\OpenFD.MG\obj\**;..\OpenFD.MG\Program.cs;..\OpenFD.MG\Touch.cs" Link="Jeu\%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!-- fichiers fournis avec OpenFD : rangés dans l'APK, copiés au premier lancement (MainActivity.CopyAssets) ; la version
+       de démonstration (dossier « demo » à la racine, sans ses sauvegardes) : copiée seulement si le joueur la choisit -->
+  <ItemGroup>
+    <AndroidAsset Include="..\..\languages\*.ini" Link="Assets\languages\%(Filename)%(Extension)" />
+    <AndroidAsset Include="..\OpenFD.MG\Assets\**\*" Link="Assets\Assets\%(RecursiveDir)%(Filename)%(Extension)" />
+    <AndroidAsset Include="..\..\demo\Data\**\*" Link="Assets\demo\Data\%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!-- lecture des vidéos Bink : openfdvideo compilé pour Android (native\OpenFDvideo\build_android.sh) -->
+  <ItemGroup>
+    <AndroidNativeLibrary Include="..\OpenFD.Video\runtimes\android-arm64\native\libopenfdvideo.so" Abi="arm64-v8a" />
+    <AndroidNativeLibrary Include="..\OpenFD.Video\runtimes\android-x64\native\libopenfdvideo.so" Abi="x86_64" />
+  </ItemGroup>
+</Project>

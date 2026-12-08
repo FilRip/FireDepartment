@@ -61,7 +61,8 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     private SN.Matrix4x4 _viewProj, _view, _proj;
     private SN.Vector3 _eye;
     private int _fbW, _fbH, _winW, _winH;
-    private float _scale = 1;   // échelle de l'écran (100 % = 1)
+    private float _scale = 1;   // échelle de l'interface : celle de l'écran (100 % = 1) × la taille du HUD (options)
+    private float _dpiScale = 1;   // échelle de l'écran seule (taille de la fenêtre)
     private float _bright = 1f;      // luminosité (1 = comme le jeu d'origine : mêmes calculs que ses shaders)
 
     // temps
@@ -93,6 +94,12 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
             GraphicsProfile = GraphicsProfile.HiDef, PreferMultiSampling = true, SynchronizeWithVerticalRetrace = true,
             PreferredBackBufferWidth = 1400, PreferredBackBufferHeight = 860, PreferredDepthStencilFormat = DepthFormat.Depth24,
         };
+        // Android : tout l'écran, en paysage seulement (dans un sens ou dans l'autre)
+        if (OperatingSystem.IsAndroid())
+        {
+            _gdm.IsFullScreen = true;
+            _gdm.SupportedOrientations = DisplayOrientation.LandscapeLeft | DisplayOrientation.LandscapeRight;
+        }
         // anticrénelage (option « Anticrénelage » : 0, 2, 4, 8 échantillons), fixé au démarrage du jeu ;
         // FD3_SANS_MSAA : sans (cartes ou pilotes qui le refusent : Program.cs relance alors le jeu ainsi)
         _aaAtStart = Settings.Load(files.DataDir).Antialiasing;
@@ -109,17 +116,22 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     {
         base.Initialize();
         // fenêtre à la taille de l'écran : 1400 × 860 à 100 %, agrandie suivant l'échelle (200 % → 2800 × 1720), sans dépasser l'écran
-        _scale = Display.Scale(Window.Handle);
+        _dpiScale = Display.Scale(Window.Handle);
+        _scale = _dpiScale * HudFactor;
         DisplayMode mode = GraphicsAdapter.DefaultAdapter.CurrentDisplayMode;
-        int w = (int)Math.Min(1400 * _scale, mode.Width * 0.92f), h = (int)Math.Min(860 * _scale, mode.Height * 0.88f);
+        int w = (int)Math.Min(1400 * _dpiScale, mode.Width * 0.92f), h = (int)Math.Min(860 * _dpiScale, mode.Height * 0.88f);
         if (CapturePath != null)
         {
             w = 1400;
             h = 860;
         }
-        _gdm.PreferredBackBufferWidth = w;
-        _gdm.PreferredBackBufferHeight = h;
-        _gdm.ApplyChanges();
+        // Android : l'écran entier, à sa taille (pas de fenêtre)
+        if (!OperatingSystem.IsAndroid())
+        {
+            _gdm.PreferredBackBufferWidth = w;
+            _gdm.PreferredBackBufferHeight = h;
+            _gdm.ApplyChanges();
+        }
         Window.ClientSizeChanged += (_, _) =>
         {
             Rectangle b = Window.ClientBounds;
@@ -130,10 +142,12 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
                 _gdm.ApplyChanges();
             }
         };
-        Window.TextInput += (_, e) => OnChar(e.Character);
+#if !ANDROID
+        Window.TextInput += (_, e) => OnChar(e.Character);   // (Android : pas de clavier ; le pseudo passe par AskText)
+#endif
         // écran tactile : lu dans SDL (Touch.cs) ; en mode tactile, SDL ne change plus le doigt en souris
         TouchScreen.Start();
-        TouchScreen.MouseFromTouch(!(_settings.TouchScreen && TouchAvailable));
+        TouchScreen.MouseFromTouch(!TouchWanted);
     }
 
     protected override void LoadContent()
@@ -183,6 +197,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         LoadCursors();
         _settings = Settings.Load(_files.DataDir);
         ApplySettings();
+        RefreshScale();   // taille du HUD des options
         // difficulté de la dernière mission jouée (options) : celle choisie d'office dans les menus
         if (CapturePath == null && Array.IndexOf(Diffs, _settings.LastDifficulty) >= 0)
             _difficulty = _settings.LastDifficulty;
@@ -408,9 +423,11 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         _audio.ReleaseFinished();
     }
 
-    protected override void Update(GameTime gameTime)
+    /// <summary>Une image : entrées, simulation, sons (appelée par Update, OpenFDGame.Perf.cs).</summary>
+    private void UpdateFrame(GameTime gameTime)
     {
         float dt = (float)Math.Min(0.1, gameTime.ElapsedGameTime.TotalSeconds);
+        FitAndroidScreen();
         AltEnter();
         ClickSound();
         _fbW = GraphicsDevice.PresentationParameters.BackBufferWidth;
@@ -495,7 +512,8 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         base.Update(gameTime);
     }
 
-    protected override void Draw(GameTime gameTime)
+    /// <summary>Le dessin d'une image (appelé par Draw, OpenFDGame.Perf.cs).</summary>
+    private void DrawFrame(GameTime gameTime)
     {
         _fbW = GraphicsDevice.PresentationParameters.BackBufferWidth;
         _fbH = GraphicsDevice.PresentationParameters.BackBufferHeight;
@@ -558,8 +576,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
             else
             {
                 RenderPreview(time);
-                RenderShadowMap();
-                Render3D(time);
+                RenderScene(time);   // ombres, puis la scène 3D (à la résolution de rendu : OpenFDGame.SceneScale.cs)
             }
             RenderHud();
             RenderScreen();
@@ -573,8 +590,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
             else
             {
                 RenderPreview(time);
-                RenderShadowMap();
-                Render3D(time);
+                RenderScene(time);   // ombres, puis la scène 3D (à la résolution de rendu : OpenFDGame.SceneScale.cs)
             }
             RenderHud();
         }
@@ -1318,6 +1334,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         ClearFireParticles();
         _fps = null;   // vue FPS : finie avec la partie
         _fpsDrivenBody = null;
+        _miniHidden = !_settings.ShowMinimap;   // option « Voir la mini-carte » (touche M en jeu)
         IsMouseVisible = true;
         _mission = mission;
         _difficulty = difficulty;
@@ -1752,7 +1769,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         string key = TreePreset(model) + "#" + (seed % 3);
         if (_treeVariants.TryGetValue(key, out (int bark, int leaves, float h, float y0) v))
             return v;
-        string dir = Path.Combine(AppContext.BaseDirectory, "Assets", "trees");
+        string dir = Path.Combine(AppDirs.Base, "Assets", "trees");
         EzTree.TreeGenerator.Options o = OpenFD.EzTree.TreeGenerator.Options.FromJson(File.ReadAllText(Path.Combine(dir, TreePreset(model) + ".json")));
         o.Seed = 1000 + seed % 3;
         EzTree.TreeGenerator tr = new OpenFD.EzTree.TreeGenerator(o);
@@ -1805,7 +1822,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     {
         if (_texCache.ContainsKey("ez:" + name))
             return;
-        string p = Path.Combine(AppContext.BaseDirectory, "Assets", "trees", name + ".tga");
+        string p = Path.Combine(AppDirs.Base, "Assets", "trees", name + ".tga");
         _texCache["ez:" + name] = File.Exists(p) && Tex.DecodeTga(File.ReadAllBytes(p)) is { } img ? Tex.FromRgba(GraphicsDevice, img.w, img.h, img.rgba) : null;
     }
 
@@ -2110,6 +2127,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     private void Render3D(float time)
     {
         float brightSaved = _bright;
+        PerfSecStart();
         RenderNightMap(_nightFrameDt);   // nuit : carte des lumières de cette image, avant la scène
         _bright *= 1 + 0.6f * _flash;   // éclair d'une explosion
         try { Render3DCore(time); } finally { _bright = brightSaved; }
@@ -2181,6 +2199,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         // cinématique : comme le moteur d'origine, les faces vues de dos ne sont pas dessinées ; une caméra placée
         // dans un bâtiment (London : plan sur les boutiques depuis le cinéma) voit ainsi au travers du mur
         gd.RasterizerState = _cineOn ? SceneCull : RasterizerState.CullNone;
+        PerfSec(0);
         foreach ((VertexBuffer vb, IndexBuffer ib, int count, Texture2D? tex, Texture2D? dirt, Texture2D? lm, bool alpha, bool roof, int mode, bool caster, int bld) d in _sceneDraw)
         {
             if (d.roof && !RoofShown(d.bld))
@@ -2196,11 +2215,13 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
             }
         }
         gd.RasterizerState = RasterizerState.CullNone;
+        PerfSec(1);
         RenderWater(_viewProj.X());  // rivière, mer : texture qui défile (OpenFDGame.Water.cs)
         bool lids = true;
         EditorLids(ref lids);
         if (lids)
             RenderLids(_viewProj.X());   // couvercles noirs des pièces pas encore atteintes
+        PerfSec(2);
         gd.SamplerStates[1] = SamplerState.AnisotropicWrap;
         gd.SamplerStates[2] = SamplerState.LinearWrap;
         foreach ((MeshGpu? mesh, bool roof, int layer) in _draw)
@@ -2213,23 +2234,32 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
             DrawMesh(mesh, Matrix.Identity);
             _nightBright = false;
         }
+        PerfSec(3);
         if (_objects)
             DrawTrees(new BoundingFrustum(_viewProj));
+        PerfSec(4);
         if (EditorMode)
         {
             EditorRender3D(time);
             return;
         }
         RenderUnits();
+        PerfSec(5);
         RenderDroppedNozzles();   // lance au bout d'un tuyau posé à terre (option des tuyaux)
         RenderOpenings();
+        PerfSec(6);
         RenderExplosives();
+        PerfSec(7);
         RenderGhosts();
+        PerfSec(8);
         RenderBeacons();                       // gyrophares : lumière ajoutée, après tout ce qui est opaque
+        PerfSec(9);
         RenderSelectionRings(_viewProj.X());   // après les unités et les véhicules : ce qui passe derrière eux est caché
         RenderHoses(_viewProj.X());            // tuyaux (option Gameplay.EnableHoses) : même raison
         RenderAirSupport(_viewProj.X());       // cible du bombardier d'eau, ombre de l'avion
+        PerfSec(10);
         RenderParticles(time);
+        PerfSec(12);
     }
 
     /// <summary>Arbres (_treeDraw) dont la sphère touche la vue : la caméra, ou la zone de la carte d'ombres.</summary>
@@ -2902,6 +2932,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         }
         if (particles)
             FireParticlesStep(fireDt, time, right, up);
+        PerfSec(11);
         if (_pv.Count == 0 && _fv.Values.All(b => b.Count == 0))
             return;
         GraphicsDevice gd = GraphicsDevice;
@@ -2923,7 +2954,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
                 foreach (EffectPass pass in _part.CurrentTechnique.Passes)
                 {
                     pass.Apply();
-                    gd.DrawUserPrimitives(PrimitiveType.TriangleList, arr, from, n / 3);
+                    _partStream.Draw(gd, arr, from, n / 3);
                 }
             }
             _part.DiffuseColor = Vector3.One;
@@ -2934,7 +2965,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
             foreach (EffectPass pass in _part.CurrentTechnique.Passes)
             {
                 pass.Apply();
-                gd.DrawUserPrimitives(PrimitiveType.TriangleList, arr, smokeCount, (arr.Length - smokeCount) / 3);
+                _partStream.Draw(gd, arr, smokeCount, (arr.Length - smokeCount) / 3);
             }
         }
         // flammes : images animées du jeu (Gfx\Effect\Shaders\<modèle>0.dds), d'abord posées (teintées, un peu transparentes),
@@ -2953,20 +2984,20 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
                 foreach (EffectPass pass in _part.CurrentTechnique.Passes)
                 {
                     pass.Apply();
-                    gd.DrawUserPrimitives(PrimitiveType.TriangleList, sa, 0, sa.Length / 3);
+                    _partStream.Draw(gd, sa, 0, sa.Length / 3);
                 }
             }
             foreach (EffectPass pass in _part.CurrentTechnique.Passes)
             {
                 pass.Apply();
-                gd.DrawUserPrimitives(PrimitiveType.TriangleList, fa, 0, fa.Length / 3);
+                _partStream.Draw(gd, fa, 0, fa.Length / 3);
             }
             gd.BlendState = BlendState.Additive;
             _part.Alpha = _settings.FireParticles ? FireParticleGlow : FlameGlow;
             foreach (EffectPass pass in _part.CurrentTechnique.Passes)
             {
                 pass.Apply();
-                gd.DrawUserPrimitives(PrimitiveType.TriangleList, fa, 0, fa.Length / 3);
+                _partStream.Draw(gd, fa, 0, fa.Length / 3);
             }
             _part.Alpha = 1f;
         }
@@ -2982,6 +3013,8 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     // caméra (comme les particules du jeu) : elle ne paraît plus plate quand la vue plonge.
     private readonly Dictionary<string, List<VertexPositionColorTexture>> _fv = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, List<VertexPositionColorTexture>> _fvSoot = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Sommets des particules, flammes et jets, envoyés à la carte graphique à chaque image (StreamVertices.cs).</summary>
+    private readonly StreamVertices<VertexPositionColorTexture> _partStream = new();
     private readonly Dictionary<string, Texture2D?> _flameTex = new(StringComparer.OrdinalIgnoreCase);
     private const int FlameCols = 4, FlameRows = 8;   // 32 images de 128 × 128 dans une texture de 512 × 1024
     private const string DefaultFlameModel = "fire_classic1";
@@ -3470,11 +3503,17 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         }
         float m = 12 * _scale, pad = 14 * _scale;
         float lh = _ui.LineHeight + 4 * _scale, w = lines.Max(l => _ui.Measure(l.s)) + 2 * pad, h = lines.Count * lh + 20 * _scale;
+        // option « Afficher la batterie » : sa charge sur la ligne de la mission, calée à droite du cadre
+        string? battery = _settings.ShowBattery && Battery.Percent() is { } charge ? Hud("HudBattery", charge) : null;
+        if (battery != null)
+            w = MathF.Max(w, _ui.Measure(lines[0].s) + _ui.Measure(battery) + 2 * pad + 24 * _scale);
         float px0 = _fbW - w - m;   // en haut à droite (les objectifs sont à gauche)
         if (PauseButtonShown || MuteIconShown)
             px0 -= PauseButtonRect().w + m;   // mode tactile : l'icône « pause » prend le coin ; son coupé : le haut-parleur barré
         _ui.Rect(px0, m, w, h, panel);
         float y = m + 10 * _scale;
+        if (battery != null)
+            _ui.Text(px0 + w - pad - _ui.Measure(battery), y, battery, Battery.Percent() <= 20 ? new SN.Vector4(1f, 0.35f, 0.3f, 1) : txt);
         foreach ((string? s, SN.Vector4 c) in lines)
         {
             _ui.Text(px0 + pad, y, s, c);

@@ -17,6 +17,14 @@ public sealed class SceneAssets
     private readonly Dictionary<string, ClassFile> _classCache = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, Dictionary<string, string>> _texIndex = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, MeshAsset> _meshes = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>
+    /// Pièces des modèles déjà cherchées (ModelParts, WreckParts, BeaconParts) : la recherche relit le fichier .sg et
+    /// chaque .mesh ; certaines sont demandées à chaque image (portes animées, nuit) : très lent sur un téléphone.
+    /// </summary>
+    private readonly ConcurrentDictionary<string, List<Node>> _parts = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Pièces gardées pour cette clé, sinon cherchées une fois (une erreur n'est pas gardée : redonnée à chaque appel).</summary>
+    private List<Node> CachedParts(string key, Func<List<Node>> find) => new List<Node>(_parts.GetOrAdd(key, _ => find()));
     private static readonly ConcurrentDictionary<string, byte> _missing = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
@@ -242,7 +250,9 @@ public sealed class SceneAssets
     /// (Veh_P_FR_pumper.sg : Veh_P_FR_pumper_e2 porte Veh_P_FR_pumper_dead et les débris Veh_P_FR_pumper_Debr00…),
     /// avec leur propre texture d'épave (veh_p_fr_pumper_dead.tga). Liste vide : le modèle n'a pas d'épave.
     /// </summary>
-    public List<Node> WreckParts(string model)
+    public List<Node> WreckParts(string model) => CachedParts("wreck|" + model, () => FindWreckParts(model));
+
+    private List<Node> FindWreckParts(string model)
     {
         string dir = model.Contains('\\') ? model[..model.LastIndexOf('\\')] : "Placeable";
         if (!model.Contains('\\'))
@@ -335,7 +345,9 @@ public sealed class SceneAssets
     /// giro_blanc), que le jeu fait tourner. Aussi les phares avant (« Phare_GB_pumper » : cône de lumière blanche) et les
     /// halos (« Gb_pump_Glow_01 »), qui ne tournent pas. Écartées de ModelParts (SkipRx), dessinées à part.
     /// </summary>
-    public List<Node> BeaconParts(string model)
+    public List<Node> BeaconParts(string model) => CachedParts("beacon|" + model, () => FindBeaconParts(model));
+
+    private List<Node> FindBeaconParts(string model)
     {
         string dir = model.Contains('\\') ? model[..model.LastIndexOf('\\')] : "Placeable";
         string path = model.Contains('\\') ? model : "Placeable\\" + model;
@@ -357,7 +369,9 @@ public sealed class SceneAssets
     /// Pièces d'un modèle dans un état d'endommagement : « e1 » intact, « e2 », « e3 » abîmé, « dead » détruit
     /// (véhicules : veh_c_classic1_e1 … _e3, veh_c_classic1_dead). État absent : l'état intact.
     /// </summary>
-    public List<Node> ModelParts(string model, string state)
+    public List<Node> ModelParts(string model, string state) => CachedParts(state + "|" + model, () => FindModelParts(model, state));
+
+    private List<Node> FindModelParts(string model, string state)
     {
         if (!state.Equals("e1", StringComparison.OrdinalIgnoreCase))
         {

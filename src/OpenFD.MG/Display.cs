@@ -33,6 +33,11 @@ public static class Display
 
     public static float Scale(IntPtr sdlWindow)
     {
+#if ANDROID
+        // Android : la densité de l'écran (1 = 160 points par pouce), par pas de 25 %
+        float density = Android.App.Application.Context.Resources?.DisplayMetrics?.Density ?? 1f;
+        return MathF.Round(Math.Clamp(density, 0.75f, 6f) * 4) / 4;
+#else
         float s = 0;
         if (OperatingSystem.IsWindows())
         {
@@ -53,5 +58,6 @@ public static class Display
         if (s < 0.75f || s > 6)
             s = 1;
         return MathF.Round(s * 4) / 4;   // par pas de 25 %
+#endif
     }
 }

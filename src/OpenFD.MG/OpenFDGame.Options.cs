@@ -12,13 +12,16 @@ namespace OpenFD.MG;
 public sealed partial class OpenFDGame
 {
     /// <summary>Numéro de la livraison (openfdN) : mention du menu principal et titre de l'éditeur.</summary>
-    internal const string BuildNumber = "375";
+    internal const string BuildNumber = "387";
 
     private Settings _settings = new();
     private int _screen;          // 0 menu principal, 1 choix de la mission, 2 options, 3 pause, 4 sauvegardes, 9 choix du jeu
     private int _mainIndex, _optIndex;
     /// <summary>Onglet des options : 0 sons, 1 graphiques, 2 jeu.</summary>
     private int _optTab;
+    private int _optScroll;              // options : première ligne affichée (la liste défile si elle ne tient pas)
+    private bool _optScrollDrag;         // curseur de la barre de défilement tiré à la souris
+    private float _optScrollGrab;
     /// <summary>Anticrénelage en service (0 : sans ; FD3_SANS_MSAA, carte qui le refuse).</summary>
     private readonly int _msaaStart;
     /// <summary>Anticrénelage enregistré au démarrage du jeu (Settings.Antialiasing) : un autre choix attend le prochain lancement.</summary>
@@ -94,8 +97,8 @@ public sealed partial class OpenFDGame
 
     private void ApplyResolution()
     {
-        if (CapturePath != null)
-            return;
+        if (CapturePath != null || OperatingSystem.IsAndroid())
+            return;   // Android : toujours l'écran entier
         string key = _settings.Resolution + (FullscreenNow ? "F" : "W");
         if (_appliedRes == key)
             return;
@@ -117,8 +120,8 @@ public sealed partial class OpenFDGame
             }
             else
             {
-                _gdm.PreferredBackBufferWidth = (int)Math.Min(1400 * _scale, mode.Width * 0.92f);
-                _gdm.PreferredBackBufferHeight = (int)Math.Min(860 * _scale, mode.Height * 0.88f);
+                _gdm.PreferredBackBufferWidth = (int)Math.Min(1400 * _dpiScale, mode.Width * 0.92f);
+                _gdm.PreferredBackBufferHeight = (int)Math.Min(860 * _dpiScale, mode.Height * 0.88f);
             }
         }
         else if (!FullscreenNow && !_gdm.IsFullScreen)
@@ -149,7 +152,7 @@ public sealed partial class OpenFDGame
     private void ApplySettings()
     {
         ApplyResolution();
-        TouchScreen.MouseFromTouch(!(_settings.TouchScreen && TouchAvailable));
+        TouchScreen.MouseFromTouch(!TouchWanted);
         if (_fontLang != _settings.Language)
         {
             _fontLang = _settings.Language;
@@ -303,13 +306,13 @@ public sealed partial class OpenFDGame
         ["InvertX"] = "Rotation : inverser l'axe horizontal",
         ["InvertY"] = "Rotation : inverser l'axe vertical",
         ["EdgeScroll"] = "Déplacer la caméra par la souris aux limites de l'écran",
-        ["Brightness"] = "Luminosité", ["Resolution"] = "Résolution de l'écran", ["Fullscreen"] = "Plein écran", ["Windowed"] = "Fenêtre",
+        ["Brightness"] = "Luminosité", ["HudScale"] = "Taille du HUD", ["Resolution"] = "Résolution de l'écran", ["Fullscreen"] = "Plein écran", ["Windowed"] = "Fenêtre",
         ["Textures"] = "Qualité des textures", ["Shadows"] = "Ombres", ["Language"] = "Langue",
         ["Antialiasing"] = "Anticrénelage", ["RestartNote"] = "Relancez le jeu pour appliquer les changements",
         ["TabSound"] = "Sons", ["TabGraphics"] = "Graphiques", ["TabGame"] = "Jeu", ["TabGameplay"] = "Gameplay",
         ["GpEnableDeath"] = "Activer la mort", ["GpOnlyOneOnLadder"] = "Seulement une unité simultanément sur les échelles",
         ["GpReanimateFirefighter"] = "Autoriser la réanimation des pompiers", ["GpEnableHoses"] = "Activer la gestion des tuyaux",
-        ["CameraFollow"] = "Suivi caméra", ["Preview"] = "Caméra aperçu (touche P)", ["FireParticles"] = "Feu en particules", ["TreeWind"] = "Arbres dans la brise",
+        ["CameraFollow"] = "Suivi caméra", ["Preview"] = "Caméra aperçu (touche P)", ["ShowMinimap"] = "Voir la mini-map (touche M)", ["RenderScale"] = "Résolution de rendu", ["ShowBattery"] = "Afficher la batterie", ["FireParticles"] = "Feu en particules", ["TreeWind"] = "Arbres dans la brise",
         ["Nationality"] = "Nationalité des unités",
         ["TabControls"] = "Commandes", ["TouchScreenOpt"] = "Utiliser l'écran tactile", ["GamepadOpt"] = "Utiliser la manette", ["ShowOrders"] = "Afficher les ordres en cours",
         ["Yes"] = "Oui", ["No"] = "Non", ["High"] = "Haute", ["Medium"] = "Moyenne", ["Low"] = "Basse",
@@ -334,7 +337,7 @@ public sealed partial class OpenFDGame
         if (_iniTexts.TryGetValue(lang, out Dictionary<string, string>? d))
             return d;
         d = new(StringComparer.OrdinalIgnoreCase);
-        string dir = Path.Combine(AppContext.BaseDirectory, "languages");
+        string dir = Path.Combine(AppDirs.Base, "languages");
         string? file = Directory.Exists(dir) ? Directory.EnumerateFiles(dir, "*.ini", CasePath.NoCase).FirstOrDefault(f => Path.GetFileNameWithoutExtension(f).Equals(lang, StringComparison.OrdinalIgnoreCase)) : null;
         bool editor = false;   // section [EDITOR] : textes de l'éditeur de missions, pas ceux du jeu
         if (file != null)
@@ -502,7 +505,7 @@ public sealed partial class OpenFDGame
         if (MenuBack(k, m, _screen != 0 && _screen != 3 && _optionsFrom != 3, _screen != 0) || (_screen == 3 && Pressed(k, Keys.Space)))
         {
             if (_screen == 0)
-                Exit();
+                QuitGame();
             else if (_screen == 3)
                 ClosePause();
             else
@@ -532,9 +535,11 @@ public sealed partial class OpenFDGame
             {
                 _optTab = tab;
                 _optIndex = 0;
+                _optScroll = 0;
                 return;
             }
         }
+        bool keyMove = Pressed(k, Keys.Down) || Pressed(k, Keys.Up);
         if (Pressed(k, Keys.Down))
             idx = Math.Min(rows.Count - 1, idx + 1);
         if (Pressed(k, Keys.Up))
@@ -542,9 +547,47 @@ public sealed partial class OpenFDGame
         int dir = Pressed(k, Keys.Right) ? 1 : Pressed(k, Keys.Left) ? -1 : 0;
         bool go = Pressed(k, Keys.Enter);
         (float lx, float ly, float lw, float lh) = ScreenLayout(LayoutRows(rows.Count));
-        for (int i = 0; i < rows.Count; i++)
+        // options trop nombreuses pour l'écran : la liste défile (molette, barre à droite ; au clavier, la ligne choisie
+        // reste visible)
+        (int first, int vis) = VisibleRows(rows.Count);
+        if (_screen == 2 && rows.Count > vis)
         {
-            float y = ly + i * lh;
+            if (keyMove)
+            {
+                if (idx < _optScroll)
+                    _optScroll = idx;
+                else if (idx >= _optScroll + vis)
+                    _optScroll = idx - vis + 1;
+            }
+            int wheel = m.ScrollWheelValue - _mPrev.ScrollWheelValue;
+            if (wheel != 0 && mx >= lx - 12 * _scale && mx <= lx + lw + 40 * _scale && my >= ly && my <= ly + vis * lh)
+                _optScroll -= Math.Sign(wheel);
+            (float tx, float ty, float tw, float th) = OptionsTrack(lx, ly, lw, lh, vis);
+            (float bx, float by, float bw, float bh) = OptionsThumb(lx, ly, lw, lh, vis, rows.Count);
+            if (click && mx >= bx && mx <= bx + bw && my >= by && my <= by + bh)
+            {
+                _optScrollDrag = true;
+                _optScrollGrab = my - by;
+                click = false;
+            }
+            else if (click && mx >= tx && mx <= tx + tw && my >= ty && my <= ty + th)
+            {
+                _optScroll += my < by ? -vis : vis;
+                click = false;
+            }
+            if (_optScrollDrag && m.LeftButton == ButtonState.Pressed)
+            {
+                float kk = (my - _optScrollGrab - ty) / MathF.Max(1, th - bh);
+                _optScroll = (int)MathF.Round(Math.Clamp(kk, 0, 1) * (rows.Count - vis));
+            }
+            _optScroll = Math.Clamp(_optScroll, 0, rows.Count - vis);
+            first = _optScroll;
+        }
+        if (m.LeftButton == ButtonState.Released)
+            _optScrollDrag = false;
+        for (int i = first; i < first + vis; i++)
+        {
+            float y = ly + (i - first) * lh;
             if (mx < lx || mx > lx + lw || my < y || my > y + lh)
                 continue;
             if (m.X != _mPrev.X || m.Y != _mPrev.Y || click)
@@ -581,7 +624,7 @@ public sealed partial class OpenFDGame
             _optIndex = 0;
         }),
         new(L("&Credits", "Générique"), null, VideoPath("credits.bik") != null, _ => StartCredits()),
-        new(L("&Exit", "Quitter"), null, true, _ => Exit()),
+        new(L("&Exit", "Quitter"), null, true, _ => QuitGame()),
     };
 
     private List<Row> PauseRows()
@@ -618,7 +661,7 @@ public sealed partial class OpenFDGame
             _audio?.PauseAll(false);
             OpenMenu();
         })),
-        new(L("&ExitGame", "Quitter le jeu"), null, true, _ => Exit()),
+        new(L("&ExitGame", "Quitter le jeu"), null, true, _ => QuitGame()),
     };
 
     // partie en réseau : ni chargement ni recommencer ; « Abandonner » quitte la partie (le serveur ramène tout le monde au salon)
@@ -636,14 +679,14 @@ public sealed partial class OpenFDGame
         new(L("&ExitGame", "Quitter le jeu"), null, true, _ =>
         {
             LeaveNetwork();
-            Exit();
+            QuitGame();
         }),
     };
 
     private const int OptionTabCount = 5;
 
     /// <summary>Ordres en cours affichés en haut à droite : le réglage, sinon oui (non en mode tactile).</summary>
-    private bool ShowOrdersNow => _settings.ShowOrders ?? !(_settings.TouchScreen && TouchAvailable);
+    private bool ShowOrdersNow => _settings.ShowOrders ?? !TouchWanted;
 
 
     /// <summary>Noms des onglets des options, dans l'ordre de _optTab.</summary>
@@ -712,13 +755,23 @@ public sealed partial class OpenFDGame
             },
             1 => new()
             {
-                new(O("Resolution"), _settings.Resolution == "" ? O("Auto").Split('(')[0].Trim() : _settings.Resolution.Replace("x", " × "), true, d =>
-                {
-                    List<string> rs = Resolutions();
-                    _settings.Resolution = rs[((rs.IndexOf(_settings.Resolution) + d) % rs.Count + rs.Count) % rs.Count];
-                    Changed();
-                }),
-                new(O("Fullscreen"), YN(FullscreenNow), true, _ =>
+                // Android : toujours l'écran entier (plein écran grisé) ; la résolution est celle de la scène 3D, agrandie
+                // à l'écran (OpenFDGame.SceneScale.cs)
+                OperatingSystem.IsAndroid()
+                    ? new Row(O("Resolution"), MobileResolutionName(), true, d =>
+                    {
+                        List<int> rs = MobileResolutions();
+                        int cur = Math.Max(0, rs.IndexOf(_settings.MobileResolution >= _fbH ? 0 : _settings.MobileResolution));
+                        _settings.MobileResolution = rs[((cur + d) % rs.Count + rs.Count) % rs.Count];
+                        Changed();
+                    })
+                    : new Row(O("Resolution"), _settings.Resolution == "" ? O("Auto").Split('(')[0].Trim() : _settings.Resolution.Replace("x", " × "), true, d =>
+                    {
+                        List<string> rs = Resolutions();
+                        _settings.Resolution = rs[((rs.IndexOf(_settings.Resolution) + d) % rs.Count + rs.Count) % rs.Count];
+                        Changed();
+                    }),
+                new(O("Fullscreen"), YN(FullscreenNow || OperatingSystem.IsAndroid()), !OperatingSystem.IsAndroid(), _ =>
                 {
                     ToggleFullscreen();
                     Changed();
@@ -727,6 +780,13 @@ public sealed partial class OpenFDGame
                 {
                     _settings.Brightness = Math.Clamp(_settings.Brightness + 10 * d, 40, 200);
                     Changed();
+                }),
+                // taille du HUD (mini-carte, barre des unités, objectifs, informations, icônes) et des menus
+                new(O("HudScale"), $"{Math.Clamp(_settings.HudScale, 10, 200)} %", true, d =>
+                {
+                    _settings.HudScale = Math.Clamp(Math.Clamp(_settings.HudScale, 10, 200) + 10 * d, 10, 200);
+                    Changed();
+                    RefreshScale();
                 }),
                 new(O("Textures"), texNames[Math.Max(0, Array.IndexOf(TexQ, _settings.Textures))], true, d =>
                 {
@@ -786,10 +846,11 @@ public sealed partial class OpenFDGame
                     _settings.Save();
                 }),
             },
-            // « Commandes » : écran tactile (grisé, à « Non », s'il n'y en a pas), manette
+            // « Commandes » : écran tactile (grisé, à « Non », s'il n'y en a pas), manette, rotation de la caméra, bords de l'écran
             4 => new()
             {
-                new(O("TouchScreenOpt"), YN(_settings.TouchScreen && TouchAvailable), TouchAvailable, _ =>
+                // Android : toujours le tactile (grisé, à « Oui »)
+                new(O("TouchScreenOpt"), YN(TouchWanted), TouchAvailable && !OperatingSystem.IsAndroid(), _ =>
                 {
                     _settings.TouchScreen = !_settings.TouchScreen;
                     Changed();
@@ -799,9 +860,7 @@ public sealed partial class OpenFDGame
                     _settings.Gamepad = !_settings.Gamepad;
                     Changed();
                 }),
-            },
-            _ => new()
-            {
+                // souris et clavier
                 new(O("InvertX"), YN(_settings.InvertX), true, _ =>
                 {
                     _settings.InvertX = !_settings.InvertX;
@@ -817,9 +876,31 @@ public sealed partial class OpenFDGame
                     _settings.EdgeScroll = !_settings.EdgeScroll;
                     Changed();
                 }),
+            },
+            _ => new()
+            {
                 new(O("Preview"), YN(_settings.Preview), true, _ =>
                 {
                     _settings.Preview = !_settings.Preview;
+                    Changed();
+                }),
+                // mini-carte montrée au début des missions ; en pleine partie (options de la pause) : tout de suite
+                new(O("ShowMinimap"), YN(_settings.ShowMinimap), true, _ =>
+                {
+                    _settings.ShowMinimap = !_settings.ShowMinimap;
+                    _miniHidden = !_settings.ShowMinimap;
+                    Changed();
+                }),
+                // scène 3D calculée plus petite, puis agrandie à l'écran (OpenFDGame.SceneScale.cs)
+                new(O("RenderScale"), $"{Math.Clamp(_settings.RenderScale, 25, 100)} %", true, d =>
+                {
+                    _settings.RenderScale = Math.Clamp(Math.Clamp(_settings.RenderScale, 25, 100) + 5 * d, 25, 100);
+                    Changed();
+                }),
+                // charge de la batterie, en haut à droite pendant la partie (Battery.cs)
+                new(O("ShowBattery"), YN(_settings.ShowBattery), true, _ =>
+                {
+                    _settings.ShowBattery = !_settings.ShowBattery;
                     Changed();
                 }),
                 new(O("Language"), LangName(_settings.Language), true, d =>
@@ -841,18 +922,54 @@ public sealed partial class OpenFDGame
     private (float x, float y, float w, float lh) ScreenLayout(int n)
     {
         // boutons étroits (menu principal, pause) ; les options gardent la place pour le réglage et sa valeur
-        float lh = _ui.LineHeight * (_screen == 2 ? 2.35f : 1.7f) + 8 * _scale, w = _screen == 2 ? MathF.Min(_fbW * 0.4f, 560 * _scale) : MathF.Min(_fbW * 0.35f, 480 * _scale);
+        // (la largeur suit la taille du HUD, sans dépasser l'écran)
+        float lh = _ui.LineHeight * (_screen == 2 ? 2.35f : 1.7f) + 8 * _scale, w = _screen == 2 ? MathF.Min(_fbW * 0.92f, 560 * _scale) : MathF.Min(_fbW * 0.9f, 480 * _scale);
         if (_screen == 2)
         {
             // options : titre près du haut, liste juste dessous, aide en bas ; tout tient dans l'écran (1080p compris) —
             // les lignes se resserrent si besoin (deux lignes de texte au moins par réglage)
-            float avail = _fbH - OptionsTop - TitleBlock - TitleGap - TabsBlock - OptionsHelpBlock - OptionsTop;
-            lh = MathF.Max(_ui.LineHeight * 2.05f, MathF.Min(lh, avail / Math.Max(1, n)));
-            float total = TitleBlock + TitleGap + TabsBlock + n * lh + OptionsHelpBlock;
+            // lignes qui ne tiennent pas : la liste défile (VisibleRows)
+            int shown = OptionsShown(n);
+            lh = MathF.Max(_ui.LineHeight * 2.05f, MathF.Min(lh, OptionsAvail / Math.Max(1, shown)));
+            float total = TitleBlock + TitleGap + TabsBlock + shown * lh + OptionsHelpBlock;
             float top = MathF.Max(OptionsTop, (_fbH - total) / 2);
             return ((_fbW - w) / 2, top + TitleBlock + TitleGap + TabsBlock, w, lh);
         }
-        return ((_fbW - w) / 2, MathF.Max(_fbH * 0.3f, (_fbH - n * lh) / 2), w, lh);
+        // menu principal, pause : les lignes se resserrent et la liste remonte si elle ne tient pas (grande taille du HUD)
+        float room = _fbH - 20 * _scale - _ui.LineHeight * 2.5f;
+        if (n * lh > room)
+            lh = MathF.Max(_ui.LineHeight * 1.25f, room / Math.Max(1, n));
+        float y0 = MathF.Max(_fbH * 0.3f, (_fbH - n * lh) / 2);
+        y0 = MathF.Max(10 * _scale, MathF.Min(y0, _fbH - n * lh - _ui.LineHeight * 2.5f));
+        return ((_fbW - w) / 2, y0, w, lh);
+    }
+
+    /// <summary>Options : hauteur libre pour la liste, entre les onglets et l'aide.</summary>
+    private float OptionsAvail => _fbH - OptionsTop - TitleBlock - TitleGap - TabsBlock - OptionsHelpBlock - OptionsTop;
+
+    /// <summary>Options : nombre de lignes affichées pour n lignes (celles qui tiennent à l'écran).</summary>
+    private int OptionsShown(int n) => Math.Max(1, Math.Min(n, (int)MathF.Floor(OptionsAvail / (_ui.LineHeight * 2.05f))));
+
+    /// <summary>Lignes affichées : la première et leur nombre (options : celles qui tiennent, à partir de _optScroll).</summary>
+    private (int first, int count) VisibleRows(int total)
+    {
+        if (_screen != 2)
+            return (0, total);
+        int vis = Math.Min(total, OptionsShown(LayoutRows(total)));
+        _optScroll = Math.Clamp(_optScroll, 0, Math.Max(0, total - vis));
+        return (_optScroll, vis);
+    }
+
+    /// <summary>Barre de défilement des options : à droite de la liste.</summary>
+    private (float x, float y, float w, float h) OptionsTrack(float lx, float ly, float lw, float lh, int vis) =>
+        (lx + lw + 18 * _scale, ly, 12 * _scale, vis * lh - 4 * _scale);
+
+    private (float x, float y, float w, float h) OptionsThumb(float lx, float ly, float lw, float lh, int vis, int total)
+    {
+        (float tx, float ty, float tw, float th) = OptionsTrack(lx, ly, lw, lh, vis);
+        float h = MathF.Max(24 * _scale, th * vis / Math.Max(1, total));
+        float y = ty + (th - h) * _optScroll / Math.Max(1, total - vis);
+        return (tx, y, tw, h);
     }
 
     // écran des options : marge du haut, hauteur du bandeau du titre, écart titre-liste, aide sous la liste
@@ -866,8 +983,10 @@ public sealed partial class OpenFDGame
     /// <summary>Case de l'onglet i, au-dessus de la liste placée en (lx, ly) de largeur lw.</summary>
     private (float x, float y, float w, float h) OptionTabRect(int i, float lx, float ly, float lw)
     {
-        float s = _scale, total = lw + 24 * s, w = total / OptionTabCount;
-        return (lx - 12 * s + i * w + 2 * s, ly - TabsBlock, w - 4 * s, TabsBlock - 10 * s);
+        // onglets aussi larges que la liste, ou plus si leurs noms ne tiennent pas (grande taille du HUD) : centrés sur elle
+        float s = _scale, w = MathF.Max((lw + 24 * s) / OptionTabCount, OptionTabNames().Max(t => _ui.Measure(t)) + 20 * s);
+        float x0 = lx + lw / 2 - w * OptionTabCount / 2;
+        return (x0 + i * w + 2 * s, ly - TabsBlock, w - 4 * s, TabsBlock - 10 * s);
     }
 
     /// <summary>Onglet des options sous la souris ; null : aucun.</summary>
@@ -969,11 +1088,20 @@ public sealed partial class OpenFDGame
                 _ui.Text(x + (w - _ui.Measure(tabs[i])) / 2, y + (h - _ui.LineHeight) / 2, tabs[i], on ? new SN.Vector4(1, 1, 1, 1) : txt);
             }
         }
-        _ui.Rect(lx - 12 * _scale, ly - 8 * _scale, lw + 24 * _scale, rows.Count * lh + 16 * _scale, new SN.Vector4(0.07f, 0.07f, 0.09f, 0.78f));
-        for (int i = 0; i < rows.Count; i++)
+        (int first, int vis) = VisibleRows(rows.Count);
+        _ui.Rect(lx - 12 * _scale, ly - 8 * _scale, lw + 24 * _scale, vis * lh + 16 * _scale, new SN.Vector4(0.07f, 0.07f, 0.09f, 0.78f));
+        // options qui ne tiennent pas : barre de défilement à droite de la liste
+        if (vis < rows.Count)
+        {
+            (float tx, float ty, float tw, float th) = OptionsTrack(lx, ly, lw, lh, vis);
+            (float bx, float by, float bw, float bh) = OptionsThumb(lx, ly, lw, lh, vis, rows.Count);
+            _ui.Rect(tx, ty, tw, th, new SN.Vector4(0.12f, 0.12f, 0.15f, 0.95f));
+            _ui.Rect(bx, by, bw, bh, _optScrollDrag ? new SN.Vector4(1f, 0.55f, 0.25f, 1) : new SN.Vector4(0.85f, 0.35f, 0.1f, 0.9f));
+        }
+        for (int i = first; i < first + vis; i++)
         {
             Row r = rows[i];
-            float y = ly + i * lh, ty = y + (lh - _ui.LineHeight) / 2 - 2 * _scale;
+            float y = ly + (i - first) * lh, ty = y + (lh - _ui.LineHeight) / 2 - 2 * _scale;
             if (i == idx && r.Enabled)
                 _ui.Rect(lx, y, lw, lh - 4 * _scale, new SN.Vector4(0.85f, 0.35f, 0.1f, 0.55f));
             if (r.Value == null)
@@ -993,8 +1121,8 @@ public sealed partial class OpenFDGame
         bool restart = _screen == 2 && _settings.Antialiasing != _aaAtStart;
         if (restart)
             hw = MathF.Max(hw, _ui.Measure(O("RestartNote")) + 32 * _scale);
-        _ui.Rect((_fbW - hw) / 2, ly + rows.Count * lh + 16 * _scale, hw, _ui.LineHeight * (_screen == 2 ? (restart ? 4.2f : 3f) : 1.6f), new SN.Vector4(0, 0, 0, 0.7f));
-        _ui.Text((_fbW - _ui.Measure(help)) / 2, ly + rows.Count * lh + 24 * _scale, help, new SN.Vector4(0.65f, 0.65f, 0.65f, 1));
+        _ui.Rect((_fbW - hw) / 2, ly + vis * lh + 16 * _scale, hw, _ui.LineHeight * (_screen == 2 ? (restart ? 4.2f : 3f) : 1.6f), new SN.Vector4(0, 0, 0, 0.7f));
+        _ui.Text((_fbW - _ui.Measure(help)) / 2, ly + vis * lh + 24 * _scale, help, new SN.Vector4(0.65f, 0.65f, 0.65f, 1));
         if (_screen == 0)
         {
             // mention en bas à gauche du menu principal
@@ -1007,12 +1135,12 @@ public sealed partial class OpenFDGame
         if (_screen == 2)
         {
             string note = O("OptionsNote");
-            _ui.Text((_fbW - _ui.Measure(note)) / 2, ly + rows.Count * lh + 24 * _scale + _ui.LineHeight * 1.5f, note, new SN.Vector4(0.62f, 0.62f, 0.62f, 1));
+            _ui.Text((_fbW - _ui.Measure(note)) / 2, ly + vis * lh + 24 * _scale + _ui.LineHeight * 1.5f, note, new SN.Vector4(0.62f, 0.62f, 0.62f, 1));
             // anticrénelage changé : il ne s'applique qu'au prochain lancement du jeu
             if (restart)
             {
                 string again = O("RestartNote");
-                _ui.Text((_fbW - _ui.Measure(again)) / 2, ly + rows.Count * lh + 24 * _scale + _ui.LineHeight * 2.7f, again, new SN.Vector4(1f, 0.6f, 0.25f, 1));
+                _ui.Text((_fbW - _ui.Measure(again)) / 2, ly + vis * lh + 24 * _scale + _ui.LineHeight * 2.7f, again, new SN.Vector4(1f, 0.6f, 0.25f, 1));
             }
         }
         if (_screen == 3)
@@ -1031,7 +1159,7 @@ public sealed partial class OpenFDGame
         _openFdLogoTried = true;
         try
         {
-            string path = Path.Combine(AppContext.BaseDirectory, "Assets", "OpenFD_LOGO.png");
+            string path = Path.Combine(AppDirs.Base, "Assets", "OpenFD_LOGO.png");
             if (File.Exists(path))
             {
                 using FileStream fs = File.OpenRead(path);

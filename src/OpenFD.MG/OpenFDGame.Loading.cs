@@ -81,13 +81,29 @@ public sealed partial class OpenFDGame
         return name != null ? OverlayTexture(name) : null;
     }
 
+    /// <summary>
+    /// Android : affiche l'image dessinée (Present n'y affiche rien, l'image n'y est montrée qu'en fin de tour de boucle) ;
+    /// donné par l'activité. Null ailleurs.
+    /// </summary>
+    public Action? AfterPresent { get; set; }
+
+    private DateTime _statusLogged = DateTime.MinValue;
+    private readonly System.Diagnostics.Stopwatch _statusClock = System.Diagnostics.Stopwatch.StartNew();
+
     /// <summary>Écran de chargement : dessiné et affiché tout de suite (le chargement bloque la boucle du jeu).</summary>
     private void Status(string text, float progress = -1)
     {
         if (progress >= 0)
             _loadProgress = Math.Clamp(progress, 0, 1);
+        // Android : les étapes du chargement dans le journal (au plus une par seconde), pour voir où il s'arrête
+        if (OperatingSystem.IsAndroid() && (progress == 0 || DateTime.Now - _statusLogged >= TimeSpan.FromSeconds(1)))
+        {
+            _statusLogged = DateTime.Now;
+            Console.WriteLine($"[{_statusClock.Elapsed.TotalSeconds:0.0} s] {text}");
+        }
         DrawLoading();
         GraphicsDevice.Present();
+        AfterPresent?.Invoke();
     }
 
     private void DrawLoading()

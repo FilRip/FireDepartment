@@ -1555,8 +1555,9 @@ public sealed partial class OpenFDGame
                 Texture2D tex = new Texture2D(GraphicsDevice, size, size);
                 tex.SetData(px);
                 _cursorTex.Add(tex);
-                _cursors[c] = MouseCursor.FromTexture2D(tex, 0, 0);
-                _cursorImg[c] = tex;   // aussi dessinés dans le cercle des actions du mode tactile
+                _cursorImg[c] = tex;   // aussi dessinés dans le cercle des actions du mode tactile (et sous Android, sans souris)
+                if (!OperatingSystem.IsAndroid())
+                    _cursors[c] = MouseCursor.FromTexture2D(tex, 0, 0);
             }
             catch (Exception e) { Console.WriteLine("Curseur : " + e.Message); }
         }
@@ -1580,13 +1581,17 @@ public sealed partial class OpenFDGame
     /// </summary>
     private void RefreshScale()
     {
-        float s = Display.Scale(Window.Handle);
+        _dpiScale = Display.Scale(Window.Handle);
+        float s = _dpiScale * HudFactor;   // option « Taille du HUD » : tout l'affichage 2D (HUD, menus)
         if (MathF.Abs(s - _scale) <= 0.01f && MathF.Abs(s - _cursorScale) <= 0.01f)
             return;
         _scale = s;
         _ui.Scale = s;
         LoadCursors();
     }
+
+    /// <summary>Option « Taille du HUD » : de 10 à 200 %, soit de 0,1 à 2.</summary>
+    private float HudFactor => Math.Clamp(_settings.HudScale, 10, 200) / 100f;
 
     private void UpdateCursor()
     {

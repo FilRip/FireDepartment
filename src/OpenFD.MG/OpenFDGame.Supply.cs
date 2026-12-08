@@ -186,6 +186,7 @@ public sealed partial class OpenFDGame
     /// le tampon de profondeur : la partie du cercle qui passe sous ou derrière un véhicule (ou un mur) reste cachée.
     /// </summary>
     private BasicEffect? _ringFx;
+    private readonly StreamVertices<VertexPositionColor> _ringStream = new();
     private void RenderSelectionRings(Matrix viewProj)
     {
         SN.Vector3? selector = PadSelectorGround();   // manette : le sélecteur, au centre de l'écran
@@ -237,7 +238,7 @@ public sealed partial class OpenFDGame
         foreach (EffectPass pass in _ringFx.CurrentTechnique.Passes)
         {
             pass.Apply();
-            gd.DrawUserPrimitives(PrimitiveType.TriangleList, v.ToArray(), 0, v.Count / 3);
+            _ringStream.Draw(gd, v.ToArray(), 0, v.Count / 3);
         }
         gd.DepthStencilState = DepthStencilState.Default;
         gd.BlendState = BlendState.Opaque;

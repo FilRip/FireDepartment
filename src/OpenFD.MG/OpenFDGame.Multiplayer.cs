@@ -670,9 +670,45 @@ public sealed partial class OpenFDGame
     private (float x, float y, float w, float h) ServerListRect() => (NetMargin * 2, NetMargin + 70 * _scale + BtnH + 30 * _scale, _fbW - NetMargin * 4, _fbH - (NetMargin + 70 * _scale + BtnH + 30 * _scale) - NetMargin * 2 - BtnH * 2);
     private (float x, float y, float w, float h) IpDialog() => (_fbW / 2f - 260 * _scale, _fbH / 2f - 90 * _scale, 520 * _scale, 180 * _scale);
 
+    // ---- Android : le pseudo et l'adresse IP se tapent avec le clavier du système (pas de clavier physique) ----
+    private (int field, string text)? _askedText;   // texte tapé, pris en compte à l'image suivante (fil du jeu)
+    private volatile bool _askingText;
+
+    private void AskText(int field)
+    {
+        if (_askingText)
+            return;
+        _askingText = true;
+        string title = field == 1 ? L("&Alias", "Pseudo") : L("&IPAddress", "Adresse IP :");
+        string current = field == 1 ? _settings.PlayerName : _ipText;
+        KeyboardInput.Show(title, "", current).ContinueWith(t =>
+        {
+            if (t.Status == TaskStatus.RanToCompletion && t.Result != null)
+                _askedText = (field, t.Result);
+            _askingText = false;
+        });
+    }
+
+    private void AskedTextArrived()
+    {
+        if (_askedText is not { } a)
+            return;
+        _askedText = null;
+        string t = a.text.Trim();
+        if (a.field == 1)
+            PlayerName = t.Length > 20 ? t[..20] : t;
+        else
+        {
+            _ipText = t;
+            if (_ipDialog && t.Length > 0)
+                JoinServer(t);
+        }
+    }
+
     private void NetHomeInput(KeyboardState k, MouseState m)
     {
         float bw = 210 * _scale;
+        AskedTextArrived();
         if (_ipDialog)
         {
             (float dx, float dy, float dw, float dh) = IpDialog();
@@ -688,7 +724,11 @@ public sealed partial class OpenFDGame
                 return;
             }
             if (Clicked(m, field))
+            {
                 _textFocus = 2;
+                if (OperatingSystem.IsAndroid())
+                    AskText(2);
+            }
             if (Clicked(m, ok) && _ipText.Trim().Length > 0)
                 JoinServer(_ipText);
             return;
@@ -700,7 +740,14 @@ public sealed partial class OpenFDGame
             return;
         }
         if (Clicked(m, NameField()))
+        {
             _textFocus = 1;
+            if (OperatingSystem.IsAndroid())
+            {
+                _textFocus = 0;
+                AskText(1);
+            }
+        }
         (float lx, float ly, float lw, float lh) = ServerListRect();
         float rowH = _ui.LineHeight + 12 * _scale;
         for (int i = 0; i < _serverList.Count; i++)

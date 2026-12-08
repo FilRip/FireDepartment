@@ -99,7 +99,10 @@ public sealed partial class OpenFDGame
         _padPrev = _padNow;
         _padKeys.Clear();
         _padBtnRect = null;
+        _sysBack = _sysBackPending;
+        _sysBackPending = false;
         ReadPad();
+        SystemBack();
         if (!PadOn)
         {
             _padNow = PadB.None;
@@ -193,6 +196,35 @@ public sealed partial class OpenFDGame
         }
     }
 
+    /// <summary>
+    /// Android : bouton « retour » du système (en bas de l'écran, ou le geste), appuyé à cette image. MonoGame le donne
+    /// comme le bouton Back d'une manette n° 1 non branchée, une seule fois par appui (lu par ReadPad).
+    /// </summary>
+    private bool _sysBack, _sysBackPending;
+
+    /// <summary>
+    /// Android : le bouton « retour » reçu par l'activité (quand la vue du jeu ne l'a pas pris) ; compté à l'image suivante,
+    /// comme celui que donne MonoGame.
+    /// </summary>
+    public void SystemBackPressed() => _sysBackPending = true;
+
+    private void SysBackRead(GamePadState s)
+    {
+        if (OperatingSystem.IsAndroid() && !s.IsConnected && s.Buttons.Back == ButtonState.Pressed)
+            _sysBack = true;
+    }
+
+    /// <summary>
+    /// Le bouton « retour » d'Android : comme Échap (menu précédent, passer une vidéo ou le briefing ; en partie : la
+    /// pause, qui met le jeu en pause ; dans la pause : reprendre), sauf sur l'écran principal, où Échap quitterait le jeu.
+    /// </summary>
+    private void SystemBack()
+    {
+        if (!_sysBack || (_menu && _screen == 0 && _intro == null && _splash == null))
+            return;
+        _padKeys.Add(Keys.Escape);
+    }
+
     private void PadDirectionKeys()
     {
         if (_padFireUp)
@@ -252,8 +284,15 @@ public sealed partial class OpenFDGame
         _padNow = PadB.None;
         _padL = _padR = SN.Vector2.Zero;
         _padLT = _padRT = 0;
-        if (PadTestRead() || !PadOn)
+        if (PadTestRead())
             return;
+        if (!PadOn)
+        {
+            // Android : le bouton « retour » du système passe par la manette n° 1 (même sans manette)
+            if (OperatingSystem.IsAndroid())
+                SysBackRead(GamePad.GetState(PlayerIndex.One));
+            return;
+        }
         for (int i = 0; i < 4; i++)
         {
             GamePadState s;
@@ -266,7 +305,11 @@ public sealed partial class OpenFDGame
                 return;
             }
             if (!s.IsConnected)
+            {
+                if (i == 0)
+                    SysBackRead(s);
                 continue;
+            }
             PadB b = PadB.None;
             if (s.Buttons.A == ButtonState.Pressed)
                 b |= PadB.A;

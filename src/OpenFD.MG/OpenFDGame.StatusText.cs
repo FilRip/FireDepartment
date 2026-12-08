@@ -11,6 +11,7 @@ public sealed partial class OpenFDGame
     private static readonly Dictionary<string, string> HudTexts = new()
     {
         ["HudPaused"] = "en pause",
+        ["HudBattery"] = "Batterie : {0}%",
         ["HudSpeed"] = "vitesse ×{0}",
         ["HudFires"] = "{0} foyers en feu · fumée {1}",
         ["HudSpraying"] = "Arrosage : {0} - réserve {1}",

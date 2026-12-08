@@ -11,6 +11,10 @@ fichier, les images (RGBA) et le son (16 bits entrelacés). Voir les commentaire
   (`win-arm64`, `linux-arm64`).
 - Recompiler : `./build.sh` (Linux, avec gcc, make, nasm, mingw-w64, git) pour x64 ; `./build_arm64.sh` pour ARM64
   (Linux, avec gcc-aarch64-linux-gnu, et llvm-mingw pour Windows ARM64).
+- Android 13 et plus (arm64 pour les appareils, x86_64 pour l'émulateur) : `./build_android.sh` (Linux ou WSL, avec
+  clang, lld, cmake, ninja, git, Python 3) ; avec `ANDROID_NDK_HOME`, le NDK est utilisé, sinon le script fabrique ce
+  qu'il faut à partir des sources d'Android (bionic) et de LLVM (voir `android/`). Résultat :
+  `src/OpenFD.Video/runtimes/android-arm64/native/` et `android-x64/native/`, rangés dans l'APK par `OpenFD.Android`.
 - `src/OpenFD.Video` copie à côté du programme la bibliothèque du système visé (`dotnet publish -r linux-arm64`…) ;
   sans système visé, celles de Windows, Linux et macOS pour le processeur de la machine qui compile.
 - Portage macOS : compiler FFmpeg de la même façon sur un Mac, puis

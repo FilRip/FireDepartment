@@ -18,9 +18,16 @@ public sealed class Settings
     public int VolumeEffects { get; set; } = 80;    // % effets (tout le reste)
     public int VolumeMusic { get; set; } = 50;      // % ambiance (musiques)
     public int Brightness { get; set; } = 100;      // % (100 : comme le jeu d'origine)
+    public int HudScale { get; set; } = OperatingSystem.IsAndroid() ? 50 : 100;   // taille du HUD et des menus, en % (10 à 200 ; Android : 50 au premier démarrage)
     public bool BrightnessNeutral { get; set; }     // réglage déjà passé de l'ancienne valeur par défaut (150 %) à 100 %
     public string Resolution { get; set; } = "";    // « 1920x1080 » ; vide : fenêtre à la taille de l'écran
     public bool Fullscreen { get; set; }
+    /// <summary>Android : hauteur (en lignes) de l'image 3D, à la largeur gardant les proportions de l'écran ; 0 : celle de l'écran.</summary>
+    public int MobileResolution { get; set; }
+    /// <summary>Résolution de rendu : part (en %, 25 à 100) de la résolution à laquelle la scène 3D est calculée, puis agrandie à l'écran.</summary>
+    public int RenderScale { get; set; } = 100;
+    /// <summary>Charge de la batterie (téléphone, tablette, PC portable), en haut à droite pendant la partie.</summary>
+    public bool ShowBattery { get; set; } = OperatingSystem.IsAndroid();
     /// <summary>Réglages du jeu sans place dans le menu : modifiables à la main dans ce fichier.</summary>
     public GameplaySettings Gameplay { get; set; } = new();
     public string Textures { get; set; } = "high";  // high, med, low
@@ -30,6 +37,7 @@ public sealed class Settings
     public bool Gamepad { get; set; } = true;       // jouer avec la manette (onglet « Commandes », OpenFDGame.Gamepad.cs)
     public bool? ShowOrders { get; set; }   // ordres en cours des unités choisies, en haut à droite ; vide : oui, sauf avec l'écran tactile
     public bool FireParticles { get; set; } = true;   // feu en particules (OpenFDGame.FireParticles.cs) ; non : flammes en images posées
+    public bool ShowMinimap { get; set; } = true;   // mini-carte montrée au début de chaque mission (touche M : la montrer / cacher)
     public bool Preview { get; set; } = true;       // caméra aperçu : petite vue 3D de l'unité choisie, en bas à droite (touche P)
     public bool Shadows { get; set; } = true;       // ombres du soleil (au sol, et sur les objets et unités dans l'ombre du décor)
     public int Antialiasing { get; set; } = 8;      // anticrénelage : 0 (non), 2, 4, 8 échantillons (limité par la carte) ; au démarrage du jeu

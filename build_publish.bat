@@ -39,6 +39,9 @@ if errorlevel 1 goto erreur
 dotnet publish src\OpenFD.MG -c Release -r linux-arm64 --self-contained false -o publish\linux-arm64
 if errorlevel 1 goto erreur
 
+echo Android
+dotnet publish src\OpenFD.Android\OpenFD.Android.csproj -c Release "-p:AndroidSdkDirectory=C:\Tools\Android\sdk" -o publish\android
+
 echo Toutes les versions sont prêtes dans publish\
 pause
 exit /b 0

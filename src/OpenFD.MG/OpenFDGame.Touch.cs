@@ -51,7 +51,10 @@ public sealed partial class OpenFDGame
     private const double LongPress = 1.0;            // appui long : une seconde
     private const float RadialRange = 200;           // appui long : actions à 2 m autour du doigt
 
-    private bool TouchOn => ((_settings.TouchScreen && TouchAvailable) || Environment.GetEnvironmentVariable("FD3_TOUCHER") != null) && !EditorMode;
+    private bool TouchOn => (TouchWanted || Environment.GetEnvironmentVariable("FD3_TOUCHER") != null) && !EditorMode;
+
+    /// <summary>Jouer au doigt : l'option, s'il y a un écran tactile ; sous Android, toujours.</summary>
+    private bool TouchWanted => (_settings.TouchScreen && TouchAvailable) || OperatingSystem.IsAndroid();
 
     /// <summary>Un écran tactile est là (demandé une fois au système).</summary>
     private static bool TouchAvailable => _touchAvailable ??= TouchScreen.Available();

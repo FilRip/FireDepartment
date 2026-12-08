@@ -26,10 +26,10 @@ public sealed partial class OpenFDGame
         return u;
     }
 
-    /// <summary>Cadre de l'aperçu (pixels de l'image) : en bas à droite, un quart de la largeur, en 4/3.</summary>
+    /// <summary>Cadre de l'aperçu (pixels de l'image) : en bas à droite, un quart de la largeur, en 4/3 (× la taille du HUD).</summary>
     private (float x, float y, float w, float h) PreviewRect()
     {
-        float w = MathF.Round(Math.Clamp(_fbW * 0.22f, 160, 520));
+        float w = MathF.Round(Math.Clamp(_fbW * 0.22f, 160, 520) * HudFactor);
         float h = MathF.Round(w * 0.75f);
         float m = 12 * _scale;
         return (_fbW - w - m, _fbH - h - m, w, h);
@@ -111,7 +111,7 @@ public sealed partial class OpenFDGame
         if (_previewRt == null || _previewRt.Width != w || _previewRt.Height != h)
         {
             _previewRt?.Dispose();
-            _previewRt = new RenderTarget2D(gd, w, h, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8, Math.Min(_settings.Antialiasing, 4), RenderTargetUsage.DiscardContents);
+            _previewRt = new RenderTarget2D(gd, w, h, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8, RenderTargetSamples(Math.Min(_settings.Antialiasing, 4)), RenderTargetUsage.DiscardContents);
         }
         // caméra de l'aperçu : même direction que la vue normale, plus près et un peu plus plongeante
         SN.Vector3 target = _target, eye = _eye;

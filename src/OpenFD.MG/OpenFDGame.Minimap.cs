@@ -64,7 +64,8 @@ public sealed partial class OpenFDGame
     // emplacement à l'écran (pixels) : carré en bas à gauche
     private (float x, float y, float w, float h) MiniRect()
     {
-        float size = MathF.Max(180 * _scale, 0.27f * _fbH), m = 12 * _scale;   // environ un quart de la hauteur, comme dans le jeu
+        // environ un quart de la hauteur, comme dans le jeu (× la taille du HUD des options)
+        float size = MathF.Max(180 * _scale, 0.27f * _fbH * HudFactor), m = 12 * _scale;
         float aspect = _miniTex != null ? (float)_miniSrc.Width / _miniSrc.Height : _gridH > 0 ? _gridW / _gridH : 1;
         float w = aspect >= 1 ? size : size * aspect, h = aspect >= 1 ? size / aspect : size;
         return (m, _fbH - m - h, w, h);
@@ -205,10 +206,13 @@ public sealed partial class OpenFDGame
     private bool _showMessageHistory;
     private const int IconW = 54, IconH = 26;   // partie utile de l'icône (le bas de la bande est vide)
 
+    /// <summary>Bouton « i » : au-dessus de la mini-carte ; mini-carte cachée (touche M) : tout en bas à gauche.</summary>
     private (float x, float y, float s) ObjButton()
     {
         (float x, float y, float w, float h) r = MiniRect();
         float s = 32 * _scale;
+        if (_miniHidden)
+            return (r.x, _fbH - s - 12 * _scale, s);
         return (r.x, r.y - s - 8 * _scale, s);
     }
 

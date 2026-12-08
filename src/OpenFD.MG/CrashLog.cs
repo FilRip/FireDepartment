@@ -20,7 +20,7 @@ public static class CrashLog
     /// <summary>Ouvre le journal et prend en charge les exceptions non gérées ; sans effet si le dossier est en lecture seule.</summary>
     public static void Start()
     {
-        _dir = AppContext.BaseDirectory;
+        _dir = AppDirs.LogDir ?? AppDirs.Base;
         try
         {
             string path = Path.Combine(_dir, "OpenFD.log");
