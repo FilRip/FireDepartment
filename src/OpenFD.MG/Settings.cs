@@ -18,7 +18,7 @@ public sealed class Settings
     public int VolumeEffects { get; set; } = 80;    // % effets (tout le reste)
     public int VolumeMusic { get; set; } = 50;      // % ambiance (musiques)
     public int Brightness { get; set; } = 100;      // % (100 : comme le jeu d'origine)
-    public int HudScale { get; set; } = AppPlatform.Mobile ? 50 : 100;   // taille du HUD et des menus, en % (10 à 200 ; Android, iOS : 50 au premier démarrage)
+    public int HudScale { get; set; } = AppPlatform.Mobile ? 60 : 100;   // taille du HUD et des menus, en % (10 à 200 ; Android, iOS : 60 au premier démarrage)
     public bool BrightnessNeutral { get; set; }     // réglage déjà passé de l'ancienne valeur par défaut (150 %) à 100 %
     public string Resolution { get; set; } = "";    // « 1920x1080 » ; vide : fenêtre à la taille de l'écran
     public bool Fullscreen { get; set; }
