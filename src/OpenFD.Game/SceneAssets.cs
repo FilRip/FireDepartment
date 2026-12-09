@@ -46,6 +46,7 @@ public sealed class SceneAssets
         lock (_classCache)
             _classCache.Clear();
         _texIndex.Clear();
+        _lightmapNames.Clear();
         _meshes.Clear();
         _missions = null;
         _cubes = null;
@@ -538,6 +539,32 @@ public sealed class SceneAssets
     }
 
     public byte[]? Texture(string mission, string name) => ResolveTex(mission, name) is { } p ? _files.Read(p) : LooseLightmap(mission, name);
+
+    /// <summary>
+    /// Noms des éclairages précalculés (« FLM_… ») qui existent : dans les banques de textures (toutes missions) et dans
+    /// le dossier Lightmaps de la mission. Fait une fois par mission : chaque objet posé en cherche un à son nom, et
+    /// presque aucun n'en a ; sans cette liste, chaque recherche ratée parcourait toutes les banques et essayait un fichier.
+    /// </summary>
+    public bool MayHaveLightmap(string mission, string name) =>
+        _lightmapNames.GetOrAdd(mission, mi =>
+        {
+            HashSet<string> set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string p in _files.List("Gfx\\Textures\\"))
+            {
+                string b = p[(p.LastIndexOf('\\') + 1)..];
+                if (!b.StartsWith("FLM_", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (b.EndsWith(".dds", StringComparison.OrdinalIgnoreCase))
+                    b = b[..^4];
+                int at = b.IndexOf('@');
+                set.Add((at >= 0 ? b[..at] : b).Trim());
+            }
+            foreach (string p in _files.List($"Gfx\\Mission\\{GfxDir(mi)}\\Lightmaps\\"))
+                set.Add(Path.GetFileNameWithoutExtension(p[(p.LastIndexOf('\\') + 1)..]));
+            return set;
+        }).Contains(name.Trim());
+
+    private readonly ConcurrentDictionary<string, HashSet<string>> _lightmapNames = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>La texture existe : dans les banques, ou parmi les éclairages précalculés de la mission (voir LooseLightmap).</summary>
     public bool HasTexture(string mission, string name) => ResolveTex(mission, name) != null || LooseLightmap(mission, name) != null;

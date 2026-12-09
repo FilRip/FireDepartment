@@ -25,6 +25,7 @@ public sealed class GameFiles
         _cache = null;
         _banks.Clear();
         _loose.Clear();
+        _looseAll = null;
         string dataDir = DataDir;
         void Add(string rel, string prefix)
         {
@@ -126,22 +127,25 @@ public sealed class GameFiles
         return null;
     }
 
-    // fichier à part dans Data, sans tenir compte des majuscules (Linux, macOS : « FireStation » / « Firestation »)
+    // fichier à part dans Data, sans tenir compte des majuscules (Linux, macOS, Android : « FireStation » / « Firestation »).
+    // La liste de tous les fichiers à part est faite une seule fois (vidée par Rescan) : avant, chaque essai de lecture
+    // d'un fichier absent reparcourait les dossiers un à un, et le chargement d'une mission en fait des milliers.
+    private Dictionary<string, string>? _looseAll;
+
     private string? LooseIgnoreCase(string rel)
     {
         if (System.IO.Path.DirectorySeparatorChar == '\\')
             return null;   // Windows : déjà insensible à la casse
-        string cur = DataDir;
-        foreach (string part in rel.Split('\\', StringSplitOptions.RemoveEmptyEntries))
+        Dictionary<string, string>? all = _looseAll;
+        if (all == null)
         {
-            if (!Directory.Exists(cur))
-                return null;
-            string? next = Directory.EnumerateFileSystemEntries(cur).FirstOrDefault(e => System.IO.Path.GetFileName(e).Equals(part, StringComparison.OrdinalIgnoreCase));
-            if (next == null)
-                return null;
-            cur = next;
+            all = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (Directory.Exists(DataDir))
+                foreach (string f in Directory.EnumerateFiles(DataDir, "*", SearchOption.AllDirectories))
+                    all.TryAdd(System.IO.Path.GetRelativePath(DataDir, f).Replace(System.IO.Path.DirectorySeparatorChar, '\\'), f);
+            _looseAll = all;
         }
-        return File.Exists(cur) ? cur : null;
+        return all.TryGetValue(rel.TrimStart('\\'), out string? path) && File.Exists(path) ? path : null;
     }
 
     public byte[] Read(string rel) => TryRead(rel) ?? throw new FileNotFoundException(rel);

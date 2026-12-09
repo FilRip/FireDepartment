@@ -1714,7 +1714,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         foreach (string prefix in _assets.SceneNames(mission))
         {
             string lm = $"FLM_{prefix}_{part}_{id}";
-            if (_assets.HasTexture(mission, lm))
+            if (_assets.MayHaveLightmap(mission, lm) && _assets.HasTexture(mission, lm))
                 return lm;
         }
         return null;
