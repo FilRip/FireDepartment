@@ -12,7 +12,7 @@ namespace OpenFD.MG;
 public sealed partial class OpenFDGame
 {
     /// <summary>Numéro de la livraison (openfdN) : mention du menu principal et titre de l'éditeur.</summary>
-    internal const string BuildNumber = "396";
+    internal const string BuildNumber = "397";
 
     private Settings _settings = new();
     private int _screen;          // 0 menu principal, 1 choix de la mission, 2 options, 3 pause, 4 sauvegardes, 9 choix du jeu
@@ -465,7 +465,7 @@ public sealed partial class OpenFDGame
     {
         float lh = _ui.LineHeight;
         string ask = _pauseAsk?.ask ?? "";
-        float w = MathF.Min(_fbW * 0.9f, MathF.Max(460 * _scale, _ui.Measure(ask) + 60 * _scale)), h = lh * 5f + 30 * _scale;
+        float w = MathF.Min(_fbW * 0.9f, MathF.Max(460 * _scale, MathF.Max(_ui.Measure(ask), _ui.Measure(Hud("AskKeys"))) + 60 * _scale)), h = lh * 5f + 30 * _scale;
         float x = (_fbW - w) / 2, y = (_fbH - h) / 2;
         float bw = MathF.Max(MathF.Max(_ui.Measure(Hud("AskYes")), _ui.Measure(Hud("AskNo"))) + 40 * _scale, 120 * _scale), bh = lh * 1.7f;
         float by = y + h - bh - 14 * _scale, gap = 24 * _scale;

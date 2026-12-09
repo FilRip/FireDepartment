@@ -538,7 +538,7 @@ public sealed partial class OpenFDGame
     private (float x, float y, float w, float h, (float x, float y, float w, float h) yes, (float x, float y, float w, float h) no) DeleteAskLayout()
     {
         float lh = _ui.LineHeight;
-        float w = MathF.Min(_fbW * 0.9f, 460 * _scale), h = lh * 6.5f + 30 * _scale;
+        float w = MathF.Min(_fbW * 0.9f, MathF.Max(460 * _scale, _ui.Measure(Hud("DeleteKeys")) + 60 * _scale)), h = lh * 6.5f + 30 * _scale;
         float x = (_fbW - w) / 2, y = (_fbH - h) / 2;
         float bw = MathF.Max(MathF.Max(_ui.Measure(Hud("DeleteYes")), _ui.Measure(Hud("DeleteNo"))) + 40 * _scale, 120 * _scale), bh = lh * 1.7f;
         float by = y + h - bh - 14 * _scale, gap = 24 * _scale;

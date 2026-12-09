@@ -38,7 +38,7 @@ public sealed partial class OpenFDGame
         ["DeleteReplayAsk"] = "Effacer ce replay ?",
         ["DeleteYes"] = "Effacer",
         ["DeleteNo"] = "Annuler",
-        ["DeleteKeys"] = "← → : choisir · Entrée : valider · Échap : annuler",
+        ["DeleteKeys"] = "Gauche / Droite : choisir · Entrée : valider · Échap : annuler",
         ["FpsChoose"] = "Choisissez d'abord une unité",
         ["FpsEmpty"] = "Réserve vide",
         ["AgentWater"] = "eau",
