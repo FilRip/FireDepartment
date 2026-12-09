@@ -68,7 +68,8 @@
     <BundleResource Include="..\..\languages\*.ini" LogicalName="languages/%(Filename)%(Extension)" />
     <BundleResource Include="..\OpenFD.MG\Assets\**\*" LogicalName="Assets/%(RecursiveDir)%(Filename)%(Extension)" />
     <BundleResource Include="..\..\demo\Data\**\*" LogicalName="demo/Data/%(RecursiveDir)%(Filename)%(Extension)" />
-    <InterfaceDefinition Include="LaunchScreen.storyboard" />
+    <!-- écran de lancement : décrit dans Info.plist (UILaunchScreen), sans storyboard à compiler (ibtool) -->
+    <InterfaceDefinition Remove="**\*.storyboard" />
   </ItemGroup>
 
   <!--

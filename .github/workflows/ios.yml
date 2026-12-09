@@ -44,10 +44,20 @@ jobs:
           echo "SDK .NET choisi : $SDK"
           if [ -n "$SDK" ]; then printf '{ "sdk": { "version": "%s", "rollForward": "disable" } }\n' "$SDK" > global.json; fi
           dotnet --version
-          # le plus récent des Xcode installés (hors versions d'essai)
+          # l'Xcode par défaut du Mac ; un plus récent seulement s'il est complet (SDK iOS et macOS présents : certains
+          # dossiers Xcode_x.y.z des Mac de GitHub ne le sont pas, et ibtool échoue alors)
           echo "Xcode disponibles :"; ls -d /Applications/Xcode*.app || true
-          XC=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -v -i beta | sort -V | tail -n 1)
-          if [ -n "$XC" ]; then sudo xcode-select -s "$XC/Contents/Developer"; fi
+          echo "Xcode par défaut : $(xcode-select -p)"
+          CUR=$(xcodebuild -version | head -n 1 | awk '{print $2}')
+          for XC in $(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -v -i beta | sort -V -r); do
+            D="$XC/Contents/Developer"
+            V=$(defaults read "$XC/Contents/Info.plist" CFBundleShortVersionString 2>/dev/null || echo 0)
+            if [ -d "$D/Platforms/iPhoneOS.platform/Developer/SDKs" ] && [ -e "$D/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk" ] \
+               && [ "$(printf '%s\n%s\n' "$CUR" "$V" | sort -V | tail -n 1)" = "$V" ] && [ "$V" != "$CUR" ]; then
+              sudo xcode-select -s "$D"
+              break
+            fi
+          done
           xcodebuild -version
           XCMM=$(xcodebuild -version | head -n 1 | awk '{print $2}' | cut -d. -f1-2)
           # versions publiées de l'ensemble des parties de .NET (« workload sets »), de la plus récente à la plus ancienne :
