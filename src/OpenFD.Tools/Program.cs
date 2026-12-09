@@ -3237,8 +3237,10 @@ public static class Program
                 }
                 Run(30);
                 Unit truck = ses.Units.Units.First(u => u.IsVehicle && u.Nozzle != null);
-                System.Numerics.Vector2 back = new System.Numerics.Vector2(truck.Position.X, truck.Position.Y) - new System.Numerics.Vector2(MathF.Cos(truck.Heading), MathF.Sin(truck.Heading)) * 1500;
-                Console.WriteLine($"départ ({truck.Position.X:0},{truck.Position.Y:0}) cap {truck.Heading:0.00} → ({back.X:0},{back.Y:0}) : {ses.Units.Drive(truck, back)} {truck.Status} chemin {truck.Path.Count}");
+                System.Numerics.Vector2 back = new System.Numerics.Vector2(truck.Position.X, truck.Position.Y) - new System.Numerics.Vector2(MathF.Cos(truck.Heading), MathF.Sin(truck.Heading)) * float.Parse(Environment.GetEnvironmentVariable("FD3_RECUL") ?? "1500");
+                // FD3_JOUEUR : ordre du joueur (point juste derrière : il recule tout droit) ; sinon ordre de l'IA
+                ses.Units.PlayerOrder = Environment.GetEnvironmentVariable("FD3_JOUEUR") != null;
+                Console.WriteLine($"départ ({truck.Position.X:0},{truck.Position.Y:0}) cap {truck.Heading:0.00} → ({back.X:0},{back.Y:0}) : {ses.Units.Drive(truck, back)} {truck.Status} chemin {truck.Path.Count} recul seul {truck.ReverseOnly}");
                 for (int k = 0; k < 14; k++)
                 {
                     Run(1);

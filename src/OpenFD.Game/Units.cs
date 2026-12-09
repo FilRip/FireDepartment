@@ -810,6 +810,7 @@ public sealed partial class UnitManager
         }
         u.Target = target;
         u.PlayerMove = PlayerOrder;
+        u.ReverseOnly = false;
         u.ScriptDoors.Clear();
         u.LadderWait = null;   // nouvel ordre : il quitte la file d'attente d'une échelle (il y revient si son chemin y passe)
         if (PlayerOrder)
@@ -893,7 +894,17 @@ public sealed partial class UnitManager
         }
         if (v.Ladder != null)
             v.Ladder = null;   // en route vers une fenêtre : l'ordre de rouler l'annule
-        return Order(v, dest, null, drive: true);
+        // ordre du joueur juste derrière le véhicule, dans son axe : il recule tout droit (VehicleAI.cs)
+        Vector2? back = PlayerOrder ? ReverseSpot(v, dest) : null;
+        bool ok = Order(v, dest, null, drive: true);
+        if (ok && back is { } b)
+        {
+            v.Path.Clear();
+            v.Path.Enqueue(b);
+            v.ReverseOnly = true;
+            v.Status = "en route";
+        }
+        return ok;
     }
 
     /// <summary>

@@ -11,7 +11,7 @@ namespace OpenFD.MG;
 // Share / Create = Back, Options = Start). Pas de pointeur :
 //  • menus : stick gauche ou croix pour se déplacer, A pour valider, Back ou B pour revenir (pas sur l'écran principal,
 //    où revenir quitterait le jeu), LB / RB : onglet précédent / suivant des options, X : normal / nuit (choix de la
-//    mission, serveur) ; dans la pause, Start reprend ;
+//    mission, serveur) ; sauvegardes et replays : X efface celui choisi (après confirmation) ; dans la pause, Start reprend ;
 //  • multijoueur : gauche / droite passent d'un bouton du bas à l'autre, haut / bas choisissent le serveur, A appuie sur
 //    le bouton ; Start : changer le pseudo, avec un clavier visuel (AZERTY en français, QWERTZ en allemand, QWERTY sinon :
 //    A tape la touche, B efface, X majuscules, Y espace, Start ou la touche Entrée valident, Back ferme le clavier) ;
@@ -22,10 +22,12 @@ namespace OpenFD.MG;
 //      cercle (recharger, monter, soigner, le choisir) ; ailleurs : l'ordre (aller…), ou, s'il y en a plusieurs possibles
 //      à 2 m, le cercle des ordres : stick pour en choisir un, A pour le donner, B pour annuler (la caméra ne bouge pas
 //      tant que le cercle est ouvert) ;
-//    – B : plus aucune unité choisie ; X, pour les unités choisies : un véhicule fait descendre ses passagers ; celles qui
+//    – B (relâché) : plus aucune unité choisie ; B tenu 1 seconde, des pompiers choisis portant un civil ou tenant une
+//      lance (option des tuyaux) : le cercle des ordres « poser le civil » / « poser le tuyau », là où ils sont ;
+//      X, pour les unités choisies : un véhicule fait descendre ses passagers ; celles qui
 //      portent quelqu'un, emmènent un civil ou
 //      ont moins de 10 % de vie vont à l'ambulance (ou au poste de soins) la plus proche, celles à court d'agent vont se
-//      recharger au véhicule le plus proche qui le fournit ; Y : tous les pompiers à pied ; Y tenu 2 secondes : toutes les
+//      recharger au véhicule le plus proche qui le fournit ; Y : tous les pompiers à pied ; Y tenu 1 seconde : toutes les
 //      unités, véhicules compris ;
 //    – stick gauche : déplacer la caméra ; stick droit : la tourner (et l'incliner) ; LT / RT : zoom arrière / avant ;
 //    – LB / RB : la caméra va sur l'unité précédente / suivante de la barre du bas (le choix ne change pas) ;
@@ -67,6 +69,8 @@ public sealed partial class OpenFDGame
     private bool _padKbShift;                   // majuscules
     private double _padYAt;
     private bool _padYDone;
+    private double _padBAt;
+    private bool _padBArmed;                    // B appuyé en jeu : relâché avant 1 seconde, il vide le choix
     private Cur _padCur = Cur.Normal;           // ce que ferait A sous le sélecteur (icône à côté de lui)
 
     private bool PadOn => (_settings.Gamepad || Environment.GetEnvironmentVariable("FD3_MANETTE") != null) && !EditorMode;
@@ -159,7 +163,7 @@ public sealed partial class OpenFDGame
                 if (PadHit(PadB.A))
                     _padKeys.Add(Keys.Enter);
                 if (PadHit(PadB.X))
-                    _padKeys.Add(Keys.N);   // normal / nuit
+                    _padKeys.Add(_screen == 4 ? Keys.Delete : Keys.N);   // sauvegardes, replays : effacer ; sinon normal / nuit
                 if (PadHit(PadB.LB))
                     _padKeys.Add(Keys.PageUp);
                 if (PadHit(PadB.RB))
@@ -600,17 +604,31 @@ public sealed partial class OpenFDGame
         }
         if (PadHit(PadB.A))
             PadA(cx, cy);
+        // B relâché vite : plus aucune unité choisie ; tenu 1 seconde : poser le civil ou le tuyau (PadPutDownRadial)
         if (PadHit(PadB.B))
+        {
+            _padBAt = _padClock;
+            _padBArmed = true;
+        }
+        if (_padBArmed && PadHeld(PadB.B) && _padClock - _padBAt >= 1)
+        {
+            _padBArmed = false;
+            PadPutDownRadial(cx, cy);
+        }
+        if (_padBArmed && PadReleased(PadB.B))
+        {
+            _padBArmed = false;
             _sel.Clear();
+        }
         if (PadHit(PadB.X))
             PadRefill();
-        // Y : les pompiers à pied ; tenu 2 secondes : toutes les unités
+        // Y : les pompiers à pied ; tenu 1 seconde : toutes les unités
         if (PadHit(PadB.Y))
         {
             _padYAt = _padClock;
             _padYDone = false;
         }
-        if (PadHeld(PadB.Y) && !_padYDone && _padClock - _padYAt >= 2)
+        if (PadHeld(PadB.Y) && !_padYDone && _padClock - _padYAt >= 1)
         {
             PadSelectAll(true);
             _padYDone = true;
@@ -634,6 +652,44 @@ public sealed partial class OpenFDGame
         if ((PadHit(PadB.Up) || PadHit(PadB.Down)) && SelectionPanelRect() != null && PanelRows().Count > 0)
             _padTeam = 0;
         return true;
+    }
+
+    /// <summary>
+    /// B tenu : pour les pompiers choisis qui portent un civil, ou qui tiennent une lance (option des tuyaux), le cercle
+    /// des ordres « poser le civil » et « poser le tuyau » (comme le double clic sur eux) : stick pour choisir, A pour
+    /// le donner, B pour fermer. Rien si aucun n'est concerné.
+    /// </summary>
+    private void PadPutDownRadial(float cx, float cy)
+    {
+        List<Unit> carriers = _sel.Where(u => !u.IsVehicle && u.IsCarrying && !u.Unconscious).ToList();
+        List<Unit> hoses = _sel.Where(u => !u.IsVehicle && u.Hose != null && !u.Unconscious).ToList();
+        List<RadialItem> items = new List<RadialItem>();
+        if (carriers.Count > 0)
+            items.Add(new RadialItem(Cur.Rescue, false, cx, cy, null, () => PadPutDown(carriers, false), Hud("PadPutDown")));
+        if (hoses.Count > 0)
+            items.Add(new RadialItem(Cur.HosePick, false, cx, cy, null, () => PadPutDown(hoses, true), Hud("PadDropHose")));
+        if (items.Count == 0)
+            return;
+        (float fx, float fy) = Fb(cx, cy);
+        _radial = (fx, fy, items, _touchClock);
+        _padPick = 0;
+    }
+
+    /// <summary>Ces pompiers posent au sol, là où ils sont, le civil qu'ils portent (ou leur lance et leur tuyau si hose).</summary>
+    private void PadPutDown(List<Unit> units, bool hose)
+    {
+        foreach (Unit u in units)
+        {
+            if (u.Unconscious)
+                continue;
+            if (hose && u.Hose != null)
+                DoDropHose(u);
+            else if (!hose && u.IsCarrying)
+                DoPutDown(u);
+            else
+                continue;
+            Log($"{UnitLabel(u)} : {u.Status}");
+        }
     }
 
     /// <summary>

@@ -282,8 +282,11 @@ public sealed partial class OpenFDGame
 
     // ---- cercle des actions possibles ----
 
-    /// <summary>Une action du cercle : son icône (curseur du jeu), l'ordre (clic droit, avec ou sans Ctrl, à ce point de la fenêtre) ou l'unité à choisir.</summary>
-    private sealed record RadialItem(Cur Icon, bool Ctrl, float X, float Y, Unit? Choose);
+    /// <summary>
+    /// Une action du cercle : son icône (curseur du jeu), l'ordre (clic droit, avec ou sans Ctrl, à ce point de la
+    /// fenêtre) ou l'unité à choisir ; ou une action à part (Do, avec son texte Label : poser le civil, le tuyau).
+    /// </summary>
+    private sealed record RadialItem(Cur Icon, bool Ctrl, float X, float Y, Unit? Choose, Action? Do = null, string? Label = null);
 
     private (float cx, float cy, List<RadialItem> items, double opened)? _radial;
 
@@ -408,6 +411,11 @@ public sealed partial class OpenFDGame
     /// <summary>Une action du cercle : l'ordre, ou choisir l'unité (seule, ou ajoutée au choix si add).</summary>
     private void RadialDo(RadialItem item, bool add)
     {
+        if (item.Do is { } act)
+        {
+            act();
+            return;
+        }
         if (item.Choose is { } u)
         {
             if (!add)
@@ -451,7 +459,7 @@ public sealed partial class OpenFDGame
             _ui.Frame(ix - rr, iy - rr, rr * 2, rr * 2, picked ? new SN.Vector4(1f, 0.9f, 0.2f, 1) : new SN.Vector4(1f, 0.48f, 0.18f, 1), MathF.Max(1, (picked ? 3 : 2) * _scale));
             if (_cursorImg.TryGetValue(item.Icon, out Texture2D? tex))
                 _ui.Image(tex, ix - rr * 0.75f, iy - rr * 0.75f, rr * 1.5f, rr * 1.5f, SN.Vector4.One);
-            string label = Hud(RadialKey(item.Icon));
+            string label = item.Label ?? Hud(RadialKey(item.Icon));
             float lw = _ui.Measure(label);
             _ui.Rect(ix - lw / 2 - 4 * _scale, iy + rr + 2 * _scale, lw + 8 * _scale, _ui.LineHeight + 4 * _scale, new SN.Vector4(0, 0, 0, 0.7f));
             _ui.Text(ix - lw / 2, iy + rr + 4 * _scale, label, new SN.Vector4(0.95f, 0.94f, 0.92f, 1));

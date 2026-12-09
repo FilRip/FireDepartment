@@ -163,10 +163,61 @@ public sealed partial class UnitManager
         return Vector2.Distance(center, t) < v.TurnRadius * 0.9f;
     }
 
+    /// <summary>Distance au plus (25 m) d'un ordre derrière le véhicule pour qu'il recule tout droit.</summary>
+    public const float ReverseOnlyRange = 2500f;
+    /// <summary>Écart au plus de l'axe du véhicule (à gauche ou à droite) : à peu près sa demi-largeur.</summary>
+    public const float ReverseOnlyHalfWidth = 150f;
+
+    /// <summary>
+    /// Ordre de rouler juste derrière le véhicule (à moins de 25 m, entre le prolongement de ses deux côtés) : le point
+    /// de son axe où il s'arrêtera en reculant tout droit ; null sinon (conduite ordinaire). Pas pour un bateau, ni si un
+    /// obstacle barre le recul (il contourne alors, comme avant).
+    /// </summary>
+    public Vector2? ReverseSpot(Unit v, Vector2 dest)
+    {
+        if (!v.IsVehicle || v.IsBoat)
+            return null;
+        Vector2 p = new Vector2(v.Position.X, v.Position.Y);
+        Vector2 fwd = new Vector2(MathF.Cos(v.Heading), MathF.Sin(v.Heading));
+        Vector2 d = dest - p;
+        float behind = -Vector2.Dot(d, fwd);
+        float side = MathF.Abs(d.X * fwd.Y - d.Y * fwd.X);
+        if (behind < 50 || behind > ReverseOnlyRange || side > ReverseOnlyHalfWidth)
+            return null;
+        for (float k = MathF.Min(100, behind); ; k = MathF.Min(k + 100, behind))
+        {
+            if (!VehicleFits(v, p - fwd * k, v.Heading))
+                return null;
+            if (k >= behind)
+                break;
+        }
+        return p - fwd * behind;
+    }
+
+    /// <summary>Marche arrière tout droit jusqu'au point du chemin (ordre juste derrière le véhicule) ; arrêt si bloqué.</summary>
+    private void VehicleReverse(Unit v, float dt)
+    {
+        Vector2 p = new Vector2(v.Position.X, v.Position.Y);
+        Vector2 fwd = new Vector2(MathF.Cos(v.Heading), MathF.Sin(v.Heading));
+        float left = -Vector2.Dot(v.Path.Peek() - p, fwd);
+        float back = v.BackSpeed > 0 ? v.BackSpeed : v.Speed * 0.5f;   // marche arrière : BackwardSpeed
+        float want = MathF.Min(back, MathF.Sqrt(2 * MathF.Max(1, v.Decel) * MathF.Max(0, left)));
+        v.CurSpeed = MathF.Max(MathF.Min(want, v.CurSpeed + v.Accel * dt), MathF.Min(back, MinCreep));
+        float s = MathF.Min(v.CurSpeed * dt, left);
+        if (left < 5 || !DriveArc(v, s, -1, 0))
+        {
+            v.Path.Clear();
+            v.ReverseOnly = false;
+            v.CurSpeed = 0;
+            v.Status = left < 5 ? "garé" : "bloqué en marche arrière";
+        }
+    }
+
     private void VehicleMove(Unit v, float dt)
     {
         if (v.Path.Count == 0)
         {
+            v.ReverseOnly = false;
             v.CurSpeed = 0;
             if (v.Status.StartsWith("en route"))
                 v.Status = "garé";
@@ -175,6 +226,11 @@ public sealed partial class UnitManager
         if (v.IsWaterTower && !v.BoomStowed)
         {
             v.CurSpeed = 0;   // camion d'attaque : il replie d'abord son échelle (WaterTower.cs), puis il roule
+            return;
+        }
+        if (v.ReverseOnly)
+        {
+            VehicleReverse(v, dt);
             return;
         }
         // vitesse du moment : il accélère jusqu'à sa vitesse, et freine pour s'arrêter au bout du chemin

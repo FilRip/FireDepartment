@@ -211,6 +211,7 @@ public sealed class Unit
     public float Reversing, ManeuverLeft;                 // véhicule : marche arrière restante ; longueur de la manœuvre en cours
     public int ManeuverDir;                               // -1 recule, 1 avance
     public int TurnTries;                                 // véhicule : manœuvres pour sortir un point du cercle de braquage
+    public bool ReverseOnly;                              // véhicule : ordre juste derrière lui, il recule tout droit (VehicleAI.cs)
     /// <summary>Unité créée par le script de la mission (ENT_CreateUnitPath) : son nom dans le script.</summary>
     public string? ScriptName;
     /// <summary>Cachée par le script (ENT_SetVisibility 0) : ni dessinée, ni choisie, ni comptée.</summary>

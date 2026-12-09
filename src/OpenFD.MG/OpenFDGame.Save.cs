@@ -509,7 +509,8 @@ public sealed partial class OpenFDGame
     // effacement demandé (croix rouge ou Suppr) : la ligne attend la confirmation (Effacer / Annuler), -1 sinon
     private int _deleteAsk = -1;
 
-    /// <summary>Fenêtre de confirmation de l'effacement : Effacer (Entrée, clic) ou Annuler (Échap, clic droit, clic).</summary>
+    /// <summary>Fenêtre de confirmation de l'effacement : le bouton choisi (Effacer ou Annuler) se valide avec Entrée (A) ;
+    /// un clic sur l'un des deux ; Annuler aussi par Échap ou clic droit (AskAnswer).</summary>
     private void DeleteAskInput(KeyboardState k, MouseState m, List<(string path, SavedGame game)> list)
     {
         if (_deleteAsk < 0 || _deleteAsk >= list.Count)
@@ -517,12 +518,9 @@ public sealed partial class OpenFDGame
             _deleteAsk = -1;
             return;
         }
-        (float mx, float my) = Fb(m.X, m.Y);
-        bool click = m.LeftButton == ButtonState.Pressed && _mPrev.LeftButton == ButtonState.Released;
         (_, _, _, _, (float x, float y, float w, float h) yes, (float x, float y, float w, float h) no) = DeleteAskLayout();
-        bool onYes = click && mx >= yes.x && mx <= yes.x + yes.w && my >= yes.y && my <= yes.y + yes.h;
-        bool onNo = click && mx >= no.x && mx <= no.x + no.w && my >= no.y && my <= no.y + no.h;
-        if (Pressed(k, Keys.Enter) || onYes)
+        int answer = AskAnswer(k, m, yes, no);
+        if (answer == 1)
         {
             int at = _deleteAsk;
             _deleteAsk = -1;
@@ -532,7 +530,7 @@ public sealed partial class OpenFDGame
             _loadIndex = Math.Clamp(at, 0, Math.Max(0, list.Count - 2));
             return;
         }
-        if (MenuBack(k, m) || onNo)
+        if (answer == 0)
             _deleteAsk = -1;
     }
 
@@ -565,14 +563,7 @@ public sealed partial class OpenFDGame
         _ui.Text((_fbW - _ui.Measure(ask)) / 2, ty, ask, accent);
         _ui.Text((_fbW - _ui.Measure(what)) / 2, ty + lh * 1.5f, what, txt);
         _ui.Text((_fbW - _ui.Measure(keys)) / 2, ty + lh * 3f, keys, muted);
-        (float mx, float my) = Fb(PointerState().X, PointerState().Y);
-        foreach (((float x, float y, float w, float h) b, string label, SN.Vector4 col) in new[] {
-            (yes, Hud("DeleteYes"), new SN.Vector4(0.75f, 0.2f, 0.12f, 0.95f)), (no, Hud("DeleteNo"), new SN.Vector4(0.25f, 0.25f, 0.28f, 0.95f)) })
-        {
-            bool over = mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h;
-            _ui.Rect(b.x, b.y, b.w, b.h, over ? col * new SN.Vector4(1.3f, 1.3f, 1.3f, 1) : col);
-            _ui.Text(b.x + (b.w - _ui.Measure(label)) / 2, b.y + (b.h - lh) / 2, label, txt);
-        }
+        DrawAskButtons(yes, Hud("DeleteYes"), no, Hud("DeleteNo"));
     }
 
     private void LoadScreenInput(KeyboardState k, MouseState m)

@@ -12,7 +12,7 @@ namespace OpenFD.MG;
 public sealed partial class OpenFDGame
 {
     /// <summary>Numéro de la livraison (openfdN) : mention du menu principal et titre de l'éditeur.</summary>
-    internal const string BuildNumber = "392";
+    internal const string BuildNumber = "395";
 
     private Settings _settings = new();
     private int _screen;          // 0 menu principal, 1 choix de la mission, 2 options, 3 pause, 4 sauvegardes, 9 choix du jeu
@@ -391,24 +391,74 @@ public sealed partial class OpenFDGame
     }
 
     // ---- confirmation de « Recommencer », « Abandonner » et « Quitter le jeu » dans la pause, et de « Quitter » sur
-    // l'écran principal : Oui (Entrée, clic, A) ou Non (Échap, clic droit, deux doigts, B, retour d'Android, clic) ----
+    // l'écran principal : le bouton choisi (gauche / droite : flèches, croix ou stick gauche de la manette) se valide avec
+    // Entrée ou A ; un clic sur Oui ou Non ; Non aussi par Échap, clic droit, deux doigts, B, retour d'Android ----
     private (string ask, Action act)? _pauseAsk;
+
+    /// <summary>Question Oui / Non (pause, Quitter, effacement) : le bouton « Non » est choisi (sinon « Oui »).</summary>
+    private bool _askNo;
+
+    /// <summary>
+    /// Réponse à une question Oui / Non : 1 oui, 0 non, -1 pas encore. Gauche / droite (flèches, croix ou stick gauche de
+    /// la manette, Tab) choisissent le bouton, la souris qui passe dessus aussi ; Entrée (A) valide le bouton choisi.
+    /// </summary>
+    private int AskAnswer(KeyboardState k, MouseState m, (float x, float y, float w, float h) yes, (float x, float y, float w, float h) no)
+    {
+        (float mx, float my) = Fb(m.X, m.Y);
+        bool click = m.LeftButton == ButtonState.Pressed && _mPrev.LeftButton == ButtonState.Released;
+        if (Pressed(k, Keys.Left) || Pressed(k, Keys.Up))
+            _askNo = false;
+        if (Pressed(k, Keys.Right) || Pressed(k, Keys.Down))
+            _askNo = true;
+        if (Pressed(k, Keys.Tab))
+            _askNo = !_askNo;
+        if (m.X != _mPrev.X || m.Y != _mPrev.Y || click)
+        {
+            if (Inside(yes, mx, my))
+                _askNo = false;
+            else if (Inside(no, mx, my))
+                _askNo = true;
+        }
+        if (click && Inside(yes, mx, my))
+            return 1;
+        if (click && Inside(no, mx, my))
+            return 0;
+        if (Pressed(k, Keys.Enter))
+            return _askNo ? 0 : 1;
+        if (MenuBack(k, m))
+            return 0;
+        return -1;
+    }
+
+    /// <summary>Boutons Oui et Non d'une question : le bouton choisi est plus clair et encadré.</summary>
+    private void DrawAskButtons((float x, float y, float w, float h) yes, string yesLabel, (float x, float y, float w, float h) no, string noLabel)
+    {
+        float lh = _ui.LineHeight;
+        SN.Vector4 txt = new SN.Vector4(0.93f, 0.92f, 0.9f, 1);
+        (float mx, float my) = Fb(PointerState().X, PointerState().Y);
+        foreach (((float x, float y, float w, float h) b, string label, SN.Vector4 col, bool isNo) in new[] {
+            (yes, yesLabel, new SN.Vector4(0.75f, 0.2f, 0.12f, 0.95f), false), (no, noLabel, new SN.Vector4(0.25f, 0.25f, 0.28f, 0.95f), true) })
+        {
+            bool chosen = isNo == _askNo;
+            bool lit = chosen || (!_padActive && Inside(b, mx, my));   // à la manette : seulement le bouton choisi
+            _ui.Rect(b.x, b.y, b.w, b.h, lit ? col * new SN.Vector4(1.3f, 1.3f, 1.3f, 1) : col);
+            if (chosen)
+                _ui.Frame(b.x, b.y, b.w, b.h, new SN.Vector4(1f, 0.92f, 0.75f, 1), MathF.Max(1, 2 * _scale));
+            _ui.Text(b.x + (b.w - _ui.Measure(label)) / 2, b.y + (b.h - lh) / 2, label, txt);
+        }
+    }
 
     private void PauseAskInput(KeyboardState k, MouseState m)
     {
         if (_pauseAsk is not { } pa)
             return;
-        (float mx, float my) = Fb(m.X, m.Y);
-        bool click = m.LeftButton == ButtonState.Pressed && _mPrev.LeftButton == ButtonState.Released;
         (_, _, _, _, (float x, float y, float w, float h) yes, (float x, float y, float w, float h) no) = PauseAskLayout();
-        if (Pressed(k, Keys.Enter) || click && Inside(yes, mx, my))
-        {
-            _pauseAsk = null;
-            pa.act();
+        int answer = AskAnswer(k, m, yes, no);
+        if (answer < 0)
             return;
-        }
-        if (MenuBack(k, m) || click && Inside(no, mx, my))
-            _pauseAsk = null;
+        _pauseAsk = null;
+        if (answer == 1)
+            pa.act();
     }
 
     private (float x, float y, float w, float h, (float x, float y, float w, float h) yes, (float x, float y, float w, float h) no) PauseAskLayout()
@@ -436,14 +486,7 @@ public sealed partial class OpenFDGame
         float ty = y + 14 * _scale;
         _ui.Text((_fbW - _ui.Measure(pa.ask)) / 2, ty, pa.ask, accent);
         _ui.Text((_fbW - _ui.Measure(keys)) / 2, ty + lh * 1.5f, keys, muted);
-        (float mx, float my) = Fb(PointerState().X, PointerState().Y);
-        foreach (((float x, float y, float w, float h) b, string label, SN.Vector4 col) in new[] {
-            (yes, Hud("AskYes"), new SN.Vector4(0.75f, 0.2f, 0.12f, 0.95f)), (no, Hud("AskNo"), new SN.Vector4(0.25f, 0.25f, 0.28f, 0.95f)) })
-        {
-            bool over = Inside(b, mx, my);
-            _ui.Rect(b.x, b.y, b.w, b.h, over ? col * new SN.Vector4(1.3f, 1.3f, 1.3f, 1) : col);
-            _ui.Text(b.x + (b.w - _ui.Measure(label)) / 2, b.y + (b.h - lh) / 2, label, txt);
-        }
+        DrawAskButtons(yes, Hud("AskYes"), no, Hud("AskNo"));
     }
 
     /// <summary>« Quitter » (écran principal, Échap) ou « Quitter le jeu » (pause) : demande d'abord confirmation.</summary>
@@ -461,6 +504,9 @@ public sealed partial class OpenFDGame
 
     private void ScreenInput(KeyboardState k, MouseState m)
     {
+        // aucune question ouverte : la prochaine s'ouvrira sur « Oui » (Entrée y répond oui, comme avant)
+        if (_pauseAsk == null && _deleteAsk < 0)
+            _askNo = false;
         if (_screen == 1)
         {
             CampaignInput(k, m);
