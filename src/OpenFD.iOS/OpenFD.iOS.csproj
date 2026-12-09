@@ -7,8 +7,11 @@
     iOS 15 au minimum. Compilation : sur un Mac (Xcode), ou par .github/workflows/ios.yml ; voir LISEZMOI.md.
   -->
   <PropertyGroup>
-    <!-- .NET pour iOS de la version du SDK .NET installé (8.0, 9.0, 10.0…) : le paquet iOS de MonoGame marche avec toutes -->
-    <TargetFramework>net$(BundledNETCoreAppTargetFrameworkVersion)-ios</TargetFramework>
+    <!-- .NET pour iOS de la version du SDK .NET installé (8.0, 9.0, 10.0…) : le paquet iOS de MonoGame marche avec toutes.
+         Chaque version exige sa version d'Xcode : -p:IosTfm=net10.0-ios en impose une autre (celle qui va avec l'Xcode
+         du Mac ; c'est ce que fait .github/workflows/ios.yml). -->
+    <IosTfm Condition="'$(IosTfm)' == ''">net$(BundledNETCoreAppTargetFrameworkVersion)-ios</IosTfm>
+    <TargetFramework>$(IosTfm)</TargetFramework>
     <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
     <OutputType>Exe</OutputType>
     <ApplicationId>org.openfd.game</ApplicationId>

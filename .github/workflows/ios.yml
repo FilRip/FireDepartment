@@ -28,7 +28,7 @@ jobs:
       # Chaque version de .NET pour iOS exige une version précise d'Xcode (les outils d'Apple). Le Mac de GitHub a déjà
       # un .NET plus récent que son Xcode (ex. : .NET 11 demande Xcode 27.2, le Mac n'a que 26.6) : on installe .NET 10
       # et on l'impose pour cette compilation (global.json créé ici seulement, rien ne change sur votre PC).
-      # Si un jour l'erreur « requires Xcode … » revient : changer DOTNET_IOS ci-dessous (voir https://aka.ms/xcode-requirement).
+      # Si un jour l'erreur « requires Xcode … » revient : changer DOTNET_IOS aux deux endroits ci-dessous (voir https://aka.ms/xcode-requirement).
       - name: Installer .NET 10
         uses: actions/setup-dotnet@v4
         with:
@@ -41,18 +41,22 @@ jobs:
           set -e
           SDK=$(dotnet --list-sdks | awk '{print $1}' | grep "^$DOTNET_IOS\." | sort -V | tail -n 1)
           echo "SDK .NET choisi : $SDK"
-          printf '{ "sdk": { "version": "%s", "rollForward": "disable" } }\n' "$SDK" > global.json
+          if [ -n "$SDK" ]; then printf '{ "sdk": { "version": "%s", "rollForward": "disable" } }\n' "$SDK" > global.json; fi
           dotnet --version
           echo "Xcode disponibles :"; ls -d /Applications/Xcode*.app || true
           xcodebuild -version
           dotnet workload install ios
 
       - name: Compiler l'application (iPhone, iPad), sans signature
+        env:
+          DOTNET_IOS: '10.0'
         run: |
           set -e
           # le dossier « demo » du projet (rangé dans l'application) : celui du dépôt, sans ses sauvegardes
           if [ -d Demo/Data ] && [ ! -e demo ]; then ln -s Demo demo; fi
-          dotnet build src/OpenFD.iOS/OpenFD.iOS.csproj -c Release -r ios-arm64 -p:EnableCodeSigning=false
+          # .NET pour iOS de la version DOTNET_IOS (celle qui va avec l'Xcode du Mac), même si un .NET plus récent est là
+          dotnet --version
+          dotnet build src/OpenFD.iOS/OpenFD.iOS.csproj -c Release -r ios-arm64 -p:EnableCodeSigning=false -p:IosTfm=net${DOTNET_IOS}-ios
           APP=$(find src/OpenFD.iOS/bin/Release -type d -name "*.app" | head -n 1)
           echo "Application : $APP"
           mkdir -p publish/Payload
