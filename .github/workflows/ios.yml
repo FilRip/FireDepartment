@@ -25,13 +25,25 @@ jobs:
       - name: Bibliothèque vidéo (FFmpeg, Bink) pour iPhone et simulateur
         run: sh native/OpenFDvideo/build_ios.sh
 
-      - name: Installer .NET 9
+      # Chaque version de .NET pour iOS exige une version précise d'Xcode (les outils d'Apple). Le Mac de GitHub a déjà
+      # un .NET plus récent que son Xcode (ex. : .NET 11 demande Xcode 27.2, le Mac n'a que 26.6) : on installe .NET 10
+      # et on l'impose pour cette compilation (global.json créé ici seulement, rien ne change sur votre PC).
+      # Si un jour l'erreur « requires Xcode … » revient : changer DOTNET_IOS ci-dessous (voir https://aka.ms/xcode-requirement).
+      - name: Installer .NET 10
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '9.0.x'
+          dotnet-version: '10.0.x'
 
-      - name: Installer la partie iOS de .NET
+      - name: Imposer .NET 10 et installer sa partie iOS
+        env:
+          DOTNET_IOS: '10.0'
         run: |
+          set -e
+          SDK=$(dotnet --list-sdks | awk '{print $1}' | grep "^$DOTNET_IOS\." | sort -V | tail -n 1)
+          echo "SDK .NET choisi : $SDK"
+          printf '{ "sdk": { "version": "%s", "rollForward": "disable" } }\n' "$SDK" > global.json
+          dotnet --version
+          echo "Xcode disponibles :"; ls -d /Applications/Xcode*.app || true
           xcodebuild -version
           dotnet workload install ios
 

@@ -45,7 +45,9 @@ de mémoire que les PC ; si une grande mission ferme l'application, choisir « Q
 
 ## Compiler sur un Mac
 
-1. Xcode (App Store), puis le SDK .NET 9 (ou plus récent) et la partie iOS de .NET : `dotnet workload install ios`.
+1. Xcode (App Store), puis le SDK .NET et sa partie iOS : `dotnet workload install ios`. Attention : chaque version de
+   .NET pour iOS exige une version précise d'Xcode (message « requires Xcode … » sinon) ; avec Xcode 26, prendre
+   .NET 10 (un fichier `global.json` peut l'imposer, comme le fait `.github/workflows/ios.yml`).
 2. La bibliothèque vidéo (une fois) : `sh native/OpenFDvideo/build_ios.sh`.
 3. L'application :
 
