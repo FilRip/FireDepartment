@@ -8,8 +8,8 @@ compilé ici tel quel.
 Comme pour macOS, **une application iOS ne se compile pas sous Windows** : il faut les outils d'Apple (Xcode), qui
 n'existent que sur Mac. Trois possibilités :
 
-1. **Les Mac de GitHub (gratuit pour un dépôt public)** : `.github/workflows/ios.yml` compile la bibliothèque vidéo et
-   l'application. Sur github.com : onglet « Actions », « Version iOS », bouton « Run workflow ». Le résultat
+1. **Les Mac de GitHub (gratuit pour un dépôt public)** : `.github/workflows/ios.yml` compile l'application.
+   Sur github.com : onglet « Actions », « Version iOS », bouton « Run workflow ». Le résultat
    (`OpenFD-unsigned.ipa`) se télécharge en bas de la page de l'exécution, « Artifacts ».
 2. **Un Mac** (le vôtre, ou un Mac loué en ligne) : voir « Compiler sur un Mac » plus bas.
 3. Visual Studio sous Windows, relié à un Mac du réseau (« Pair to Mac ») : il compile alors sur ce Mac.
@@ -48,8 +48,7 @@ de mémoire que les PC ; si une grande mission ferme l'application, choisir « Q
 1. Xcode (App Store), puis le SDK .NET et sa partie iOS : `dotnet workload install ios`. Attention : chaque version de
    .NET pour iOS exige une version précise d'Xcode (message « requires Xcode … » sinon) ; avec Xcode 26, prendre
    .NET 10 (un fichier `global.json` peut l'imposer, comme le fait `.github/workflows/ios.yml`).
-2. La bibliothèque vidéo (une fois) : `sh native/OpenFDvideo/build_ios.sh`.
-3. L'application :
+2. L'application :
 
    ```
    dotnet build src/OpenFD.iOS/OpenFD.iOS.csproj -c Release -r ios-arm64 -p:CodesignKey="Apple Development: …"
@@ -68,6 +67,4 @@ de mémoire que les PC ; si une grande mission ferme l'application, choisir « Q
 
 ## Vidéos Bink
 
-`native/OpenFDvideo/build_ios.sh` compile FFmpeg (Bink seulement) en bibliothèque statique, dans
-`src/OpenFD.Video/runtimes/ios-arm64/native/libopenfdvideo.a` (et `iossimulator-arm64`, `iossimulator-x64`). Le projet la
-lie dans l'application si elle est là ; sinon le jeu marche aussi, il passe seulement les vidéos.
+Elles sont lues en C# par `OpenFD.Bik`, comme sur PC et Android : aucune bibliothèque native à compiler.

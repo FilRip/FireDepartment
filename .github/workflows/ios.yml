@@ -2,7 +2,7 @@
 # Pour la lancer : sur github.com, onglet « Actions », « Version iOS » à gauche, bouton « Run workflow ».
 # À la fin, le résultat se télécharge en bas de la page de l'exécution, « Artifacts » : OpenFD-iOS, avec
 # OpenFD-unsigned.ipa (application non signée : à signer et installer depuis Windows avec Sideloadly, ou depuis un Mac ;
-# voir src/OpenFD.iOS/LISEZMOI.md) et la bibliothèque vidéo compilée (à ranger dans src/OpenFD.Video/runtimes).
+# voir src/OpenFD.iOS/LISEZMOI.md).
 name: Version iOS
 
 on:
@@ -21,9 +21,6 @@ jobs:
 
       - name: Récupérer la version de démonstration (dossier Demo, ses gros fichiers sont dans Git LFS)
         run: git lfs pull --include="Demo/**"
-
-      - name: Bibliothèque vidéo (FFmpeg, Bink) pour iPhone et simulateur
-        run: sh native/OpenFDvideo/build_ios.sh
 
       # Chaque version de la partie iOS de .NET exige une version précise d'Xcode (les outils d'Apple), et la plus récente
       # demande souvent un Xcode que les Mac de GitHub n'ont pas encore (ex. : iOS 27.2 de .NET contre Xcode 26.6).
@@ -122,8 +119,6 @@ jobs:
           mkdir -p publish/Payload
           cp -R "$APP" publish/Payload/
           (cd publish && zip -qr OpenFD-unsigned.ipa Payload && rm -rf Payload)
-          mkdir -p publish/runtimes
-          cp -R src/OpenFD.Video/runtimes/ios-arm64 src/OpenFD.Video/runtimes/iossimulator-arm64 src/OpenFD.Video/runtimes/iossimulator-x64 publish/runtimes/
           ls -lR publish
 
       - name: Mettre le résultat à télécharger

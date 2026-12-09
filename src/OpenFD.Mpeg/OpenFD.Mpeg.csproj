@@ -2,7 +2,7 @@
   <!--
     Lecture des vidéos MPEG-1 (.mpg : image MPEG-1, son MPEG couche II) entièrement en C#, sans bibliothèque native :
     conteneur MPEG (paquets), image d'après la norme ISO/IEC 11172-2, son par OpenFD.Mp3 (NLayer, qui lit aussi la couche II).
-    Les vidéos Bink (.bik) restent lues par OpenFD.Video (openfdvideo).
+    Les vidéos Bink (.bik) sont lues par OpenFD.Bik.
   -->
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>

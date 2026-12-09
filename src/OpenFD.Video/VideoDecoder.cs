@@ -1,19 +1,17 @@
-using System.Runtime.InteropServices;
-using System.Text;
+using OpenFD.Bik;
 using OpenFD.Mpeg;
 
 namespace OpenFD.Video;
 
 /// <summary>
-/// Décodeur de vidéo (Bink .bik du jeu) : images RGBA et son 16 bits entrelacé, dans l'ordre du fichier.
-/// S'appuie sur la bibliothèque native « openfdvideo » (FFmpeg) ; si elle manque, <see cref="Open"/> renvoie null
-/// et le jeu continue sans vidéo. Les vidéos MPEG-1 (.mpg) sont lues en C# par OpenFD.Mpeg, sans bibliothèque native.
+/// Décodeur de vidéo : images RGBA et son 16 bits entrelacé, dans l'ordre du fichier, entièrement en C# (aucune
+/// bibliothèque native) : les vidéos Bink (.bik) sont lues par OpenFD.Bik, les MPEG-1 (.mpg) par OpenFD.Mpeg.
+/// Si le fichier est illisible, <see cref="Open"/> renvoie null et le jeu continue sans vidéo.
 /// </summary>
 public sealed class VideoDecoder : IDisposable
 {
-    private IntPtr _h;
     private readonly MpegPlayer? _mpeg;
-    private readonly string _path;
+    private readonly BikPlayer? _bik;
     public int Width { get; }
     public int Height { get; }
     public double Fps { get; }
@@ -21,31 +19,29 @@ public sealed class VideoDecoder : IDisposable
     public int AudioRate { get; }
     public int AudioChannels { get; }
 
-    /// <summary>Dernière erreur à l'ouverture (bibliothèque absente, fichier illisible…).</summary>
+    /// <summary>Dernière erreur à l'ouverture (fichier introuvable, illisible…).</summary>
     public static string? LastError { get; private set; }
 
-    private VideoDecoder(IntPtr h, string path)
-    {
-        _h = h;
-        _path = path;
-        Width = Native.fv_width(h);
-        Height = Native.fv_height(h);
-        Fps = Native.fv_fps(h);
-        Duration = Native.fv_duration(h);
-        AudioRate = Native.fv_audio_rate(h);
-        AudioChannels = Native.fv_audio_channels(h);
-    }
-
-    private VideoDecoder(MpegPlayer mpeg, string path)
+    private VideoDecoder(MpegPlayer mpeg)
     {
         _mpeg = mpeg;
-        _path = path;
         Width = mpeg.Width;
         Height = mpeg.Height;
         Fps = mpeg.Fps;
         Duration = mpeg.Duration;
         AudioRate = mpeg.AudioRate;
         AudioChannels = mpeg.AudioChannels;
+    }
+
+    private VideoDecoder(BikPlayer bik)
+    {
+        _bik = bik;
+        Width = bik.Width;
+        Height = bik.Height;
+        Fps = bik.Fps;
+        Duration = bik.Duration;
+        AudioRate = bik.AudioRate;
+        AudioChannels = bik.AudioChannels;
     }
 
     public static VideoDecoder? Open(string path)
@@ -63,30 +59,38 @@ public sealed class VideoDecoder : IDisposable
                 LastError = MpegPlayer.LastError;
                 return null;
             }
-            return new VideoDecoder(m, path);
+            return new VideoDecoder(m);
         }
-        try
+        if (BikPlayer.IsBink(path))
         {
-            nint h = Native.fv_open(Utf8(path));
-            if (h == IntPtr.Zero)
+            BikPlayer? b = BikPlayer.Open(path);
+            if (b == null)
             {
-                LastError = "vidéo illisible : " + path;
+                LastError = BikPlayer.LastError;
                 return null;
             }
-            return new VideoDecoder(h, path);
+            // son que OpenFD.Bik ne lit pas (Bink Audio RDFT, inutilisé par les jeux) : la vidéo sans le son
+            if (b.AudioRate == 0 && HasAudioTracks(path))
+                Console.WriteLine("Vidéo : son Bink non pris en charge, vidéo sans son : " + path);
+            return new VideoDecoder(b);
         }
-        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException)
-        {
-            LastError = "bibliothèque vidéo openfdvideo absente : " + e.Message;
-            return null;
-        }
+        LastError = "format de vidéo inconnu : " + path;
+        return null;
     }
 
-    private static byte[] Utf8(string s)
+    /// <summary>Le fichier Bink annonce au moins une piste de son.</summary>
+    private static bool HasAudioTracks(string path)
     {
-        byte[] b = Encoding.UTF8.GetBytes(s);
-        Array.Resize(ref b, b.Length + 1);
-        return b;
+        try
+        {
+            using FileStream f = File.OpenRead(path);
+            byte[] h = new byte[44];
+            return f.Read(h, 0, 44) == 44 && BitConverter.ToInt32(h, 40) > 0;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     public enum Item { End = 0, Image = 1, Sound = 2 }
@@ -95,66 +99,30 @@ public sealed class VideoDecoder : IDisposable
     /// Élément suivant du fichier : une image (copiée dans <paramref name="rgba"/>, Width × Height × 4 octets) ou du son
     /// (dans <paramref name="audio"/>, <paramref name="samples"/> échantillons par canal) ; <paramref name="pts"/> en secondes.
     /// </summary>
-    public unsafe Item Next(byte[] rgba, short[] audio, out double pts, out int samples)
+    public Item Next(byte[] rgba, short[] audio, out double pts, out int samples)
     {
         pts = 0;
         samples = 0;
         if (_mpeg != null)
             return (Item)(int)_mpeg.Next(rgba, audio, out pts, out samples);
-        if (_h == IntPtr.Zero)
-            return Item.End;
-        fixed (byte* p = rgba) fixed (short* a = audio)
-        {
-            double t;
-            int n;
-            int r = Native.fv_next(_h, p, &t, a, audio.Length, &n);
-            pts = t;
-            samples = n;
-            return r == 1 ? Item.Image : r == 2 ? Item.Sound : Item.End;
-        }
+        if (_bik != null)
+            return (Item)(int)_bik.Next(rgba, audio, out pts, out samples);
+        return Item.End;
     }
 
-    /// <summary>Retour au début (lecture en boucle) ; à défaut, le fichier est rouvert.</summary>
+    /// <summary>Retour au début (lecture en boucle).</summary>
     public bool Rewind()
     {
         if (_mpeg != null)
             return _mpeg.Rewind();
-        if (_h == IntPtr.Zero)
-            return false;
-        if (Native.fv_rewind(_h) == 0)
-            return true;
-        Native.fv_close(_h);
-        _h = Native.fv_open(Utf8(_path));
-        return _h != IntPtr.Zero;
+        if (_bik != null)
+            return _bik.Rewind();
+        return false;
     }
 
     public void Dispose()
     {
         _mpeg?.Dispose();
-        if (_h != IntPtr.Zero)
-        {
-            Native.fv_close(_h);
-            _h = IntPtr.Zero;
-        }
-    }
-
-    private static unsafe class Native
-    {
-#if IOS && OPENFD_IOS_VIDEO
-        // iOS : bibliothèque statique liée dans l'application (OpenFD.iOS.csproj, si elle a été compilée)
-        private const string Lib = "__Internal";
-#else
-        private const string Lib = "openfdvideo";
-#endif
-        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] public static extern IntPtr fv_open(byte[] utf8Path);
-        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] public static extern void fv_close(IntPtr v);
-        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] public static extern int fv_width(IntPtr v);
-        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] public static extern int fv_height(IntPtr v);
-        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] public static extern double fv_fps(IntPtr v);
-        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] public static extern double fv_duration(IntPtr v);
-        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] public static extern int fv_audio_rate(IntPtr v);
-        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] public static extern int fv_audio_channels(IntPtr v);
-        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] public static extern int fv_next(IntPtr v, byte* rgba, double* pts, short* audio, int cap, int* samples);
-        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] public static extern int fv_rewind(IntPtr v);
+        _bik?.Dispose();
     }
 }

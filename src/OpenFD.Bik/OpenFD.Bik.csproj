@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Lecture des vidéos Bink (.bik, Bink 1 : versions « b » à « k ») entièrement en C#, sans bibliothèque native :
+    conteneur (index des images, paquets de son), image (blocs 8×8 : copies, motifs, DCT…), son (Bink Audio DCT ; le RDFT, inutilisé par les jeux, n'est pas pris en charge),
+    puis conversion en RGBA et en son 16 bits entrelacé. A remplacé openfdvideo (FFmpeg).
+    D'après le décodeur Bink de FFmpeg (libavcodec/bink.c, binkaudio.c, binkdsp.c, libavformat/bink.c), dont ce projet
+    est une traduction : licence LGPL 2.1 ou plus, comme FFmpeg (voir LICENCE.md).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+  </PropertyGroup>
+</Project>

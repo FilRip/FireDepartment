@@ -62,7 +62,7 @@ public sealed class VideoScreen : IDisposable
         }
     }
 
-    /// <summary>Ouvre la vidéo ; null si elle est absente ou si la bibliothèque vidéo manque (le jeu continue sans).</summary>
+    /// <summary>Ouvre la vidéo ; null si elle est absente ou illisible (le jeu continue sans).</summary>
     public static VideoScreen? Open(GraphicsDevice gd, string path, bool loop, float volume)
     {
         VideoDecoder? d = VideoDecoder.Open(path);

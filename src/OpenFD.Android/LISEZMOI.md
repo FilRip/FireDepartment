@@ -64,8 +64,7 @@ Les options et les sauvegardes sont écrites à côté du jeu (`…/Fire Departm
 
 ## Remarques
 
-- Vidéos Bink : `openfdvideo` est compilé pour Android (arm64 et x86_64) par `native/OpenFDvideo/build_android.sh` ;
-  les bibliothèques sont dans `src/OpenFD.Video/runtimes/android-*/native/` et rangées dans l'APK.
+- Vidéos Bink : lues en C# par `OpenFD.Bik`, comme sur PC ; aucune bibliothèque native.
 - Les deux jeux : choisir le dossier qui contient leurs deux dossiers (par exemple `Jeux`, avec `Jeux/Fire Department 2`
   et `Jeux/Fire Department 3`, chacun avec son `Data`). Le jeu démarre sur Fire Department 3 ; passer à l'autre jeu
   relance l'application sur ses données.

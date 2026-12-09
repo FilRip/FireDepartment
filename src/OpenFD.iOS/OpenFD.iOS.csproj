@@ -50,9 +50,10 @@
     <ProjectReference Include="..\OpenFD.EzTree\OpenFD.EzTree.csproj" />
     <ProjectReference Include="..\OpenFD.Multiplayer\OpenFD.Multiplayer.csproj" />
     <ProjectReference Include="..\OpenFD.Mp3\OpenFD.Mp3.csproj" />
-    <!-- OpenFD.Video : son fichier est compilé ici (plus bas), pour l'appel direct à la bibliothèque statique ; seul
-         OpenFD.Mpeg (vidéos .mpg, en C#) est repris tel quel -->
+    <!-- OpenFD.Video : son fichier est compilé ici (plus bas) ; OpenFD.Mpeg (vidéos .mpg) et OpenFD.Bik (vidéos .bik),
+         en C#, sont repris tels quels -->
     <ProjectReference Include="..\OpenFD.Mpeg\OpenFD.Mpeg.csproj" />
+    <ProjectReference Include="..\OpenFD.Bik\OpenFD.Bik.csproj" />
   </ItemGroup>
 
   <!-- le code du jeu, partagé avec la version PC et la version Android -->
@@ -72,16 +73,4 @@
     <InterfaceDefinition Remove="**\*.storyboard" />
   </ItemGroup>
 
-  <!--
-    Lecture des vidéos Bink : openfdvideo compilé pour iOS (native\OpenFDvideo\build_ios.sh, sur un Mac ou par
-    .github/workflows/ios.yml), en bibliothèque statique liée dans l'application. Sans elle, le jeu marche aussi, il passe
-    seulement les vidéos.
-  -->
-  <PropertyGroup>
-    <VideoLib>..\OpenFD.Video\runtimes\$(RuntimeIdentifier)\native\libopenfdvideo.a</VideoLib>
-    <DefineConstants Condition="Exists('$(VideoLib)')">$(DefineConstants);OPENFD_IOS_VIDEO</DefineConstants>
-  </PropertyGroup>
-  <ItemGroup Condition="Exists('$(VideoLib)')">
-    <NativeReference Include="$(VideoLib)" Kind="Static" ForceLoad="true" SmartLink="false" />
-  </ItemGroup>
 </Project>

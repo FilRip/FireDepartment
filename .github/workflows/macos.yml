@@ -22,9 +22,6 @@ jobs:
       - name: Récupérer la version de démonstration (dossier Demo, ses gros fichiers sont dans Git LFS)
         run: git lfs pull --include="Demo/**"
 
-      - name: Bibliothèque vidéo (FFmpeg, Bink), universelle Intel + Apple Silicon
-        run: sh native/OpenFDvideo/build_macos.sh
-
       - name: Installer .NET 8
         uses: actions/setup-dotnet@v4
         with:
@@ -42,7 +39,6 @@ jobs:
             # jeu de démonstration : le dossier « demo » à côté du programme (utilisé quand on le lance sans dossier)
             if [ -d Demo/Data ]; then cp -R Demo "$OUT/demo"; rm -rf "$OUT/demo/Save"; fi
             chmod +x "$OUT/OpenFD" "$OUT/OpenFD.Editor" "$OUT/OpenFD.ConvFD1" "$OUT"/*.command
-            ls -l "$OUT/libopenfdvideo.dylib"
             (cd publish && tar -czf "OpenFD-macOS-$RID.tar.gz" "OpenFD-macOS-$RID")
           done
 

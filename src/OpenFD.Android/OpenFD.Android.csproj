@@ -41,10 +41,7 @@
     <ProjectReference Include="..\OpenFD.FD2\OpenFD.FD2.csproj" />
     <ProjectReference Include="..\OpenFD.FD3\OpenFD.FD3.csproj" />
     <ProjectReference Include="..\OpenFD.EzTree\OpenFD.EzTree.csproj" />
-    <!-- OpenFD.Video n'est pas « indépendant du système » (IsRidAgnostic=false, pour choisir sa bibliothèque native sur
-         PC) : sans cela, il recevrait le système Android visé (android-arm64…), qu'il ne connaît pas. Ici, la
-         bibliothèque native passe par AndroidNativeLibrary, plus bas. -->
-    <ProjectReference Include="..\OpenFD.Video\OpenFD.Video.csproj" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" />
+    <ProjectReference Include="..\OpenFD.Video\OpenFD.Video.csproj" />
     <ProjectReference Include="..\OpenFD.Multiplayer\OpenFD.Multiplayer.csproj" />
     <ProjectReference Include="..\OpenFD.Mp3\OpenFD.Mp3.csproj" />
   </ItemGroup>
@@ -62,9 +59,4 @@
     <AndroidAsset Include="..\..\demo\Data\**\*" Link="Assets\demo\Data\%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
-  <!-- lecture des vidéos Bink : openfdvideo compilé pour Android (native\OpenFDvideo\build_android.sh) -->
-  <ItemGroup>
-    <AndroidNativeLibrary Include="..\OpenFD.Video\runtimes\android-arm64\native\libopenfdvideo.so" Abi="arm64-v8a" />
-    <AndroidNativeLibrary Include="..\OpenFD.Video\runtimes\android-x64\native\libopenfdvideo.so" Abi="x86_64" />
-  </ItemGroup>
 </Project>
