@@ -35,6 +35,19 @@ public sealed partial class OpenFDGame
     /// </summary>
     public Action? QuitRequested { get; init; }
 
+    /// <summary>
+    /// Fin du programme : Exit de MonoGame ; sous iOS, MonoGame l'interdit (règle d'Apple : pas de fermeture par
+    /// l'application elle-même) : le processus se termine directement.
+    /// </summary>
+    private void EndProgram()
+    {
+#if IOS
+        Environment.Exit(0);
+#else
+        Exit();
+#endif
+    }
+
     /// <summary>Le joueur quitte le jeu (menus) : les options sont enregistrées, puis le programme se termine.</summary>
     private void QuitGame()
     {
@@ -44,7 +57,7 @@ public sealed partial class OpenFDGame
             QuitRequested();
             return;
         }
-        Exit();
+        EndProgram();
     }
 
     /// <summary>Ce qui diffère entre les deux jeux pour les mêmes données (OpenFD.Game.IEdition) : FD3 (OpenFD.FD3) ou FD2 (OpenFD.FD2).</summary>
@@ -117,7 +130,7 @@ public sealed partial class OpenFDGame
             SwitchRequested();
             return;
         }
-        Exit();
+        EndProgram();
     }
 
     /// <summary>Dossier Data (d'un des jeux) qui contient des missions de Fire Department 1 (Design\Mission\FD1_…) ; null : aucun.</summary>

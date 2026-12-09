@@ -1264,7 +1264,7 @@ public sealed partial class OpenFDGame
                 Console.WriteLine($"ESSAI réseau : pas {step} dépassé ({end} demandé)");
             _netTestDone = true;
             LeaveNetwork();
-            Exit();
+            EndProgram();
         }
     }
 }

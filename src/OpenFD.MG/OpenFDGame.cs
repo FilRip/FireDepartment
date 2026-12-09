@@ -528,7 +528,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
             if (CapturePath != null && _frame >= CaptureAfter)
             {
                 Capture(CapturePath);
-                Exit();
+                EndProgram();
             }
             return;
         }
@@ -539,7 +539,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
             if (CapturePath != null && Environment.GetEnvironmentVariable("FD3_INTRO") != null && ++_frame >= CaptureAfter)
             {
                 Capture(CapturePath);
-                Exit();
+                EndProgram();
             }
             return;
         }
@@ -553,7 +553,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
             if (CapturePath != null && ++_frame >= CaptureAfter)
             {
                 Capture(CapturePath);
-                Exit();
+                EndProgram();
             }
             return;
         }
@@ -564,7 +564,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
             if (CapturePath != null && ++_frame >= CaptureAfter)
             {
                 Capture(CapturePath);
-                Exit();
+                EndProgram();
             }
             return;
         }
@@ -873,7 +873,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         if (CapturePath != null && ++_frame >= CaptureAfter)
         {
             Capture(CapturePath);
-            Exit();
+            EndProgram();
         }
         else
             _frame++;

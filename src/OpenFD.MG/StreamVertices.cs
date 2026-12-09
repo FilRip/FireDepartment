@@ -17,7 +17,7 @@ public sealed class StreamVertices<T> : IDisposable where T : struct, IVertexTyp
         int n = primCount * 3;
         if (n <= 0 || start < 0 || start + n > v.Length)
             return;
-        if (_vb == null || _vb.VertexCount < n || _vb.IsContentLost)
+        if (_vb == null || _vb.VertexCount < n)
         {
             _vb?.Dispose();
             int size = 4096;
