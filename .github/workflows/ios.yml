@@ -43,20 +43,39 @@ jobs:
           echo "SDK .NET choisi : $SDK"
           if [ -n "$SDK" ]; then printf '{ "sdk": { "version": "%s", "rollForward": "disable" } }\n' "$SDK" > global.json; fi
           dotnet --version
+          # le plus récent des Xcode installés sur ce Mac (celui par défaut est souvent plus ancien que ce que demande
+          # la partie iOS de .NET)
           echo "Xcode disponibles :"; ls -d /Applications/Xcode*.app || true
+          XC=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -v -i beta | sort -V | tail -n 1)
+          if [ -n "$XC" ]; then sudo xcode-select -s "$XC/Contents/Developer"; fi
           xcodebuild -version
           dotnet workload install ios
 
       - name: Compiler l'application (iPhone, iPad), sans signature
         env:
           DOTNET_IOS: '10.0'
+        shell: bash
         run: |
           set -e
           # le dossier « demo » du projet (rangé dans l'application) : celui du dépôt, sans ses sauvegardes
           if [ -d Demo/Data ] && [ ! -e demo ]; then ln -s Demo demo; fi
           # .NET pour iOS de la version DOTNET_IOS (celle qui va avec l'Xcode du Mac), même si un .NET plus récent est là
           dotnet --version
-          dotnet build src/OpenFD.iOS/OpenFD.iOS.csproj -c Release -r ios-arm64 -p:EnableCodeSigning=false -p:IosTfm=net${DOTNET_IOS}-ios
+          BUILD="dotnet build src/OpenFD.iOS/OpenFD.iOS.csproj -c Release -r ios-arm64 -p:EnableCodeSigning=false -p:IosTfm=net${DOTNET_IOS}-ios"
+          set +e
+          $BUILD 2>&1 | tee build.log
+          RC=${PIPESTATUS[0]}
+          set -e
+          if [ "$RC" != 0 ]; then
+            # la partie iOS de .NET demande un Xcode plus récent que tous ceux de ce Mac : on essaie quand même, sans
+            # cette vérification (le jeu n'utilise rien de nouveau d'iOS)
+            if grep -q "requires Xcode" build.log; then
+              echo "::warning::Xcode plus ancien que celui demandé par .NET pour iOS : compilation sans la vérification d'Xcode"
+              $BUILD -p:ValidateXcodeVersion=false
+            else
+              exit 1
+            fi
+          fi
           APP=$(find src/OpenFD.iOS/bin/Release -type d -name "*.app" | head -n 1)
           echo "Application : $APP"
           mkdir -p publish/Payload
