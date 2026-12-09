@@ -54,7 +54,7 @@ public sealed partial class OpenFDGame
     private bool TouchOn => (TouchWanted || Environment.GetEnvironmentVariable("FD3_TOUCHER") != null) && !EditorMode;
 
     /// <summary>Jouer au doigt : l'option, s'il y a un écran tactile ; sous Android, toujours.</summary>
-    private bool TouchWanted => (_settings.TouchScreen && TouchAvailable) || OperatingSystem.IsAndroid();
+    private bool TouchWanted => (_settings.TouchScreen && TouchAvailable) || AppPlatform.Mobile;
 
     /// <summary>Un écran tactile est là (demandé une fois au système).</summary>
     private static bool TouchAvailable => _touchAvailable ??= TouchScreen.Available();

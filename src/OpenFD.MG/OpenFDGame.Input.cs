@@ -1556,7 +1556,7 @@ public sealed partial class OpenFDGame
                 tex.SetData(px);
                 _cursorTex.Add(tex);
                 _cursorImg[c] = tex;   // aussi dessinés dans le cercle des actions du mode tactile (et sous Android, sans souris)
-                if (!OperatingSystem.IsAndroid())
+                if (!AppPlatform.Mobile)
                     _cursors[c] = MouseCursor.FromTexture2D(tex, 0, 0);
             }
             catch (Exception e) { Console.WriteLine("Curseur : " + e.Message); }

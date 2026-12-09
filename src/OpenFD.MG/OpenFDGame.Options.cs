@@ -12,7 +12,7 @@ namespace OpenFD.MG;
 public sealed partial class OpenFDGame
 {
     /// <summary>Numéro de la livraison (openfdN) : mention du menu principal et titre de l'éditeur.</summary>
-    internal const string BuildNumber = "387";
+    internal const string BuildNumber = "389";
 
     private Settings _settings = new();
     private int _screen;          // 0 menu principal, 1 choix de la mission, 2 options, 3 pause, 4 sauvegardes, 9 choix du jeu
@@ -97,8 +97,8 @@ public sealed partial class OpenFDGame
 
     private void ApplyResolution()
     {
-        if (CapturePath != null || OperatingSystem.IsAndroid())
-            return;   // Android : toujours l'écran entier
+        if (CapturePath != null || AppPlatform.Mobile)
+            return;   // Android, iOS : toujours l'écran entier
         string key = _settings.Resolution + (FullscreenNow ? "F" : "W");
         if (_appliedRes == key)
             return;
@@ -390,7 +390,8 @@ public sealed partial class OpenFDGame
         _audio?.PauseAll(true);
     }
 
-    // ---- confirmation de « Recommencer » et « Abandonner » dans la pause : Oui (Entrée, clic) ou Non (Échap, clic droit, clic) ----
+    // ---- confirmation de « Recommencer », « Abandonner » et « Quitter le jeu » dans la pause, et de « Quitter » sur
+    // l'écran principal : Oui (Entrée, clic, A) ou Non (Échap, clic droit, deux doigts, B, retour d'Android, clic) ----
     private (string ask, Action act)? _pauseAsk;
 
     private void PauseAskInput(KeyboardState k, MouseState m)
@@ -445,6 +446,9 @@ public sealed partial class OpenFDGame
         }
     }
 
+    /// <summary>« Quitter » (écran principal, Échap) ou « Quitter le jeu » (pause) : demande d'abord confirmation.</summary>
+    private void AskQuit() => _pauseAsk = (Hud(_screen == 3 && _session != null ? "AskQuitInGame" : "AskQuit"), QuitGame);
+
     private void ClosePause()
     {
         _pauseAsk = null;
@@ -492,8 +496,8 @@ public sealed partial class OpenFDGame
             LoadScreenInput(k, m);
             return;
         }
-        // pause : « Recommencer » ou « Abandonner » attend sa confirmation
-        if (_screen == 3 && _pauseAsk != null)
+        // pause : « Recommencer », « Abandonner » ou « Quitter le jeu » attend sa confirmation ; écran principal : « Quitter »
+        if ((_screen == 3 || _screen == 0) && _pauseAsk != null)
         {
             PauseAskInput(k, m);
             return;
@@ -505,7 +509,7 @@ public sealed partial class OpenFDGame
         if (MenuBack(k, m, _screen != 0 && _screen != 3 && _optionsFrom != 3, _screen != 0) || (_screen == 3 && Pressed(k, Keys.Space)))
         {
             if (_screen == 0)
-                QuitGame();
+                AskQuit();
             else if (_screen == 3)
                 ClosePause();
             else
@@ -624,7 +628,7 @@ public sealed partial class OpenFDGame
             _optIndex = 0;
         }),
         new(L("&Credits", "Générique"), null, VideoPath("credits.bik") != null, _ => StartCredits()),
-        new(L("&Exit", "Quitter"), null, true, _ => QuitGame()),
+        new(L("&Exit", "Quitter"), null, true, _ => AskQuit()),
     };
 
     private List<Row> PauseRows()
@@ -661,7 +665,7 @@ public sealed partial class OpenFDGame
             _audio?.PauseAll(false);
             OpenMenu();
         })),
-        new(L("&ExitGame", "Quitter le jeu"), null, true, _ => QuitGame()),
+        new(L("&ExitGame", "Quitter le jeu"), null, true, _ => AskQuit()),
     };
 
     // partie en réseau : ni chargement ni recommencer ; « Abandonner » quitte la partie (le serveur ramène tout le monde au salon)
@@ -676,11 +680,11 @@ public sealed partial class OpenFDGame
             _optIndex = 0;
         }),
         new(L("&AbortMission", "Abandonner la mission"), null, true, _ => _pauseAsk = (Hud("AskAbortMission"), LeaveNetGame)),
-        new(L("&ExitGame", "Quitter le jeu"), null, true, _ =>
+        new(L("&ExitGame", "Quitter le jeu"), null, true, _ => _pauseAsk = (Hud("AskQuitInGame"), () =>
         {
             LeaveNetwork();
             QuitGame();
-        }),
+        })),
     };
 
     private const int OptionTabCount = 5;
@@ -757,7 +761,7 @@ public sealed partial class OpenFDGame
             {
                 // Android : toujours l'écran entier (plein écran grisé) ; la résolution est celle de la scène 3D, agrandie
                 // à l'écran (OpenFDGame.SceneScale.cs)
-                OperatingSystem.IsAndroid()
+                AppPlatform.Mobile
                     ? new Row(O("Resolution"), MobileResolutionName(), true, d =>
                     {
                         List<int> rs = MobileResolutions();
@@ -771,7 +775,7 @@ public sealed partial class OpenFDGame
                         _settings.Resolution = rs[((rs.IndexOf(_settings.Resolution) + d) % rs.Count + rs.Count) % rs.Count];
                         Changed();
                     }),
-                new(O("Fullscreen"), YN(FullscreenNow || OperatingSystem.IsAndroid()), !OperatingSystem.IsAndroid(), _ =>
+                new(O("Fullscreen"), YN(FullscreenNow || AppPlatform.Mobile), !AppPlatform.Mobile, _ =>
                 {
                     ToggleFullscreen();
                     Changed();
@@ -850,7 +854,7 @@ public sealed partial class OpenFDGame
             4 => new()
             {
                 // Android : toujours le tactile (grisé, à « Oui »)
-                new(O("TouchScreenOpt"), YN(TouchWanted), TouchAvailable && !OperatingSystem.IsAndroid(), _ =>
+                new(O("TouchScreenOpt"), YN(TouchWanted), TouchAvailable && !AppPlatform.Mobile, _ =>
                 {
                     _settings.TouchScreen = !_settings.TouchScreen;
                     Changed();
@@ -1143,7 +1147,7 @@ public sealed partial class OpenFDGame
                 _ui.Text((_fbW - _ui.Measure(again)) / 2, ly + vis * lh + 24 * _scale + _ui.LineHeight * 2.7f, again, new SN.Vector4(1f, 0.6f, 0.25f, 1));
             }
         }
-        if (_screen == 3)
+        if (_screen == 3 || _screen == 0)
             DrawPauseAsk();
         _ui.End();
     }

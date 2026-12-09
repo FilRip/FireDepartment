@@ -37,6 +37,9 @@ public static class Display
         // Android : la densité de l'écran (1 = 160 points par pouce), par pas de 25 %
         float density = Android.App.Application.Context.Resources?.DisplayMetrics?.Density ?? 1f;
         return MathF.Round(Math.Clamp(density, 0.75f, 6f) * 4) / 4;
+#elif IOS
+        // iOS : points de l'écran (2 ou 3 pixels par point sur iPhone), même sens que la densité d'Android
+        return (float)Math.Clamp((double)UIKit.UIScreen.MainScreen.Scale, 1, 6);
 #else
         float s = 0;
         if (OperatingSystem.IsWindows())

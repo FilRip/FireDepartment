@@ -47,7 +47,7 @@ public sealed partial class OpenFDGame
     {
         float f = Math.Clamp(_settings.RenderScale, 25, 100) / 100f;
         int w = _fbW, h = _fbH;
-        if (OperatingSystem.IsAndroid() && _settings.MobileResolution > 0 && _settings.MobileResolution < _fbH)
+        if (AppPlatform.Mobile && _settings.MobileResolution > 0 && _settings.MobileResolution < _fbH)
         {
             h = _settings.MobileResolution;
             w = MobileWidth(h);
@@ -109,10 +109,10 @@ public sealed partial class OpenFDGame
     }
 
     /// <summary>
-    /// Anticrénelage d'une image dessinée à part (aperçu, scène réduite) : aucun sous Android, où MonoGame ne sait pas
-    /// ramener une telle image à sa taille (glDrawBuffer n'existe pas en OpenGL ES : plantage au choix d'une unité).
+    /// Anticrénelage d'une image dessinée à part (aperçu, scène réduite) : aucun sous Android et iOS, où MonoGame ne sait
+    /// pas ramener une telle image à sa taille (glDrawBuffer n'existe pas en OpenGL ES : plantage au choix d'une unité).
     /// </summary>
-    private static int RenderTargetSamples(int wanted) => OperatingSystem.IsAndroid() ? 0 : wanted;
+    private static int RenderTargetSamples(int wanted) => AppPlatform.Mobile ? 0 : wanted;
 
     /// <summary>
     /// Android : l'image du jeu prend tout l'écran. MonoGame garde les proportions de la taille demandée (1400 × 860) et

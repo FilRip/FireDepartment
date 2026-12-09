@@ -11,7 +11,7 @@ namespace OpenFD.MG;
 // Android : chacune coûte des dizaines de millisecondes) avec les premières d'entre elles.
 public sealed partial class OpenFDGame
 {
-    private static readonly bool PerfOn = OperatingSystem.IsAndroid() || Environment.GetEnvironmentVariable("FD3_PERF") != null;
+    private static readonly bool PerfOn = AppPlatform.Mobile || Environment.GetEnvironmentVariable("FD3_PERF") != null;
     private const double PerfPeriod = 5;
     private long _perfMark;
     private int _perfFrames;

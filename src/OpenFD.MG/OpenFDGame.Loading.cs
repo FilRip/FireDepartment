@@ -96,7 +96,7 @@ public sealed partial class OpenFDGame
         if (progress >= 0)
             _loadProgress = Math.Clamp(progress, 0, 1);
         // Android : les étapes du chargement dans le journal (au plus une par seconde), pour voir où il s'arrête
-        if (OperatingSystem.IsAndroid() && (progress == 0 || DateTime.Now - _statusLogged >= TimeSpan.FromSeconds(1)))
+        if (AppPlatform.Mobile && (progress == 0 || DateTime.Now - _statusLogged >= TimeSpan.FromSeconds(1)))
         {
             _statusLogged = DateTime.Now;
             Console.WriteLine($"[{_statusClock.Elapsed.TotalSeconds:0.0} s] {text}");

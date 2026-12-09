@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 namespace OpenFD.MG;
 
 /// <summary>
-/// Charge de la batterie, en % (option « Afficher la batterie ») : Android, Windows (PC portable), Linux. Null : pas de
+/// Charge de la batterie, en % (option « Afficher la batterie ») : Android, iOS, Windows (PC portable), Linux. Null : pas de
 /// batterie (PC de bureau) ou pas de moyen de la lire. Relue toutes les 20 secondes au plus.
 /// </summary>
 public static class Battery
@@ -62,6 +62,12 @@ public static class Battery
             return null;
         }
         return Math.Clamp(level * 100 / scale, 0, 100);
+#elif IOS
+        // iOS : la charge n'est connue qu'une fois la surveillance de la batterie demandée (-1 : inconnue, simulateur)
+        UIKit.UIDevice d = UIKit.UIDevice.CurrentDevice;
+        d.BatteryMonitoringEnabled = true;
+        float level = d.BatteryLevel;
+        return level >= 0 ? Math.Clamp((int)MathF.Round(level * 100), 0, 100) : null;
 #else
         if (OperatingSystem.IsWindows())
             return ReadWindows();

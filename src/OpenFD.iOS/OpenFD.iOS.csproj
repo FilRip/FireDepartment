@@ -1,0 +1,83 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Version iPhone / iPad d'Open Fire Department (MonoGame, OpenGL ES). Point d'entrée : Program.cs.
+    Le code du jeu est celui d'OpenFD.MG, compilé ici tel quel (sauf Program.cs, point d'entrée du PC, et Touch.cs,
+    remplacé par TouchScreen.Android.cs, commun à Android et iOS) : les différences sont dans des « AppPlatform.Mobile »,
+    des « OperatingSystem.IsIOS() » ou des #if IOS.
+    iOS 15 au minimum. Compilation : sur un Mac (Xcode), ou par .github/workflows/ios.yml ; voir LISEZMOI.md.
+  -->
+  <PropertyGroup>
+    <!-- .NET pour iOS de la version du SDK .NET installé (8.0, 9.0, 10.0…) : le paquet iOS de MonoGame marche avec toutes -->
+    <TargetFramework>net$(BundledNETCoreAppTargetFrameworkVersion)-ios</TargetFramework>
+    <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <ApplicationId>org.openfd.game</ApplicationId>
+    <ApplicationTitle>Open Fire Department</ApplicationTitle>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+    <AssemblyName>OpenFD</AssemblyName>
+    <RootNamespace>OpenFD.iOS</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- un iPhone ou iPad (arm64) par défaut ; simulateur : -r iossimulator-arm64 (Mac Apple Silicon) ou iossimulator-x64 -->
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">ios-arm64</RuntimeIdentifier>
+    <!-- iOS interdit de compiler du code pendant le jeu : tout est compilé d'avance (AOT). L'interpréteur reste là pour
+         les rares morceaux que l'AOT ne peut pas prévoir (JSON des options, expressions régulières…), sans ralentir
+         le reste. -->
+    <MtouchInterpreter>-all</MtouchInterpreter>
+    <!-- le jeu se sert de la réflexion (JSON) : seules les bibliothèques de .NET sont élaguées, pas celles du jeu -->
+    <MtouchLink>SdkOnly</MtouchLink>
+  </PropertyGroup>
+
+  <!-- signature : sans clé (CodesignKey vide), l'application est faite sans signature, à signer ensuite (voir LISEZMOI.md) -->
+  <PropertyGroup Condition="'$(CodesignKey)' == ''">
+    <EnableCodeSigning>false</EnableCodeSigning>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MonoGame.Framework.iOS" Version="3.8.6.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\OpenFD.Game\OpenFD.Game.csproj" />
+    <ProjectReference Include="..\OpenFD.FD2\OpenFD.FD2.csproj" />
+    <ProjectReference Include="..\OpenFD.FD3\OpenFD.FD3.csproj" />
+    <ProjectReference Include="..\OpenFD.EzTree\OpenFD.EzTree.csproj" />
+    <ProjectReference Include="..\OpenFD.Multiplayer\OpenFD.Multiplayer.csproj" />
+    <ProjectReference Include="..\OpenFD.Mp3\OpenFD.Mp3.csproj" />
+    <!-- OpenFD.Video : son fichier est compilé ici (plus bas), pour l'appel direct à la bibliothèque statique ; seul
+         OpenFD.Mpeg (vidéos .mpg, en C#) est repris tel quel -->
+    <ProjectReference Include="..\OpenFD.Mpeg\OpenFD.Mpeg.csproj" />
+  </ItemGroup>
+
+  <!-- le code du jeu, partagé avec la version PC et la version Android -->
+  <ItemGroup>
+    <Compile Include="..\OpenFD.MG\**\*.cs" Exclude="..\OpenFD.MG\bin\**;..\OpenFD.MG\obj\**;..\OpenFD.MG\Program.cs;..\OpenFD.MG\Touch.cs" Link="Jeu\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\OpenFD.Android\TouchScreen.Android.cs" Link="Jeu\TouchScreen.Mobile.cs" />
+    <Compile Include="..\OpenFD.Video\VideoDecoder.cs" Link="Jeu\VideoDecoder.cs" />
+  </ItemGroup>
+
+  <!-- fichiers fournis avec OpenFD, rangés dans l'application (lus sur place) ; la version de démonstration (dossier
+       « demo » à la racine, sans ses sauvegardes) : copiée la première fois si aucun jeu n'est dans « Documents » -->
+  <ItemGroup>
+    <BundleResource Include="..\..\languages\*.ini" LogicalName="languages/%(Filename)%(Extension)" />
+    <BundleResource Include="..\OpenFD.MG\Assets\**\*" LogicalName="Assets/%(RecursiveDir)%(Filename)%(Extension)" />
+    <BundleResource Include="..\..\demo\Data\**\*" LogicalName="demo/Data/%(RecursiveDir)%(Filename)%(Extension)" />
+    <InterfaceDefinition Include="LaunchScreen.storyboard" />
+  </ItemGroup>
+
+  <!--
+    Lecture des vidéos Bink : openfdvideo compilé pour iOS (native\OpenFDvideo\build_ios.sh, sur un Mac ou par
+    .github/workflows/ios.yml), en bibliothèque statique liée dans l'application. Sans elle, le jeu marche aussi, il passe
+    seulement les vidéos.
+  -->
+  <PropertyGroup>
+    <VideoLib>..\OpenFD.Video\runtimes\$(RuntimeIdentifier)\native\libopenfdvideo.a</VideoLib>
+    <DefineConstants Condition="Exists('$(VideoLib)')">$(DefineConstants);OPENFD_IOS_VIDEO</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="Exists('$(VideoLib)')">
+    <NativeReference Include="$(VideoLib)" Kind="Static" ForceLoad="true" SmartLink="false" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,58 @@
+# Version iPhone / iPad d'OpenFD, compilée par GitHub sur un de ses Mac (iOS ne se compile pas sous Windows).
+# Pour la lancer : sur github.com, onglet « Actions », « Version iOS » à gauche, bouton « Run workflow ».
+# À la fin, le résultat se télécharge en bas de la page de l'exécution, « Artifacts » : OpenFD-iOS, avec
+# OpenFD-unsigned.ipa (application non signée : à signer et installer depuis Windows avec Sideloadly, ou depuis un Mac ;
+# voir src/OpenFD.iOS/LISEZMOI.md) et la bibliothèque vidéo compilée (à ranger dans src/OpenFD.Video/runtimes).
+name: Version iOS
+
+on:
+  workflow_dispatch:
+  push:
+    tags: [ 'v*' ]
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    steps:
+      - name: Récupérer le code (sans les données du jeu)
+        uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - name: Récupérer la version de démonstration (dossier Demo, ses gros fichiers sont dans Git LFS)
+        run: git lfs pull --include="Demo/**"
+
+      - name: Bibliothèque vidéo (FFmpeg, Bink) pour iPhone et simulateur
+        run: sh native/OpenFDvideo/build_ios.sh
+
+      - name: Installer .NET 9
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Installer la partie iOS de .NET
+        run: |
+          xcodebuild -version
+          dotnet workload install ios
+
+      - name: Compiler l'application (iPhone, iPad), sans signature
+        run: |
+          set -e
+          # le dossier « demo » du projet (rangé dans l'application) : celui du dépôt, sans ses sauvegardes
+          if [ -d Demo/Data ] && [ ! -e demo ]; then ln -s Demo demo; fi
+          dotnet build src/OpenFD.iOS/OpenFD.iOS.csproj -c Release -r ios-arm64 -p:EnableCodeSigning=false
+          APP=$(find src/OpenFD.iOS/bin/Release -type d -name "*.app" | head -n 1)
+          echo "Application : $APP"
+          mkdir -p publish/Payload
+          cp -R "$APP" publish/Payload/
+          (cd publish && zip -qr OpenFD-unsigned.ipa Payload && rm -rf Payload)
+          mkdir -p publish/runtimes
+          cp -R src/OpenFD.Video/runtimes/ios-arm64 src/OpenFD.Video/runtimes/iossimulator-arm64 src/OpenFD.Video/runtimes/iossimulator-x64 publish/runtimes/
+          ls -lR publish
+
+      - name: Mettre le résultat à télécharger
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenFD-iOS
+          path: publish
+          retention-days: 30

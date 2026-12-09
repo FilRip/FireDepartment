@@ -166,7 +166,8 @@ public sealed partial class OpenFDGame
                     _padKeys.Add(Keys.PageDown);
             }
             // Back ou B : retour (pas sur l'écran principal : Échap y quitte le jeu) ; dans la pause, Start reprend aussi
-            if (!keyboard && ((_screen != 0 && (PadHit(PadB.Back) || PadHit(PadB.B))) || (PadHit(PadB.Start) && _screen == 3)))
+            // (sur l'écran principal, Back et B répondent « Non » à la question « Quitter ? »)
+            if (!keyboard && (((_screen != 0 || _pauseAsk != null) && (PadHit(PadB.Back) || PadHit(PadB.B))) || (PadHit(PadB.Start) && _screen == 3)))
                 _padKeys.Add(Keys.Escape);
         }
         else if (_briefing != null || _briefWaiting)
@@ -220,7 +221,7 @@ public sealed partial class OpenFDGame
     /// </summary>
     private void SystemBack()
     {
-        if (!_sysBack || (_menu && _screen == 0 && _intro == null && _splash == null))
+        if (!_sysBack || (_menu && _screen == 0 && _pauseAsk == null && _intro == null && _splash == null))
             return;
         _padKeys.Add(Keys.Escape);
     }

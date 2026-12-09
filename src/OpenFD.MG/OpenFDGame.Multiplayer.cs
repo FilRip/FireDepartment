@@ -726,7 +726,7 @@ public sealed partial class OpenFDGame
             if (Clicked(m, field))
             {
                 _textFocus = 2;
-                if (OperatingSystem.IsAndroid())
+                if (AppPlatform.Mobile)
                     AskText(2);
             }
             if (Clicked(m, ok) && _ipText.Trim().Length > 0)
@@ -742,7 +742,7 @@ public sealed partial class OpenFDGame
         if (Clicked(m, NameField()))
         {
             _textFocus = 1;
-            if (OperatingSystem.IsAndroid())
+            if (AppPlatform.Mobile)
             {
                 _textFocus = 0;
                 AskText(1);

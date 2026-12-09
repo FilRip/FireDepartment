@@ -94,8 +94,8 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
             GraphicsProfile = GraphicsProfile.HiDef, PreferMultiSampling = true, SynchronizeWithVerticalRetrace = true,
             PreferredBackBufferWidth = 1400, PreferredBackBufferHeight = 860, PreferredDepthStencilFormat = DepthFormat.Depth24,
         };
-        // Android : tout l'écran, en paysage seulement (dans un sens ou dans l'autre)
-        if (OperatingSystem.IsAndroid())
+        // Android, iOS : tout l'écran, en paysage seulement (dans un sens ou dans l'autre)
+        if (AppPlatform.Mobile)
         {
             _gdm.IsFullScreen = true;
             _gdm.SupportedOrientations = DisplayOrientation.LandscapeLeft | DisplayOrientation.LandscapeRight;
@@ -125,8 +125,8 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
             w = 1400;
             h = 860;
         }
-        // Android : l'écran entier, à sa taille (pas de fenêtre)
-        if (!OperatingSystem.IsAndroid())
+        // Android, iOS : l'écran entier, à sa taille (pas de fenêtre)
+        if (!AppPlatform.Mobile)
         {
             _gdm.PreferredBackBufferWidth = w;
             _gdm.PreferredBackBufferHeight = h;
@@ -142,8 +142,8 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
                 _gdm.ApplyChanges();
             }
         };
-#if !ANDROID
-        Window.TextInput += (_, e) => OnChar(e.Character);   // (Android : pas de clavier ; le pseudo passe par AskText)
+#if !ANDROID && !IOS
+        Window.TextInput += (_, e) => OnChar(e.Character);   // (Android, iOS : pas de clavier ; le pseudo passe par AskText)
 #endif
         // écran tactile : lu dans SDL (Touch.cs) ; en mode tactile, SDL ne change plus le doigt en souris
         TouchScreen.Start();

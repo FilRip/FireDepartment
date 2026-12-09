@@ -140,7 +140,12 @@ public sealed class VideoDecoder : IDisposable
 
     private static unsafe class Native
     {
+#if IOS && OPENFD_IOS_VIDEO
+        // iOS : bibliothèque statique liée dans l'application (OpenFD.iOS.csproj, si elle a été compilée)
+        private const string Lib = "__Internal";
+#else
         private const string Lib = "openfdvideo";
+#endif
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] public static extern IntPtr fv_open(byte[] utf8Path);
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] public static extern void fv_close(IntPtr v);
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] public static extern int fv_width(IntPtr v);

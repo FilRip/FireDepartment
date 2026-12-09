@@ -15,6 +15,10 @@ fichier, les images (RGBA) et le son (16 bits entrelacés). Voir les commentaire
   clang, lld, cmake, ninja, git, Python 3) ; avec `ANDROID_NDK_HOME`, le NDK est utilisé, sinon le script fabrique ce
   qu'il faut à partir des sources d'Android (bionic) et de LLVM (voir `android/`). Résultat :
   `src/OpenFD.Video/runtimes/android-arm64/native/` et `android-x64/native/`, rangés dans l'APK par `OpenFD.Android`.
+- iOS 15 et plus (iPhone, iPad ; et simulateur) : `./build_ios.sh`, sur un Mac avec Xcode (ou par
+  `.github/workflows/ios.yml`). iOS n'accepte que des bibliothèques liées dans l'application : le résultat est une
+  bibliothèque **statique** `libopenfdvideo.a` (seules les fonctions `fv_*` y sont visibles), dans
+  `src/OpenFD.Video/runtimes/ios-arm64/native/` (et `iossimulator-arm64`, `iossimulator-x64`), liée par `OpenFD.iOS`.
 - `src/OpenFD.Video` copie à côté du programme la bibliothèque du système visé (`dotnet publish -r linux-arm64`…) ;
   sans système visé, celles de Windows, Linux et macOS pour le processeur de la machine qui compile.
 - Portage macOS : compiler FFmpeg de la même façon sur un Mac, puis
