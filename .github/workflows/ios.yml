@@ -25,31 +25,62 @@ jobs:
       - name: Bibliothèque vidéo (FFmpeg, Bink) pour iPhone et simulateur
         run: sh native/OpenFDvideo/build_ios.sh
 
-      # Chaque version de .NET pour iOS exige une version précise d'Xcode (les outils d'Apple). Le Mac de GitHub a déjà
-      # un .NET plus récent que son Xcode (ex. : .NET 11 demande Xcode 27.2, le Mac n'a que 26.6) : on installe .NET 10
-      # et on l'impose pour cette compilation (global.json créé ici seulement, rien ne change sur votre PC).
-      # Si un jour l'erreur « requires Xcode … » revient : changer DOTNET_IOS aux deux endroits ci-dessous (voir https://aka.ms/xcode-requirement).
+      # Chaque version de la partie iOS de .NET exige une version précise d'Xcode (les outils d'Apple), et la plus récente
+      # demande souvent un Xcode que les Mac de GitHub n'ont pas encore (ex. : iOS 27.2 de .NET contre Xcode 26.6).
+      # On prend donc .NET 10 (série 10.0.1xx, imposée par un global.json créé ici seulement : rien ne change sur votre
+      # PC), puis la version la plus récente de sa partie iOS qui va avec l'Xcode du Mac (cherchée dans la liste des
+      # versions publiées par Microsoft).
       - name: Installer .NET 10
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '10.0.1xx'
 
-      - name: Imposer .NET 10 et installer sa partie iOS
+      - name: Choisir Xcode, imposer .NET 10 et installer la partie iOS qui va avec
         env:
-          DOTNET_IOS: '10.0'
+          DOTNET_BAND: '10.0.1'
         run: |
           set -e
-          SDK=$(dotnet --list-sdks | awk '{print $1}' | grep "^$DOTNET_IOS\." | sort -V | tail -n 1)
+          SDK=$(dotnet --list-sdks | awk '{print $1}' | grep "^$DOTNET_BAND" | sort -V | tail -n 1)
           echo "SDK .NET choisi : $SDK"
           if [ -n "$SDK" ]; then printf '{ "sdk": { "version": "%s", "rollForward": "disable" } }\n' "$SDK" > global.json; fi
           dotnet --version
-          # le plus récent des Xcode installés sur ce Mac (celui par défaut est souvent plus ancien que ce que demande
-          # la partie iOS de .NET)
+          # le plus récent des Xcode installés (hors versions d'essai)
           echo "Xcode disponibles :"; ls -d /Applications/Xcode*.app || true
           XC=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -v -i beta | sort -V | tail -n 1)
           if [ -n "$XC" ]; then sudo xcode-select -s "$XC/Contents/Developer"; fi
           xcodebuild -version
-          dotnet workload install ios
+          XCMM=$(xcodebuild -version | head -n 1 | awk '{print $2}' | cut -d. -f1-2)
+          # versions publiées de l'ensemble des parties de .NET (« workload sets »), de la plus récente à la plus ancienne :
+          # la première dont la partie iOS n'exige pas un Xcode plus récent que XCMM
+          CHOSEN=$(python3 - "$XCMM" <<'PY'
+          import re, subprocess, sys
+          xc = tuple(int(x) for x in sys.argv[1].split("."))
+          def run(*a):
+              r = subprocess.run(["dotnet", "workload", "search", "version", *a], capture_output=True, text=True)
+              return r.stdout + r.stderr
+          sets = sorted(set(re.findall(r"\b(\d+\.\d+\.\d+(?:\.\d+)?)\b", run("--take", "60"))),
+                        key=lambda v: [int(x) for x in v.split(".")], reverse=True)
+          for s in sets:
+              # ligne de la partie iOS : sa version (26.5.10002…), pas la série du SDK (10.0.100) écrite à côté
+              line = next((l for l in run(s).splitlines() if "microsoft.net.sdk.ios" in l.lower()), "")
+              vers = [(int(a), int(b)) for a, b in re.findall(r"\b(\d+)\.(\d+)\.\d+", line) if int(a) >= 13]
+              if not vers:
+                  continue
+              ios = vers[0]
+              print(f"  jeu {s} : iOS {ios[0]}.{ios[1]}", file=sys.stderr)
+              if ios <= xc:
+                  print(s)
+                  break
+          PY
+          )
+          if [ -n "$CHOSEN" ]; then
+            echo "Partie iOS choisie : jeu de versions $CHOSEN (pour Xcode $XCMM)"
+            dotnet workload install ios --version "$CHOSEN"
+          else
+            echo "::warning::aucune version de la partie iOS de .NET trouvée pour Xcode $XCMM : la plus récente est installée"
+            dotnet workload install ios
+          fi
+          dotnet workload list
 
       - name: Compiler l'application (iPhone, iPad), sans signature
         env:
