@@ -1,5 +1,6 @@
 using System.Numerics;
 using OpenFD.Fire;
+using OpenFD.Formats;
 
 namespace OpenFD.Game;
 
@@ -148,10 +149,31 @@ public sealed partial class UnitManager
         Vector2 end = f - Vector2.Normalize(f - me + new Vector2(0.01f, 0)) * 120;
         // feu en hauteur (sur un toit) : le jet passe au-dessus du bâtiment qui le porte (le bout de la ligne peut y être)
         // en contrebas sur une pente : le jet part d'en haut et passe au-dessus des objets, jamais à travers un mur
-        bool seen = high || slope ? Paths.WaterLineFree(me, end, elevated: !slope && dz > FloorStep, overObjects: slope && dz < 0) : LineFree(me, end, ignoreFire: true);
+        // feu dans une pièce : le jet n'y entre que par une ouverture (fenêtre cassée ou ouverte, porte ouverte, passage) ;
+        // ni « par-dessus » ni saut d'obstacle (avant, le camion arrosait à travers les murs)
+        Rooms.Room? room = high || slope ? RoomOfFire(h) : null;
+        bool seen = high || slope ? Paths.WaterLineFree(me, end, elevated: !slope && dz > FloorStep, overObjects: slope && dz < 0, room: room) : LineFree(me, end, ignoreFire: true);
         Paths.PathingVehicle = saved;
         Paths.Clearance = savedClear;
         return seen;
+    }
+
+    private Dictionary<string, Rooms.Room>? _roomByName;
+
+    /// <summary>Pièce qui contient le feu (sous son plafond : un feu posé sur le toit n'est pas dans la pièce) ; null dehors.</summary>
+    private Rooms.Room? RoomOfFire(HotPoint h)
+    {
+        if (!_s.RoomOf.TryGetValue(h.Id, out string? name) || name == "")
+            return null;
+        _roomByName ??= _s.RoomList.GroupBy(r => r.Name).ToDictionary(x => x.Key, x => x.First());
+        return _roomByName.TryGetValue(name, out Rooms.Room? r) && h.Position.Z <= r.Max.Z ? r : null;
+    }
+
+    /// <summary>Essais : l'unité, là où elle est, verrait ce feu et pourrait l'arroser (hauteur et ligne du jet).</summary>
+    public bool JetSeesForTest(Unit u, HotPoint h)
+    {
+        Vector2 me = new Vector2(u.Position.X, u.Position.Y);
+        return JetHeightOk(u, me, h, out bool slope) && JetLineFree(u, me, h, slope);
     }
 
     /// <summary>Hauteur maximale (au-dessus de l'unité) d'un feu que la lance d'un véhicule ou un canon arrose d'elle-même (toits, étages).</summary>

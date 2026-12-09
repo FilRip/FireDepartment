@@ -22,8 +22,9 @@ namespace OpenFD.MG;
 //      cercle (recharger, monter, soigner, le choisir) ; ailleurs : l'ordre (aller…), ou, s'il y en a plusieurs possibles
 //      à 2 m, le cercle des ordres : stick pour en choisir un, A pour le donner, B pour annuler (la caméra ne bouge pas
 //      tant que le cercle est ouvert) ;
-//    – B (relâché) : plus aucune unité choisie ; B tenu 1 seconde, des pompiers choisis portant un civil ou tenant une
-//      lance (option des tuyaux) : le cercle des ordres « poser le civil » / « poser le tuyau », là où ils sont ;
+//    – B (relâché) : plus aucune unité choisie ; B tenu 1 seconde, des pompiers choisis portant un civil, en emmenant un
+//      ou tenant une lance (option des tuyaux) : le cercle de leurs ordres (aller à l'ambulance, poser le civil, poser le
+//      tuyau) ;
 //      X, pour les unités choisies : un véhicule fait descendre ses passagers ; celles qui
 //      portent quelqu'un, emmènent un civil ou
 //      ont moins de 10 % de vie vont à l'ambulance (ou au poste de soins) la plus proche, celles à court d'agent vont se
@@ -655,24 +656,51 @@ public sealed partial class OpenFDGame
     }
 
     /// <summary>
-    /// B tenu : pour les pompiers choisis qui portent un civil, ou qui tiennent une lance (option des tuyaux), le cercle
-    /// des ordres « poser le civil » et « poser le tuyau » (comme le double clic sur eux) : stick pour choisir, A pour
-    /// le donner, B pour fermer. Rien si aucun n'est concerné.
+    /// B tenu : pour les pompiers choisis, le cercle de leurs ordres (FiremanItems : aller à l'ambulance, poser le civil,
+    /// poser le tuyau) : stick pour choisir, A pour le donner, B pour fermer. Rien si aucun n'est concerné.
     /// </summary>
     private void PadPutDownRadial(float cx, float cy)
     {
-        List<Unit> carriers = _sel.Where(u => !u.IsVehicle && u.IsCarrying && !u.Unconscious).ToList();
-        List<Unit> hoses = _sel.Where(u => !u.IsVehicle && u.Hose != null && !u.Unconscious).ToList();
-        List<RadialItem> items = new List<RadialItem>();
-        if (carriers.Count > 0)
-            items.Add(new RadialItem(Cur.Rescue, false, cx, cy, null, () => PadPutDown(carriers, false), Hud("PadPutDown")));
-        if (hoses.Count > 0)
-            items.Add(new RadialItem(Cur.HosePick, false, cx, cy, null, () => PadPutDown(hoses, true), Hud("PadDropHose")));
+        List<RadialItem> items = FiremanItems(_sel, cx, cy);
         if (items.Count == 0)
             return;
         (float fx, float fy) = Fb(cx, cy);
         _radial = (fx, fy, items, _touchClock);
         _padPick = 0;
+    }
+
+    /// <summary>
+    /// Ordres propres aux pompiers (B tenu à la manette, appui long sur un pompier à l'écran tactile) : aller à
+    /// l'ambulance ou au poste de soins le plus proche (ceux qui portent un civil ou en emmènent un), poser le civil
+    /// (ceux qui en portent un), poser la lance et le tuyau (option des tuyaux). Comme le double clic à la souris.
+    /// </summary>
+    private List<RadialItem> FiremanItems(IEnumerable<Unit> who, float x, float y)
+    {
+        List<Unit> men = who.Where(u => !u.IsVehicle && !u.Unconscious && !u.OnBoard && !u.Destroyed).ToList();
+        List<Unit> rescuers = men.Where(u => u.IsCarrying || _session.Units.Civilians.Any(c => c.Leader == u && c.State == CivilianState.Conscious)).ToList();
+        List<Unit> carriers = men.Where(u => u.IsCarrying).ToList();
+        List<Unit> hoses = men.Where(u => u.Hose != null).ToList();
+        List<RadialItem> items = new List<RadialItem>();
+        if (rescuers.Count > 0)
+            items.Add(new RadialItem(Cur.Heal, false, x, y, null, () => SendToShelter(rescuers), Hud("PadShelter")));
+        if (carriers.Count > 0)
+            items.Add(new RadialItem(Cur.Unit, false, x, y, null, () => PadPutDown(carriers, false), Hud("PadPutDown")));
+        if (hoses.Count > 0)
+            items.Add(new RadialItem(Cur.HosePick, false, x, y, null, () => PadPutDown(hoses, true), Hud("PadDropHose")));
+        return items;
+    }
+
+    /// <summary>Ces pompiers vont à l'ambulance ou au poste de soins le plus proche (PadToShelter).</summary>
+    private void SendToShelter(List<Unit> units)
+    {
+        int n = units.Count(PadToShelter);
+        if (n > 0)
+        {
+            Acknowledge();
+            BottomNote(Hud("PadRescue", n));
+        }
+        else
+            BottomNote(Hud("PadNoShelter"));
     }
 
     /// <summary>Ces pompiers posent au sol, là où ils sont, le civil qu'ils portent (ou leur lance et leur tuyau si hose).</summary>

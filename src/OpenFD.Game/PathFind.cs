@@ -1298,7 +1298,7 @@ public sealed class PathFind
     /// Feu en contrebas d'une pente : le jet passe au-dessus des objets (vignes, tonneaux, caisses) quelle que soit leur
     /// épaisseur, mais pas des murs, portes fermées et vitres intactes.
     /// </param>
-    public bool WaterLineFree(Vector2 a, Vector2 b, bool elevated = false, bool overObjects = false)
+    public bool WaterLineFree(Vector2 a, Vector2 b, bool elevated = false, bool overObjects = false, Rooms.Room? room = null)
     {
         if (_s.Grid is not { } g)
             return true;
@@ -1312,6 +1312,14 @@ public sealed class PathFind
             if (!g.Inside(cx, cy))
                 return false;
             int k = g.Index(cx, cy);
+            // feu dans une pièce (sous un plafond) : le jet ne passe ni par-dessus ni au travers d'un mur, même mince ;
+            // seules une fenêtre cassée ou ouverte, une porte ouverte ou un passage le laissent entrer
+            if (room != null)
+            {
+                if (JetStops(k, p))
+                    return false;
+                continue;
+            }
             bool wall = IsClosedDoor(k) || IsWindowShut(k) || (BlockedBy.TryGetValue(k, out string? by) && by is "mur" or "cloison" or "mur de pièce");
             bool open = !wall && g.ZoneA[k] != 0 && !IsBlocked(k);
             run = open || overObjects ? 0 : run + Step;
@@ -1319,6 +1327,34 @@ public sealed class PathFind
                 return elevated;
         }
         return true;
+    }
+
+    /// <summary>
+    /// Case qui arrête le jet d'une lance (en p) : porte fermée, vitre intacte, mur, mur de pièce ou cloison, et les cases
+    /// hors zone de la grille du jeu (murs des bâtiments), sauf celles du milieu d'une pièce (meubles, piliers : on arrose
+    /// par-dessus). Une fenêtre à la vitre cassée ou ouverte laisse passer ; les autres obstacles (meubles, gravats) aussi.
+    /// </summary>
+    public bool JetStops(int k, Vector2 p)
+    {
+        if (_s.Grid is not { } g || k < 0 || k >= g.ZoneA.Length)
+            return true;
+        if (IsWindowCell(k) && !IsWindowShut(k))
+            return false;
+        if (IsClosedDoor(k) || IsWindowShut(k) || (BlockedBy.TryGetValue(k, out string? by) && by is "mur" or "cloison" or "mur de pièce"))
+            return true;
+        return g.ZoneA[k] == 0 && !InsideRoom(p);
+    }
+
+    /// <summary>Distance aux murs d'une pièce en deçà de laquelle une case hors zone est un mur (au-delà : un meuble).</summary>
+    public const float RoomWallBand = 120f;
+
+    /// <summary>Le point est au milieu d'une pièce (à plus de RoomWallBand de ses murs), quel que soit l'étage.</summary>
+    private bool InsideRoom(Vector2 p)
+    {
+        foreach (Rooms.Room r in _s.RoomList)
+            if (p.X > r.Min.X + RoomWallBand && p.X < r.Max.X - RoomWallBand && p.Y > r.Min.Y + RoomWallBand && p.Y < r.Max.Y - RoomWallBand)
+                return true;
+        return false;
     }
 
     /// <summary>Largeur d'obstacle (unités) par-dessus laquelle passe le jet d'un véhicule.</summary>

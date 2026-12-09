@@ -316,6 +316,10 @@ public sealed partial class OpenFDGame
     private void OpenRadialAround(float x, float y)
     {
         List<RadialItem> items = RadialItemsAround(x, y);
+        // sur un pompier : d'abord ses ordres à lui (aller à l'ambulance, poser le civil, poser le tuyau : FiremanItems),
+        // comme le double clic à la souris
+        if (UnitAt(x, y) is { IsVehicle: false } man)
+            items.InsertRange(0, FiremanItems(new[] { man }, x, y));
         if (items.Count == 0)
             return;   // rien à faire autour du doigt
         (float cx, float cy) = Fb(x, y);

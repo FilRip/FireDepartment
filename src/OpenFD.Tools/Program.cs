@@ -1576,6 +1576,195 @@ public static class Program
                 }
                 return 0;
             }
+            case "vuepieces":
+            {
+                // vuepieces <Data> <Mission> [exemples] : feux d'intérieur (dans une pièce) que voit la lance d'un pompier posé
+                // dans une autre pièce, et celle d'un véhicule posé dehors, toutes ouvertures fermées
+                Session ses = new Session(files, args[2], "EASY");
+                for (int i = 0; i < 400; i++)
+                {
+                    ses.Step();
+                    if (i % 50 == 0)
+                        ses.Host?.EndCinematic();
+                }
+                int show = args.Length > 3 ? int.Parse(args[3]) : 8;
+                // VUE_CASSER : toutes les vitres cassées et toutes les portes ouvertes (le jet doit alors entrer)
+                if (Environment.GetEnvironmentVariable("VUE_CASSER") != null)
+                    foreach (Opening o in ses.Units.Openings.ToList())
+                        ses.Units.SetOpeningState(o, o.IsWindow ? OpeningState.Broken : OpeningState.Open);
+                Grid g = ses.Grid!;
+                List<Rooms.Room> rooms = ses.RoomList.ToList();
+                List<OpenFD.Fire.HotPoint> inner = ses.Fire.HotPoints.Where(h => ses.RoomOf.TryGetValue(h.Id, out string? r) && r != "").ToList();
+                Rooms.Room? RoomAt(System.Numerics.Vector3 p) => rooms.Where(r => r.Contains(p)).OrderBy(r => r.Volume).FirstOrDefault();
+                foreach (Unit? u in new[] { ses.Units.Units.FirstOrDefault(x => !x.IsVehicle && x.Nozzle != null && !x.IsCanon), ses.Units.Units.FirstOrDefault(x => x.IsVehicle && x.Nozzle != null) })
+                {
+                    if (u == null)
+                        continue;
+                    int tried = 0, seen = 0, shown = 0, manual = 0, manualShown = 0, outTried = 0, outSeen = 0, outManual = 0;
+                    List<OpenFD.Fire.HotPoint> outer = ses.Fire.HotPoints.Where(h => !ses.RoomOf.TryGetValue(h.Id, out string? r) || r == "").ToList();
+                    HashSet<uint> firesSeen = new HashSet<uint>();
+                    for (int cy = 0; cy < g.Height; cy += 2)
+                        for (int cx = 0; cx < g.Width; cx += 2)
+                        {
+                            if (!ses.Units.Paths.FreeCell(cx, cy))
+                                continue;
+                            System.Numerics.Vector2 p = new System.Numerics.Vector2((cx + 0.5f) * Grid.CellSize, (cy + 0.5f) * Grid.CellSize);
+                            u.Position = new System.Numerics.Vector3(p, ses.Units.Paths.Ground(p));
+                            Rooms.Room? mine = RoomAt(u.Position + new System.Numerics.Vector3(0, 0, 100));
+                            if (u.IsVehicle && mine != null)
+                                continue;
+                            // feux du dehors (façades, toits, pentes) : ils doivent rester vus
+                            if (cx % 4 == 0 && cy % 4 == 0)
+                                foreach (OpenFD.Fire.HotPoint h in outer)
+                                {
+                                    System.Numerics.Vector2 f = new System.Numerics.Vector2(h.Position.X, h.Position.Y);
+                                    float d = System.Numerics.Vector2.Distance(p, f);
+                                    if (d > u.Nozzle!.RangeMax || d < u.Nozzle.RangeMin)
+                                        continue;
+                                    outTried++;
+                                    if (ses.Units.JetSeesForTest(u, h))
+                                        outSeen++;
+                                    if (!u.IsVehicle && ses.Units.SprayFromForTest(p, h))
+                                        outManual++;
+                                }
+                            foreach (OpenFD.Fire.HotPoint h in inner)
+                            {
+                                if (mine != null && ses.RoomOf[h.Id] == mine.Name)
+                                    continue;
+                                float d = System.Numerics.Vector2.Distance(p, new System.Numerics.Vector2(h.Position.X, h.Position.Y));
+                                if (d > u.Nozzle!.RangeMax || d < u.Nozzle.RangeMin)
+                                    continue;
+                                tried++;
+                                // ordre du joueur (pompier) : il arrose d'où il est s'il n'y a pas de mur entre lui et le feu
+                                if (!u.IsVehicle && ses.Units.SprayFromForTest(p, h))
+                                {
+                                    manual++;
+                                    if (Environment.GetEnvironmentVariable("VUE_ORDRES") != null && !ses.Units.SameLevel(p, new System.Numerics.Vector2(h.Position.X, h.Position.Y)))
+                                        Console.WriteLine($"  ORDRE (hauteur) pompier en ({p.X:0},{p.Y:0},{u.Position.Z:0}) pièce {mine?.Name ?? "dehors"} → {h.Name} ({h.Position.X:0},{h.Position.Y:0},{h.Position.Z:0}) pièce {ses.RoomOf[h.Id]} sol sous le feu {ses.Units.Paths.Ground(new System.Numerics.Vector2(h.Position.X, h.Position.Y)):0}");
+                                    if (!ses.Units.Paths.LineFree(p, new System.Numerics.Vector2(h.Position.X, h.Position.Y) - System.Numerics.Vector2.Normalize(new System.Numerics.Vector2(h.Position.X, h.Position.Y) - p) * 120, ignoreFire: true) && manualShown++ < show)
+                                        Console.WriteLine($"  ORDRE pompier en ({p.X:0},{p.Y:0},{u.Position.Z:0}) pièce {mine?.Name ?? "dehors"} arroserait {h.Name} ({h.Position.X:0},{h.Position.Y:0},{h.Position.Z:0}) pièce {ses.RoomOf[h.Id]} à {d:0} à travers un mur (#)");
+                                }
+                                if (!ses.Units.JetSeesForTest(u, h))
+                                    continue;
+                                seen++;
+                                firesSeen.Add(h.Id);
+                                if (shown++ < show)
+                                    Console.WriteLine($"  {(u.IsVehicle ? "véhicule" : "pompier")} en ({p.X:0},{p.Y:0},{u.Position.Z:0}) pièce {mine?.Name ?? "dehors"} voit {h.Name} ({h.Position.X:0},{h.Position.Y:0},{h.Position.Z:0}) pièce {ses.RoomOf[h.Id]} à {d:0} · mur entre (pompier) {ses.Units.WallBetween(p, new(h.Position.X, h.Position.Y))}");
+                            }
+                        }
+                    if (Environment.GetEnvironmentVariable("VUE_CARTE") is { } vc)
+                    {
+                        int[] c = vc.Split(',').Select(int.Parse).ToArray();
+                        Console.WriteLine(ses.Units.AsciiMap(c[0] - 900, c[1] - 900, c[0] + 900, c[1] + 900));
+                        foreach (Rooms.Room r in rooms.Where(r => r.Max.X > c[0] - 900 && r.Min.X < c[0] + 900 && r.Max.Y > c[1] - 900 && r.Min.Y < c[1] + 900))
+                            Console.WriteLine($"    {r.Name} x {r.Min.X:0}..{r.Max.X:0} y {r.Min.Y:0}..{r.Max.Y:0} z {r.Min.Z:0}..{r.Max.Z:0}");
+                    }
+                    Console.WriteLine($"{(u.IsVehicle ? "véhicule" : "pompier")} {u.Name} : {seen} vues sur {tried} (unité hors de la pièce du feu) ; {firesSeen.Count} feux d'intérieur vus sur {inner.Count} ; ordre accepté sans mur : {manual} · feux du dehors : {outSeen} vues sur {outTried}, ordre accepté {outManual}");
+                }
+                return 0;
+            }
+            case "ordresint":
+            {
+                // ordresint <Data> <Mission> : un pompier posé à 3–15 m d'un feu d'intérieur (cases d'où il peut y aller) reçoit
+                // l'ordre de l'arroser : acceptés, refusés, et acceptés à travers un mur (mur entre la place choisie et le feu)
+                Session ses = new Session(files, args[2], "EASY");
+                for (int i = 0; i < 400; i++)
+                {
+                    ses.Step();
+                    if (i % 50 == 0)
+                        ses.Host?.EndCinematic();
+                }
+                Unit? u = ses.Units.Units.FirstOrDefault(x => !x.IsVehicle && !x.OnBoard && x.Nozzle != null && !x.IsCanon);
+                if (u == null || ses.Grid is not { } g)
+                    return 1;
+                PathFind pf = ses.Units.Paths;
+                bool Wall(System.Numerics.Vector2 a, System.Numerics.Vector2 b)
+                {
+                    float len = System.Numerics.Vector2.Distance(a, b);
+                    for (float t = 30; t < len - 120; t += 30)
+                    {
+                        System.Numerics.Vector2 p = a + (b - a) * (t / len);
+                        (int cx, int cy) = g.CellOf(new System.Numerics.Vector3(p, 0));
+                        if (!g.Inside(cx, cy))
+                            return true;
+                        int k = g.Index(cx, cy);
+                        if (pf.IsWindowCell(k) && !pf.IsWindowShut(k))
+                            continue;
+                        if (pf.IsClosedDoor(k) || pf.IsWindowShut(k) || (pf.BlockedBy.TryGetValue(k, out string? by) && by is "mur" or "cloison" or "mur de pièce"))
+                            return true;
+                        if (g.ZoneA[k] == 0 && !ses.RoomList.Any(r => p.X > r.Min.X + 120 && p.X < r.Max.X - 120 && p.Y > r.Min.Y + 120 && p.Y < r.Max.Y - 120))
+                            return true;
+                    }
+                    return false;
+                }
+                Random rnd = new Random(7);
+                int ok = 0, refused = 0, through = 0, sameOk = 0, sameTried = 0;
+                Dictionary<string, int> why = new Dictionary<string, int>();
+                foreach (OpenFD.Fire.HotPoint h in ses.Fire.HotPoints.Where(h => ses.RoomOf.TryGetValue(h.Id, out string? r) && r != ""))
+                {
+                    System.Numerics.Vector2 f = new System.Numerics.Vector2(h.Position.X, h.Position.Y);
+                    Rooms.Room room = ses.RoomList.First(r => r.Name == ses.RoomOf[h.Id]);
+                    for (int s = 0, tries = 0; s < 3 && tries < 60; tries++)
+                    {
+                        float a = (float)(rnd.NextDouble() * MathF.Tau), d = 300 + (float)rnd.NextDouble() * 1200;
+                        System.Numerics.Vector2 p = f + new System.Numerics.Vector2(MathF.Cos(a), MathF.Sin(a)) * d;
+                        (int cx, int cy) = g.CellOf(new System.Numerics.Vector3(p, 0));
+                        if (!pf.WalkableCell(cx, cy) || MathF.Abs(pf.Ground(p) - h.Position.Z) > 300 || !ses.Units.CanReach(p, f))
+                            continue;
+                        s++;
+                        bool same = room.Contains(new System.Numerics.Vector3(p, pf.Ground(p) + 100)) && !Wall(p, f);
+                        ses.Units.Teleport(u, p);
+                        u.Target = null;
+                        ses.Units.PlayerOrder = true;
+                        ses.Units.Attack(u, h);
+                        ses.Units.PlayerOrder = false;
+                        System.Numerics.Vector2 end = u.Path.Count > 0 ? u.Path.Last() : p;
+                        bool accepted = u.Target == h;
+                        if (same)
+                        {
+                            sameTried++;
+                            sameOk += accepted ? 1 : 0;
+                        }
+                        if (!accepted)
+                        {
+                            refused++;
+                            string w = System.Text.RegularExpressions.Regex.Replace(u.Status, @"\S*_\S*", "<feu>");
+                            why[w] = why.GetValueOrDefault(w) + 1;
+                            continue;
+                        }
+                        ok++;
+                        if (Wall(end, f))
+                            through++;
+                    }
+                }
+                Console.WriteLine($"{args[2]} : {ok} acceptés (dont {through} à travers un mur), {refused} refusés ; même pièce sans mur : {sameOk}/{sameTried} acceptés · " + string.Join(" · ", why.OrderByDescending(x => x.Value).Take(3).Select(x => $"{x.Key} ×{x.Value}")));
+                return 0;
+            }
+            case "placesarroser":
+            {
+                // placesarroser <Data> <Mission> <feu> : autour du feu, chaque place essayée par l'ordre d'arroser et ce qui la refuse
+                Session ses = new Session(files, args[2], "EASY");
+                OpenFD.Fire.HotPoint h = ses.Fire.HotPoints.First(x => x.Name.Equals(args[3], StringComparison.OrdinalIgnoreCase));
+                Grid g = ses.Grid!;
+                System.Numerics.Vector2 f = new System.Numerics.Vector2(h.Position.X, h.Position.Y);
+                Console.WriteLine($"{h.Name} ({f.X:0},{f.Y:0},{h.Position.Z:0}) pièce {(ses.RoomOf.TryGetValue(h.Id, out string? rn) ? rn : "-")} sol {ses.Units.Paths.Ground(f):0}");
+                foreach (float dist in new[] { 600f, 400f, 250f, 150f })
+                {
+                    System.Text.StringBuilder sb = new System.Text.StringBuilder($"  {dist,4:0} : ");
+                    for (int k = 0; k < 24; k++)
+                    {
+                        float a = k * MathF.Tau / 24;
+                        System.Numerics.Vector2 p = f + new System.Numerics.Vector2(MathF.Cos(a), MathF.Sin(a)) * dist;
+                        (int cx, int cy) = g.CellOf(new System.Numerics.Vector3(p, 0));
+                        char c = !ses.Units.Paths.Free(cx, cy) ? '#' : !ses.Units.SprayLevelOk(p, h) ? 'n' : ses.Units.WallBetweenFire(p, h) ? (ses.Units.WallBetween(p, f) ? 'm' : 'M') : 'o';
+                        sb.Append(c);
+                    }
+                    Console.WriteLine(sb.ToString());
+                }
+                Console.WriteLine("  # case occupée · n autre niveau · m mur · o place possible");
+                Console.WriteLine(ses.Units.AsciiMap((int)f.X - 800, (int)f.Y - 800, (int)f.X + 800, (int)f.Y + 800, new List<System.Numerics.Vector2> { f, f + new System.Numerics.Vector2(1, 0) }));
+                return 0;
+            }
             case "arroser":
             {
                 // arroser <Data> <Mission> : un pompier reçoit l'ordre d'arroser des feux d'intérieur ; d'où arrosera-t-il ?

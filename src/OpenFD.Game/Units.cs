@@ -958,7 +958,7 @@ public sealed partial class UnitManager
         if (d < want)
             want = near;
         // il arrose d'où il est s'il est à bonne distance et qu'aucun mur (ou porte fermée) ne le sépare du feu
-        if ((MathF.Abs(d - want) < 80 || (d >= near && d <= want + 80)) && !WallBetween(me, f) && SameLevel(me, f))
+        if ((MathF.Abs(d - want) < 80 || (d >= near && d <= want + 80)) && SprayFrom(me, h))
         {
             u.Path.Clear();
             u.Target = h;
@@ -971,21 +971,39 @@ public sealed partial class UnitManager
         dir = new(dir.X * MathF.Cos(spread) - dir.Y * MathF.Sin(spread), dir.X * MathF.Sin(spread) + dir.Y * MathF.Cos(spread));
         // feu à l'intérieur : la place doit voir le feu sans mur entre les deux (sinon il arroserait à travers une
         // cloison, depuis dehors) ; on cherche autour du feu, de plus en plus près, la place libre la plus proche de lui
-        foreach (Vector2 spot in SprayPlaces(f, dir, want, near, me).Take(6))
+        List<Vector2> places = SprayPlaces(h, dir, want, near, me).Take(6).ToList();
+        foreach (Vector2 spot in places)
             if (Order(u, spot, h))
                 return;
-        // feu à un étage où l'on ne peut pas monter (ni escalier ni échelle) : refusé
-        if (!SameLevel(f + dir * want, f))
-        {
-            u.Path.Clear();
-            u.Target = null;
-            u.Status = $"{h.Name} est à un autre étage : inaccessible";
-            if (PlayerCommand)
-                Sounds.Add(("VOCAL_IMPOSSIBLE_TO_ACCESS", null));
-            return;
-        }
-        Order(u, f + dir * want, h);
+        if (places.Count > 0)
+            return;   // places vues, mais aucune atteignable : Order l'a dit (« impossible d'y accéder »)
+        // aucune place d'où l'on voit le feu sans mur entre les deux (pièce fermée, vitre intacte), ou feu à un étage où
+        // l'on ne peut pas monter : refusé (avant, il allait près du feu et l'arrosait à travers le mur)
+        u.Path.Clear();
+        u.Target = null;
+        u.Status = !SprayLevelOk(f + dir * want, h) ? $"{h.Name} est à un autre étage : inaccessible" : $"{h.Name} : aucun endroit d'où l'arroser";
+        if (PlayerCommand)
+            Sounds.Add(("VOCAL_IMPOSSIBLE_TO_ACCESS", null));
     }
+
+    /// <summary>
+    /// Un pompier à pied en p peut arroser le feu h d'ici : feu à sa portée en hauteur (même étage, ou à 3,5 m au plus
+    /// au-dessus ou au-dessous de ses pieds, comme l'IA : façade, toit bas) et aucun mur entre eux (WallBetweenFire).
+    /// </summary>
+    public bool SprayFrom(Vector2 p, HotPoint h) => SprayLevelOk(p, h) && !WallBetweenFire(p, h);
+
+    /// <summary>Essais : un pompier en p, à la bonne distance, accepterait d'arroser ce feu d'où il est (ordre du joueur).</summary>
+    public bool SprayFromForTest(Vector2 p, HotPoint h) => SprayFrom(p, h);
+
+    /// <summary>Hauteur du feu au-dessus ou au-dessous des pieds jusqu'à laquelle la lance d'un pompier à pied l'atteint.</summary>
+    public const float HandJetHeight = 350f;
+
+    /// <summary>
+    /// Le feu h est à portée de la lance d'un pompier à pied posé en p : même étage que le sol sous le feu, ou le feu à
+    /// 3,5 m au plus au-dessus ou au-dessous de ses pieds (feu de façade, toit bas ; la règle de l'IA, JetHeightOk).
+    /// </summary>
+    public bool SprayLevelOk(Vector2 p, HotPoint h) =>
+        SameLevel(p, new Vector2(h.Position.X, h.Position.Y)) || MathF.Abs(h.Position.Z - Ground(p)) <= HandJetHeight;
 
     /// <summary>
     /// Même niveau : le sol (plancher) en a et sous le feu b ne diffèrent pas d'un étage. Un feu posé haut (avion, camion)
@@ -1000,8 +1018,9 @@ public sealed partial class UnitManager
     /// Places d'où arroser le feu f : cases libres à la distance voulue (puis plus près), d'où l'on voit le feu sans mur
     /// ni porte fermée entre les deux ; les plus proches de l'unité d'abord (la direction de l'unité en premier).
     /// </summary>
-    private IEnumerable<Vector2> SprayPlaces(Vector2 f, Vector2 dir, float want, float near, Vector2 me)
+    private IEnumerable<Vector2> SprayPlaces(HotPoint h, Vector2 dir, float want, float near, Vector2 me)
     {
+        Vector2 f = new Vector2(h.Position.X, h.Position.Y);
         if (_s.Grid is not { } g)
             yield break;
         float baseA = MathF.Atan2(dir.Y, dir.X);
@@ -1013,7 +1032,7 @@ public sealed partial class UnitManager
                 float a = baseA + (k % 2 == 0 ? 1 : -1) * ((k + 1) / 2) * MathF.Tau / 24;
                 Vector2 p = f + new Vector2(MathF.Cos(a), MathF.Sin(a)) * dist;
                 (int cx, int cy) = g.CellOf(new Vector3(p, 0));
-                if (!Free(cx, cy) || WallBetween(p, f) || !SameLevel(p, f))
+                if (!Free(cx, cy) || !SprayFrom(p, h))
                     continue;
                 found.Add((p, Vector2.Distance(me, p)));
             }
@@ -1022,8 +1041,11 @@ public sealed partial class UnitManager
         }
     }
 
-    /// <summary>Mur, cloison ou porte fermée entre a et le feu b (les derniers 120 unités, autour du foyer, ne comptent pas :
-    /// meubles, foyer posé contre un mur).</summary>
+    /// <summary>
+    /// Mur, cloison, porte fermée ou vitre intacte entre a et le feu b (les derniers 120 unités, autour du foyer, ne
+    /// comptent pas : foyer posé contre un mur). Les murs des bâtiments dessinés dans la grille du jeu comptent aussi ; les
+    /// meubles, non : on arrose par-dessus (PathFind.JetStops).
+    /// </summary>
     public bool WallBetween(Vector2 a, Vector2 b)
     {
         if (_s.Grid is not { } g)
@@ -1038,12 +1060,31 @@ public sealed partial class UnitManager
             (int cx, int cy) = g.CellOf(new Vector3(p, 0));
             if (!g.Inside(cx, cy))
                 return true;
-            int k = g.Index(cx, cy);
-            if (Paths.IsBlocked(k) || Paths.IsClosedDoor(k) || Paths.IsWindowShut(k))
-                return true;   // une vitre intacte arrête aussi le jet
+            if (Paths.JetStops(g.Index(cx, cy), p))
+                return true;
         }
         return false;
     }
+
+    /// <summary>
+    /// Feu h vu depuis a, par un pompier à pied : mur entre eux (WallBetween). Feu du dehors plus haut que lui (façade, toit
+    /// bas, pas dans une pièce) : le jet monte par-dessus le bord ; le mur du bâtiment qui porte le feu (à 6 m au plus du
+    /// feu) ne compte pas, seuls ceux d'avant l'arrêtent.
+    /// </summary>
+    public bool WallBetweenFire(Vector2 a, HotPoint h)
+    {
+        Vector2 b = new Vector2(h.Position.X, h.Position.Y);
+        bool outdoor = !_s.RoomOf.TryGetValue(h.Id, out string? room) || room == "";
+        if (!outdoor || h.Position.Z - Ground(a) < 150 || _s.Grid is not { } g)
+            return WallBetween(a, b);
+        float len = Vector2.Distance(a, b);
+        float keep = MathF.Max(0, len - EdgeReach);
+        return keep >= 130 && WallBetween(a, a + (b - a) * ((keep + 120) / len));
+    }
+
+    /// <summary>Distance au feu (sur un toit, une façade) jusqu'où le jet d'un pompier à pied passe par-dessus le bâtiment.</summary>
+    public const float EdgeReach = 600f;
+
 
     /// <summary>Clic droit sur un véhicule : remplir la réserve (camion) ou y déposer les civils qui suivent (ambulance).</summary>
     public void GoToVehicle(Unit u, Unit vehicle)
