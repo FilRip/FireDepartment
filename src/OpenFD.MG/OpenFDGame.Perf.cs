@@ -5,13 +5,15 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace OpenFD.MG;
 
-// Mesure des performances : une ligne dans le journal (OpenFD.log) toutes les 5 secondes de partie, sous Android (ou sur
-// PC avec FD3_PERF=1). Images par seconde, temps de la mise à jour (simulation, sons…) et du dessin (ombres, scène 3D,
+// Mesure des performances : une ligne dans le journal (OpenFD.log) toutes les 5 secondes de partie, sous Android, iOS et
+// sur Xbox (ou sur PC avec FD3_PERF=1). Images par seconde, temps de la mise à jour (simulation, sons…) et du dessin (ombres, scène 3D,
 // interface), le reste (attente de la carte graphique, affichage), appels de dessin, exceptions levées (très lentes sous
 // Android : chacune coûte des dizaines de millisecondes) avec les premières d'entre elles.
 public sealed partial class OpenFDGame
 {
-    private static readonly bool PerfOn = AppPlatform.Mobile || Environment.GetEnvironmentVariable("FD3_PERF") != null;
+    private static readonly bool PerfEnv = Environment.GetEnvironmentVariable("FD3_PERF") != null;
+    // propriété (pas un champ) : AppPlatform.Console est connu au démarrage de l'application UWP, après le chargement du type
+    private static bool PerfOn => AppPlatform.Mobile || AppPlatform.Console || PerfEnv;
     private const double PerfPeriod = 5;
     private long _perfMark;
     private int _perfFrames;
@@ -219,9 +221,22 @@ public sealed partial class OpenFDGame
     [DllImport("libGLESv2.so", EntryPoint = "glGetString")]
     private static extern IntPtr GlesGetString(uint name);
 
-    /// <summary>Android : la carte graphique et ce qu'elle sait faire (une fois, dans le journal).</summary>
+    /// <summary>Android : la carte graphique et ce qu'elle sait faire (une fois, dans le journal). DirectX (Xbox) : son nom.</summary>
     private void PerfGlInfo()
     {
+#if DIRECTX
+        if (_perfGlLogged)
+            return;
+        _perfGlLogged = true;
+        try
+        {
+            Console.WriteLine($"Carte graphique : {GraphicsAdapter.DefaultAdapter.Description} ; profil {GraphicsDevice.GraphicsProfile} ; écran {GraphicsDevice.PresentationParameters.BackBufferWidth}×{GraphicsDevice.PresentationParameters.BackBufferHeight}");
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine("Carte graphique : " + e.Message);
+        }
+#else
         if (_perfGlLogged || !OperatingSystem.IsAndroid())
             return;
         _perfGlLogged = true;
@@ -237,5 +252,6 @@ public sealed partial class OpenFDGame
         {
             Console.WriteLine("Carte graphique : " + e.Message);
         }
+#endif
     }
 }

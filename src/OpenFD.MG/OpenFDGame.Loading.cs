@@ -87,6 +87,10 @@ public sealed partial class OpenFDGame
     /// </summary>
     public Action? AfterPresent { get; set; }
 
+#if UWP
+    private static readonly System.Reflection.MethodInfo? ResetScreenTarget = typeof(GraphicsDevice).GetMethod("ResetRenderTargets", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+#endif
+
     private DateTime _statusLogged = DateTime.MinValue;
     private readonly System.Diagnostics.Stopwatch _statusClock = System.Diagnostics.Stopwatch.StartNew();
 
@@ -101,6 +105,11 @@ public sealed partial class OpenFDGame
             _statusLogged = DateTime.Now;
             Console.WriteLine($"[{_statusClock.Elapsed.TotalSeconds:0.0} s] {text}");
         }
+#if UWP
+        // UWP (DirectX, échange « flip ») : chaque Present détache l'écran comme cible de dessin ; MonoGame le rattache
+        // avant chaque image (ResetRenderTargets, interne), pas avant celles du chargement, dessinées sinon dans le vide
+        ResetScreenTarget?.Invoke(GraphicsDevice, null);
+#endif
         DrawLoading();
         GraphicsDevice.Present();
         AfterPresent?.Invoke();

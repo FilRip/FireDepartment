@@ -44,6 +44,8 @@ public static class Display
         float s = 0;
         if (OperatingSystem.IsWindows())
         {
+#if !UWP
+            // UWP (Xbox) : pas de SDL2 (l'essai lèverait une exception à chaque lecture, deux fois par seconde)
             try
             {
                 int idx = sdlWindow != IntPtr.Zero ? SDL_GetWindowDisplayIndex(sdlWindow) : 0;
@@ -51,6 +53,7 @@ public static class Display
                     s = h / 96f;
             }
             catch { }
+#endif
             if (s <= 0)
                 try { s = GetDpiForSystem() / 96f; } catch { }
         }

@@ -12,7 +12,7 @@ namespace OpenFD.MG;
 public sealed partial class OpenFDGame
 {
     /// <summary>Numéro de la livraison (openfdN) : mention du menu principal et titre de l'éditeur.</summary>
-    internal const string BuildNumber = "402";
+    internal const string BuildNumber = "410";
 
     private Settings _settings = new();
     private int _screen;          // 0 menu principal, 1 choix de la mission, 2 options, 3 pause, 4 sauvegardes, 9 choix du jeu
@@ -274,16 +274,29 @@ public sealed partial class OpenFDGame
 
     // ---- textes des menus : ceux du jeu (Data\Localize\Lang_XXX\Interface_XXX.loc), sinon le texte français donné ----
     private readonly HashSet<string> _missingTexts = new();
+    /// <summary>Textes où languages\&lt;langue&gt;.ini passe avant le jeu (« Credits » : « Générique original », le
+    /// générique du jeu d'origine, pas celui d'OpenFD).</summary>
+    private static readonly HashSet<string> OwnTextFirst = new(StringComparer.OrdinalIgnoreCase) { "Credits" };
     private string L(string key, string fallback)
     {
         _loc ??= Localization.Load(_files.DataDir);
+        if (OwnTextFirst.Contains(key.TrimStart('&')))
+        {
+            string first = string.IsNullOrEmpty(_settings.Language) ? _loc.Language : _settings.Language;
+            if (IniTexts(first).TryGetValue(key.TrimStart('&'), out string? mine))
+                return mine;
+        }
         string t = _loc.Get(key);
         if (string.IsNullOrWhiteSpace(t) || t.Equals(key.TrimStart('&'), StringComparison.Ordinal))
         {
             // absent des fichiers du jeu (ou égal à sa clé : « &Credits » = « Credits » en anglais) : le texte de
-            // languages\<langue>.ini, sous le nom de la clé sans « & » (« Credits = Générique »), sinon le texte prévu
+            // languages\<langue>.ini, sous le nom de la clé sans « & » (« Credits = Générique ») ou sous le texte
+            // français prévu (« Retour = Back »), sinon le texte prévu
             string lang = string.IsNullOrEmpty(_settings.Language) ? _loc.Language : _settings.Language;
-            if (IniTexts(lang).TryGetValue(key.TrimStart('&'), out string? own) || IniTexts(DefaultLanguage).TryGetValue(key.TrimStart('&'), out own))
+            string name = key.TrimStart('&');
+            if (IniTexts(lang).TryGetValue(name, out string? own) || IniTexts(lang).TryGetValue(fallback, out own))
+                return own;
+            if (IniTexts(DefaultLanguage).TryGetValue(name, out own) || IniTexts(DefaultLanguage).TryGetValue(fallback, out own))
                 return own;
             if (_missingTexts.Add(fallback))
                 Console.WriteLine($"Texte sans traduction du jeu : « {fallback} »");

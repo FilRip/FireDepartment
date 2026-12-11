@@ -10,6 +10,9 @@
   "BrightnessNeutral": true,
   "Resolution": "",
   "Fullscreen": false,
+  "MobileResolution": 0,
+  "RenderScale": 100,
+  "ShowBattery": false,
   "Gameplay": {
     "HeatFactor": 4,
     "SmokeFactor": 0.08,
@@ -43,6 +46,7 @@
   "Gamepad": true,
   "ShowOrders": false,
   "FireParticles": true,
+  "ShowMinimap": true,
   "Preview": true,
   "Shadows": true,
   "Antialiasing": 8,

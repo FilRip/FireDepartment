@@ -131,7 +131,7 @@ vec3 PerturbNormal(vec3 n, vec3 p, vec2 uv, vec3 texel)
                 new GlslEffect.Param("Params", 1, false), new GlslEffect.Param("Color", 1, false), new GlslEffect.Param("Night", 1, false),
             },
             new[] { "DiffTex", "NormalTex", "ShadowMap", "NightTex@8", "NightInTex@9", "NightMaskTex@10" },
-            new[] { ("vs_v0", VertexElementUsage.Position, 0), ("vs_v1", VertexElementUsage.Normal, 0), ("vs_v2", VertexElementUsage.TextureCoordinate, 0) });
+            new[] { ("vs_v0", VertexElementUsage.Position, 0), ("vs_v1", VertexElementUsage.Normal, 0), ("vs_v2", VertexElementUsage.TextureCoordinate, 0) }, "NormalMap");
         EffectParameterCollection p = Fx.Parameters;
         _wvp = p["WorldViewProj"];
         _world = p["World"];

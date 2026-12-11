@@ -82,7 +82,8 @@ public static class Program
     /// <summary>
     /// La version de démonstration du paquet (demo\Data), copiée dans LocalState\demo la première fois et après chaque
     /// nouvelle version d'OpenFD (le paquet est en lecture seule, et le jeu écrit ses options et sauvegardes à côté de
-    /// Data). Les sauvegardes de la démo (demo\Save) sont gardées.
+    /// Data). Les sauvegardes de la démo (demo\Save) sont gardées ; ses options sont remplacées à chaque copie par
+    /// celles du paquet (demo\OpenFD_options.json, préparées pour la Xbox).
     /// </summary>
     private static List<(string License, string DataDir)> DemoGames(string local)
     {
@@ -91,7 +92,10 @@ public static class Program
         if (!File.Exists(Path.Combine(source, "design.pak")))
             return new List<(string License, string DataDir)>();
         PackageVersion v = Package.Current.Id.Version;
-        string version = $"{v.Major}.{v.Minor}.{v.Build}.{v.Revision} {File.GetLastWriteTimeUtc(Path.Combine(source, "design.pak")):O}";
+        // les options de départ comptent aussi : modifiées, elles sont recopiées (avec la démo)
+        string options = Path.Combine(AppDirs.Base, DemoDir, "OpenFD_options.json");
+        string version = $"{v.Major}.{v.Minor}.{v.Build}.{v.Revision} {File.GetLastWriteTimeUtc(Path.Combine(source, "design.pak")):O}"
+            + (File.Exists(options) ? $" {File.GetLastWriteTimeUtc(options):O}" : "");
         string stamp = Path.Combine(demo, ".version");
         try
         {
@@ -102,6 +106,16 @@ public static class Program
                 if (Directory.Exists(data))
                     Directory.Delete(data, true);
                 CopyDir(source, data);
+                if (File.Exists(options))
+                {
+                    string save = Path.Combine(demo, "Save");
+                    Directory.CreateDirectory(save);
+                    string copy = Path.Combine(save, "OpenFD_options.json");
+                    File.Copy(options, copy, true);
+                    // pas de « lecture seule » reprise du paquet : le jeu y enregistre les options
+                    File.SetAttributes(copy, System.IO.FileAttributes.Normal);
+                    Console.WriteLine("Démo : options de départ copiées dans " + save);
+                }
                 File.WriteAllText(stamp, version);
             }
         }

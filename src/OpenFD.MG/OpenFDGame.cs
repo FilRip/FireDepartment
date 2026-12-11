@@ -185,16 +185,11 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         _dual = new DualTextureEffect(gd) { FogEnabled = true };
         _alphaFx = new AlphaTestEffect(gd) { AlphaFunction = CompareFunction.Greater, ReferenceAlpha = 102, FogEnabled = true, DiffuseColor = new Vector3(0.95f) };
         _part = new BasicEffect(gd) { TextureEnabled = true, VertexColorEnabled = true, LightingEnabled = false, Texture = Tex.Soft };
-#if DIRECTX
-        // DirectX (version UWP, Xbox) : les effets de la scène sont écrits en GLSL (OpenGL) ; leur version DirectX (HLSL)
-        // reste à faire : en attendant, les menus marchent, pas les missions (LoadMission)
-        Console.WriteLine("DirectX : effets de la scène pas encore traduits (HLSL) ; missions indisponibles");
-#else
+        // effets de la scène : GLSL (OpenGL) ; version DirectX (UWP, Xbox) : Shaders\*.hlsl (GlslEffect)
         _scene = new SceneEffect(gd);
         _nmFx = new NormalMapEffect(gd);
         _refl = new ReflectionEffect(gd);
         _depth = new DepthEffect(gd);
-#endif
         try
         {
             _audio = new Audio(SoundDb.Load(_files.DataDir));
@@ -1340,10 +1335,6 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
 
     private void LoadMission(string mission, string difficulty)
     {
-#if DIRECTX
-        if (_scene == null)
-            throw new NotSupportedException("Version DirectX (Xbox) : les missions ne sont pas encore disponibles (effets de la scène à traduire en HLSL).");
-#endif
         StopMenuVideo();
         ReplayStop();   // une partie revue s'arrête (StartReplay la remet après le chargement)
         ClearFireParticles();

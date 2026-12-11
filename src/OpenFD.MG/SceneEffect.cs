@@ -149,7 +149,7 @@ void main()
                 new GlslEffect.Param("RoofMask", 1, false), new GlslEffect.Param("Refl", 1, false), new GlslEffect.Param("Night", 1, false),
             },
             new[] { "DiffTex", "DirtTex", "LightTex", "ShadowMap", "RoofMaskTex", "ReflCube", "NormalTex", "ShadowMapObj", "NightTex@8", "NightInTex@9", "NightMaskTex@10" },
-            new[] { ("vs_v0", VertexElementUsage.Position, 0), ("vs_v1", VertexElementUsage.TextureCoordinate, 0), ("vs_v2", VertexElementUsage.TextureCoordinate, 1), ("vs_v3", VertexElementUsage.TextureCoordinate, 2), ("vs_v4", VertexElementUsage.Normal, 0) });
+            new[] { ("vs_v0", VertexElementUsage.Position, 0), ("vs_v1", VertexElementUsage.TextureCoordinate, 0), ("vs_v2", VertexElementUsage.TextureCoordinate, 1), ("vs_v3", VertexElementUsage.TextureCoordinate, 2), ("vs_v4", VertexElementUsage.Normal, 0) }, "Scene");
         EffectParameterCollection p = Fx.Parameters;
         _wvp = p["WorldViewProj"];
         _world = p["World"];

@@ -138,11 +138,16 @@ public static class Tex
                 lw = Math.Max(1, lw / 2);
                 lh = Math.Max(1, lh / 2);
             }
-            // DXT1 avec pixels transparents (détourage)
+            // DXT1 avec pixels transparents (détourage). DirectX : le DXT1 (BC1) a déjà ces pixels transparents, et
+            // MonoGame 3.8.1 n'y connaît pas Dxt1a (texture créée en 32 bits puis remplie en DXT : plantage)
             if (block == 8 && Dxt1HasAlpha(d, levels[0].off, levels[0].size))
             {
                 if (!Srgb)
+#if DIRECTX
+                    fmt = SurfaceFormat.Dxt1;
+#else
                     fmt = SurfaceFormat.Dxt1a;
+#endif
                 else
                     return FromColors(gd, w, h, DecodeDxt1(d, levels[0].off, w, h), true, SurfaceFormat.ColorSRgb);   // le DXT1 sRGB n'a pas d'alpha
             }

@@ -4,11 +4,15 @@ Version UWP d'OpenFD, pour une Xbox en **mode développeur** (et les PC Windows)
 Microsoft Store (Microsoft n'accepte plus d'applications UWP sur Xbox) : elle sert de démonstration, par exemple pour
 une candidature à ID@Xbox.
 
-## État : étape 1
+## État
 
-- Marchent (à vérifier sur la Xbox) : les menus, les vidéos (OpenFD.Bik), le son, la manette.
-- Pas encore : les missions. Les effets de la scène 3D sont écrits pour OpenGL (GLSL) ; la Xbox ne fait que du DirectX,
-  il faut les traduire en HLSL (étape 2). Lancer une mission arrête le jeu avec ce message dans OpenFD.log.
+- Marchent sur la Xbox (et sur PC) : les menus, les vidéos (OpenFD.Bik), le son, la manette, les missions, l'écran
+  de chargement.
+- Les effets de la scène 3D (décor, objets, reflets, ombres) sont écrits pour OpenGL (GLSL) ; leur version DirectX est
+  dans `src/OpenFD.MG/Shaders/*.hlsl` (mêmes calculs), compilée à chaque build par `fxc.exe` du SDK Windows et rangée
+  dans l'application. Si une modification d'un effet GLSL est faite, il faut faire la même dans son `.hlsl`.
+- Options de départ de la démo : `src/OpenFD.UWP/OpenFD_options.json` (ordres cachés, HUD 80 %, 1920×1080…), mises
+  dans LocalState\demo\Save à chaque copie de la démo (elles remplacent alors les options changées en jeu).
 
 ## Comment c'est fait
 
@@ -35,6 +39,13 @@ une candidature à ID@Xbox.
    cible **Ordinateur distant**, l'adresse IP de la Xbox, authentification **Universal (protocole non chiffré)**.
    Au premier déploiement, Visual Studio demande un code PIN : Dev Home › « Pair with Visual Studio ».
 4. F5 : Visual Studio compile, installe et lance l'application sur la Xbox.
+5. **Important, une seule fois : passer l'application en type « Game »**, sinon le jeu est lent (une quinzaine
+   d'images par seconde). Par défaut, la Xbox lance une application UWP comme une « App », avec une part limitée de
+   la console (environ 45 % de la carte graphique, 1 Go de mémoire) ; en « Game », elle a toute la carte graphique,
+   des cœurs du processeur à elle et 5 Go de mémoire. Sur la Xbox, dans Dev Home : sélectionner Open Fire Department
+   dans « Games & Apps », appuyer sur le bouton **Affichage** de la manette (deux carrés), choisir **App details**,
+   puis mettre **App type** sur **Game** (A, bas sur la croix, A), et revenir avec B. Le réglage est gardé aux
+   déploiements suivants.
 
 ## Copier le jeu sur la Xbox
 
@@ -50,5 +61,7 @@ elle est copiée dans LocalState\demo au premier lancement. Le journal **OpenFD.
 
 ## Si ça ne marche pas
 
-Envoyer : les erreurs de compilation de Visual Studio (fenêtre « Liste d'erreurs » ou « Sortie »), ou OpenFD.log et
+- Jeu lent sur la Xbox : vérifier que l'application est bien en type « Game » (Compiler et lancer, point 5). Le
+  journal OpenFD.log note toutes les 5 secondes de partie une ligne « Perf » (images par seconde, temps de dessin).
+- Sinon, envoyer : les erreurs de compilation de Visual Studio (fenêtre « Liste d'erreurs » ou « Sortie »), ou OpenFD.log et
 les rapports de plantage de LocalState.

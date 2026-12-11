@@ -35,7 +35,7 @@ void main()
     gl_FragColor = vec4(vD.x, vD.x, vD.x, 1.0);
 }";
         Fx = GlslEffect.Create(gd, vs, ps, new[] { new GlslEffect.Param("WorldViewProj", 4, true), new GlslEffect.Param("Params", 1, false) },
-            new[] { "Tex" }, new[] { ("vs_v0", VertexElementUsage.Position, 0), ("vs_v1", VertexElementUsage.TextureCoordinate, 0) });
+            new[] { "Tex" }, new[] { ("vs_v0", VertexElementUsage.Position, 0), ("vs_v1", VertexElementUsage.TextureCoordinate, 0) }, "Depth");
         _wvp = Fx.Parameters["WorldViewProj"];
         _params = Fx.Parameters["Params"];
         _tex = Fx.Parameters["Tex"];

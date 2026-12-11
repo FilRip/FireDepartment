@@ -4,7 +4,8 @@
     pour le .NET moderne (src\MonoGame.Framework.UWP). Point d'entrée : Program.cs.
     Le code du jeu est celui d'OpenFD.MG, compilé ici tel quel (sauf Program.cs, point d'entrée du PC, et Touch.cs,
     remplacé par TouchScreen.Uwp.cs) : les différences sont dans des « AppPlatform.Console » ou des #if UWP / DIRECTX.
-    Étape 1 : les menus, les vidéos et la manette ; les missions viendront avec la traduction des effets en HLSL.
+    Effets de la scène : en DirectX, le code HLSL de OpenFD.MG\Shaders, compilé ici par fxc (SDK Windows) et rangé
+    dans l'application (cible CompileShaders, plus bas).
     Visual Studio 2026, charge de travail « Développement d'applications Windows » avec les outils UWP ; voir LISEZMOI.md.
   -->
   <PropertyGroup>
@@ -53,9 +54,54 @@
     <Content Include="..\OpenFD.MG\Assets\**\*" Link="Assets\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Images\*.png" />
   </ItemGroup>
+  <!--
+    Shaders DirectX : chaque OpenFD.MG\Shaders\<nom>.hlsl (VSMain, PSMain) compilé par fxc (shader model 4.0) en
+    <nom>_vs.dxbc et <nom>_ps.dxbc, rangés dans l'application sous « OpenFD.Shaders.<nom>_vs.dxbc » (GlslEffect.DxCode).
+    Pas de « .vs.dxbc » : MSBuild y lirait une langue (« ps » : le pachto) et mettrait le shader dans une DLL de
+    traduction à part (ressources satellites), pas dans l'application ; WithCulture=false en plus, par prudence.
+    fxc est celui du SDK Windows installé avec Visual Studio ; FxcPath pour en donner un autre.
+  -->
+  <PropertyGroup>
+    <ShaderDir>$(MSBuildThisFileDirectory)..\OpenFD.MG\Shaders\</ShaderDir>
+    <KitsRoot10 Condition="'$(KitsRoot10)' == ''">$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows Kits\Installed Roots', 'KitsRoot10', null, RegistryView.Registry32, RegistryView.Default))</KitsRoot10>
+  </PropertyGroup>
+  <ItemGroup>
+    <HlslShader Include="$(ShaderDir)*.hlsl" />
+    <HlslInclude Include="$(ShaderDir)*.hlsli" />
+    <None Include="@(HlslShader);@(HlslInclude)" Link="Shaders\%(Filename)%(Extension)" />
+  </ItemGroup>
+  <Target Name="FindFxc">
+    <!-- dossier des shaders compilés (IntermediateOutputPath n'est connu qu'ici, pas en tête du projet) -->
+    <PropertyGroup>
+      <ShaderOut>$(IntermediateOutputPath)Shaders\</ShaderOut>
+    </PropertyGroup>
+    <ItemGroup>
+      <_FxcFound Include="$(KitsRoot10)bin\10.*\x64\fxc.exe" Condition="'$(FxcPath)' == ''" />
+    </ItemGroup>
+    <!-- le SDK le plus récent (le dernier de la liste) -->
+    <PropertyGroup Condition="'$(FxcPath)' == ''">
+      <FxcPath>%(_FxcFound.FullPath)</FxcPath>
+    </PropertyGroup>
+    <Error Condition="'$(FxcPath)' == '' Or !Exists('$(FxcPath)')" Text="fxc.exe (compilateur de shaders du SDK Windows) introuvable sous $(KitsRoot10)bin : installez le SDK Windows 11 avec Visual Studio, ou donnez son chemin dans la propriété FxcPath." />
+  </Target>
+  <Target Name="CompileShaders" DependsOnTargets="FindFxc" BeforeTargets="BeforeBuild" Inputs="@(HlslShader);@(HlslInclude)" Outputs="@(HlslShader->'$(ShaderOut)%(Filename)_vs.dxbc');@(HlslShader->'$(ShaderOut)%(Filename)_ps.dxbc')">
+    <MakeDir Directories="$(ShaderOut)" />
+    <Exec Command="&quot;$(FxcPath)&quot; /nologo /T vs_4_0 /E VSMain /O3 /Fo &quot;$(ShaderOut)%(HlslShader.Filename)_vs.dxbc&quot; &quot;%(HlslShader.FullPath)&quot;" />
+    <Exec Command="&quot;$(FxcPath)&quot; /nologo /T ps_4_0 /E PSMain /O3 /Fo &quot;$(ShaderOut)%(HlslShader.Filename)_ps.dxbc&quot; &quot;%(HlslShader.FullPath)&quot;" />
+  </Target>
+  <Target Name="EmbedShaders" DependsOnTargets="FindFxc" AfterTargets="CompileShaders" BeforeTargets="BeforeBuild">
+    <ItemGroup>
+      <!-- d'abord la liste des .dxbc, puis leur nom (%(_Dxbc.Filename) : celui du .dxbc, pas du .hlsl) -->
+      <_Dxbc Include="@(HlslShader->'$(ShaderOut)%(Filename)_vs.dxbc');@(HlslShader->'$(ShaderOut)%(Filename)_ps.dxbc')" />
+      <EmbeddedResource Include="@(_Dxbc)" LogicalName="OpenFD.Shaders.%(_Dxbc.Filename)%(_Dxbc.Extension)" WithCulture="false" Culture="" />
+    </ItemGroup>
+  </Target>
+
   <!-- la version de démonstration (dossier « Demo » à la racine, sans ses sauvegardes) : copiée dans LocalState au premier
        lancement, tant qu'aucun jeu n'y est copié (Program.cs) -->
   <ItemGroup>
     <Content Include="..\..\Demo\Data\**\*" Link="demo\Data\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- options de départ de la démo (Xbox : ordres cachés, HUD 80 %, 1920×1080), mises dans demo\Save à chaque copie -->
+    <Content Include="OpenFD_options.json" Link="demo\OpenFD_options.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
