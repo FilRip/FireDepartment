@@ -117,8 +117,13 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         Window.Title = "Open Fire Department";
     }
 
+    /// <summary>Le chargement du jeu a commencé (LoadContent) : surveillé au démarrage sous Android (écran noir).</summary>
+    public bool ContentLoaded { get; private set; }
+
     protected override void Initialize()
     {
+        if (AppPlatform.Mobile)
+            CrashLog.Note("Démarrage : Initialize");
         base.Initialize();
         // fenêtre à la taille de l'écran : 1400 × 860 à 100 %, agrandie suivant l'échelle (200 % → 2800 × 1720), sans dépasser l'écran
         _dpiScale = Display.Scale(Window.Handle);
@@ -157,6 +162,9 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
 
     protected override void LoadContent()
     {
+        ContentLoaded = true;
+        if (AppPlatform.Mobile)
+            CrashLog.Note("Démarrage : LoadContent");
         GraphicsDevice gd = GraphicsDevice;
         Tex.Init(gd);
         Ui.InitHard(gd);

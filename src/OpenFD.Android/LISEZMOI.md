@@ -55,13 +55,13 @@ racine d'OpenFD, hors de Git) :
 - **Taille** : le Play Store limite le paquet principal à 200 Mo ; la version de démonstration va donc dans un « asset
   pack » installé avec le jeu (rien à faire de plus).
 
-Avant une publication, deux points des règles du Play Store :
+Le paquet du Play Store ne demande pas **l'accès à tous les fichiers** (`MANAGE_EXTERNAL_STORAGE`, que Google
+n'accepte que pour certaines applications : gestionnaires de fichiers, sauvegarde, antivirus…) : il prend
+`AndroidManifest.PlayStore.xml` (à garder pareil que `AndroidManifest.xml` pour le reste) et le symbole `PLAYSTORE`
+(les jeux : dossier propre à OpenFD, ou import ; voir « Données du jeu »).
 
-- l'accès à **tous les fichiers** (`MANAGE_EXTERNAL_STORAGE`, demandé pour lire le dossier du jeu choisi par le
-  joueur) n'est accepté par Google que pour certaines applications (gestionnaires de fichiers, sauvegarde,
-  antivirus…), après un formulaire de déclaration ; pour un jeu, il sera sans doute refusé. Il faudra lire les
-  fichiers du jeu autrement (par exemple dans le dossier propre à l'application, `Android/data/org.openfd.game/files`,
-  qui ne demande aucune autorisation) ;
+Avant une publication, un point des règles du Play Store :
+
 - la démo (fichiers du jeu d'origine) et le nom « Fire Department » appartiennent à leurs ayants droit : il faut
   pouvoir justifier du droit de les distribuer.
 
@@ -78,17 +78,25 @@ Avant une publication, deux points des règles du Play Store :
 
 ## Données du jeu
 
-Copier le dossier de Fire Department 3 (celui qui contient `Data`) n'importe où sur l'appareil (mémoire interne ou carte
-SD), par exemple par câble USB dans `Jeux/Fire Department 3`. Au premier lancement :
+Trois façons de donner Fire Department 2 et/ou 3 à OpenFD (le dossier d'un jeu est celui qui contient `Data`) :
 
-1. OpenFD demande « l'accès à tous les fichiers » (une page des réglages d'Android s'ouvre : l'autoriser, puis revenir) ;
-2. le sélecteur de dossier d'Android s'ouvre : choisir le dossier du jeu, ou celui qui contient les deux jeux
-   (Fire Department 2 et 3, un sous-dossier chacun) ;
-3. le choix est gardé pour les lancements suivants (il est redemandé si le dossier n'est plus là).
+1. **Le dossier propre à OpenFD**, sans aucune autorisation : copier le dossier du jeu, depuis un PC par câble USB,
+   dans `Android/data/org.openfd.game/files/` (par exemple `…/files/Fire Department 3`). OpenFD le trouve tout seul à
+   chaque lancement. (Sur les Android récents, ce dossier n'est accessible que depuis un PC.) Attention : Android
+   l'efface quand on désinstalle OpenFD, sauvegardes comprises.
+2. **« Importer »**, sans autorisation spéciale : le sélecteur de dossier d'Android s'ouvre ; choisir le dossier d'un
+   jeu, ou celui qui contient les deux jeux. OpenFD le copie dans son dossier (point 1), avec une barre de progression
+   (Fire Department 2 : environ 1,4 Go ; Fire Department 3 : jusqu'à 4,7 Go). L'original peut ensuite être effacé.
+3. **APK seulement : n'importe où sur l'appareil**, avec « l'accès à tous les fichiers » (« Continuer » : une page des
+   réglages d'Android s'ouvre, l'autoriser, puis revenir ; puis choisir le dossier dans le sélecteur). Le choix est
+   gardé pour les lancements suivants. Le paquet du Play Store n'a pas cette possibilité (règles de Google Play).
 
-Annuler (à l'une ou l'autre étape) : la version de démonstration, fournie dans l'APK (dossier `demo` à la racine du
-dépôt), est utilisée ; elle est copiée dans l'application la première fois (quelques centaines de Mo, un moment).
+Annuler ou « Démo » : la version de démonstration, fournie dans l'application (dossier `demo` à la racine du dépôt),
+est utilisée ; elle est copiée dans l'application la première fois (quelques centaines de Mo, un moment).
 Les options et les sauvegardes sont écrites à côté du jeu (`…/Fire Department 3/Save`).
+
+Les textes de ces fenêtres sont dans la section `[ANDROID]` des fichiers `languages/*.ini` (langue de l'appareil ;
+anglais sinon).
 
 ## Remarques
 

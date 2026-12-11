@@ -33,10 +33,6 @@
   </PropertyGroup>
   <!-- paquet AAB (Play Store, paquet_aab.cmd) : la démo dans un « asset pack » installé avec le jeu (le reste du paquet est
        limité à 200 Mo) ; lu comme les autres fichiers rangés dans l'application. APK : tout dans l'APK. -->
-  <PropertyGroup>
-    <DemoAssetPack>base</DemoAssetPack>
-    <DemoAssetPack Condition="'$(AndroidPackageFormat)' == 'aab'">demo</DemoAssetPack>
-  </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="MonoGame.Framework.Android" Version="3.8.6.1" />
@@ -62,10 +58,21 @@
   <ItemGroup>
     <AndroidAsset Include="..\..\languages\*.ini" Link="Assets\languages\%(Filename)%(Extension)" />
     <AndroidAsset Include="..\OpenFD.MG\Assets\**\*" Link="Assets\Assets\%(RecursiveDir)%(Filename)%(Extension)" />
-    <AndroidAsset Include="..\..\demo\Data\**\*" Exclude="..\..\demo\Data\**\*.class" Link="Assets\demo\Data\%(RecursiveDir)%(Filename)%(Extension)" AssetPack="$(DemoAssetPack)" />
+    <AndroidAsset Include="..\..\demo\Data\**\*" Exclude="..\..\demo\Data\**\*.class" Link="Assets\demo\Data\%(RecursiveDir)%(Filename)%(Extension)" />
     <!-- fichiers .class du jeu (objets du décor) : Android retire des fichiers rangés ceux qui finissent par .class (code
          Java) ; rangés avec « .openfd » en plus, retiré à la copie (MainActivity.CopyAssetDir) -->
-    <AndroidAsset Include="..\..\demo\Data\**\*.class" Link="Assets\demo\Data\%(RecursiveDir)%(Filename)%(Extension).openfd" AssetPack="$(DemoAssetPack)" />
+    <AndroidAsset Include="..\..\demo\Data\**\*.class" Link="Assets\demo\Data\%(RecursiveDir)%(Filename)%(Extension).openfd" />
+  </ItemGroup>
+  <!-- paquet AAB seulement (Play Store, paquet_aab.cmd) : pas d'accès à tous les fichiers (règles de Google Play) :
+       AndroidManifest.PlayStore.xml et le symbole PLAYSTORE (MainActivity : jeux du dossier propre à OpenFD, ou
+       importés) ; la démo dans un « asset pack » installé avec le jeu (le reste du paquet est limité à 200 Mo), lu
+       comme les autres fichiers rangés dans l'application. L'APK n'en a pas besoin. -->
+  <PropertyGroup Condition="'$(AndroidPackageFormat)' == 'aab'">
+    <AndroidManifest>AndroidManifest.PlayStore.xml</AndroidManifest>
+    <DefineConstants>$(DefineConstants);PLAYSTORE</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(AndroidPackageFormat)' == 'aab'">
+    <AndroidAsset Update="..\..\demo\Data\**\*" AssetPack="demo" />
   </ItemGroup>
 
 </Project>

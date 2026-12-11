@@ -10,7 +10,9 @@
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
   <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
   <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
-  <!-- lire les fichiers du jeu là où le joueur les a mis (dossier choisi au premier lancement) et y écrire les sauvegardes -->
+  <!-- lire les fichiers du jeu là où le joueur les a mis (dossier choisi au premier lancement) et y écrire les sauvegardes.
+       APK seulement : le paquet du Play Store prend AndroidManifest.PlayStore.xml (sans cette autorisation ; à garder
+       pareil pour le reste) -->
   <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
   <application android:label="@string/app_name" android:icon="@drawable/icon" android:isGame="true"
                android:hardwareAccelerated="true" android:appCategory="game" />

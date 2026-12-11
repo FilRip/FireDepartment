@@ -40,28 +40,30 @@ function Plain([Security.SecureString]$s) {
     }
 }
 
-# Clé d'envoi : créée la première fois (keytool de Java)
+# keytool (Java) : crée la clé d'envoi, et vérifie son mot de passe avant la compilation
+$keytool = $null
+if ($env:JAVA_HOME -and (Test-Path (Join-Path $env:JAVA_HOME 'bin\keytool.exe'))) {
+    $keytool = Join-Path $env:JAVA_HOME 'bin\keytool.exe'
+}
+if (-not $keytool) {
+    $found = Get-ChildItem -Path "$env:ProgramFiles\Microsoft", "$env:ProgramFiles\Android\openjdk", "$env:ProgramFiles\Eclipse Adoptium", "$env:ProgramFiles\Java" `
+        -Filter 'keytool.exe' -Recurse -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
+    if ($found) {
+        $keytool = $found.FullName
+    }
+}
+if (-not $keytool) {
+    $cmd = Get-Command keytool.exe -ErrorAction SilentlyContinue
+    if ($cmd) {
+        $keytool = $cmd.Source
+    }
+}
+if (-not $keytool) {
+    throw 'keytool.exe (Java) introuvable : installer le JDK (voir LISEZMOI.md) ou définir JAVA_HOME'
+}
+
+# Clé d'envoi : créée la première fois
 if (-not (Test-Path $keystore)) {
-    $keytool = $null
-    if ($env:JAVA_HOME -and (Test-Path (Join-Path $env:JAVA_HOME 'bin\keytool.exe'))) {
-        $keytool = Join-Path $env:JAVA_HOME 'bin\keytool.exe'
-    }
-    if (-not $keytool) {
-        $found = Get-ChildItem -Path "$env:ProgramFiles\Microsoft", "$env:ProgramFiles\Android\openjdk", "$env:ProgramFiles\Eclipse Adoptium", "$env:ProgramFiles\Java" `
-            -Filter 'keytool.exe' -Recurse -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
-        if ($found) {
-            $keytool = $found.FullName
-        }
-    }
-    if (-not $keytool) {
-        $cmd = Get-Command keytool.exe -ErrorAction SilentlyContinue
-        if ($cmd) {
-            $keytool = $cmd.Source
-        }
-    }
-    if (-not $keytool) {
-        throw 'keytool.exe (Java) introuvable : installer le JDK (voir LISEZMOI.md) ou définir JAVA_HOME'
-    }
     Write-Host 'Première fois : création de la clé d''envoi du Play Store.'
     Write-Host "Elle sera dans $keystore : gardez-en une copie et notez le mot de passe."
     $p1 = Plain (Read-Host 'Choisir un mot de passe (6 caractères au moins)' -AsSecureString)
@@ -81,7 +83,22 @@ if (-not (Test-Path $keystore)) {
     $password = $p1
 }
 else {
-    $password = Plain (Read-Host "Mot de passe de la clé d'envoi ($keystore)" -AsSecureString)
+    # mot de passe vérifié tout de suite (3 essais), plutôt qu'au bout de la compilation
+    $password = $null
+    for ($try = 1; $try -le 3 -and -not $password; $try++) {
+        $p = Plain (Read-Host "Mot de passe de la clé d'envoi ($keystore)" -AsSecureString)
+        & $keytool -list -keystore $keystore -alias $alias -storepass $p *> $null
+        if ($LASTEXITCODE -eq 0) {
+            $password = $p
+        }
+        else {
+            Write-Host 'Mot de passe refusé par la clé (ou alias « openfd » absent).'
+        }
+    }
+    if (-not $password) {
+        throw 'Mot de passe de la clé d''envoi refusé trois fois'
+    }
+    Write-Host 'Mot de passe correct.'
 }
 
 # Compilation et paquet signé ; le mot de passe passe par une variable d'environnement (pas sur la ligne de commande)
