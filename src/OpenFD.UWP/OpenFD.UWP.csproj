@@ -34,6 +34,17 @@
     <GenerateAppInstallerFile>false</GenerateAppInstallerFile>
     <AppxBundle>Never</AppxBundle>
   </PropertyGroup>
+  <!--
+    Paquet MSIX à installer ou envoyer (paquet_msix.cmd : -p:OpenFDPaquetDir=… -p:OpenFDCertificat=<empreinte>). Réglé
+    ici, pas en propriétés globales de MSBuild : celles-ci passeraient aussi aux bibliothèques (MonoGame y voudrait faire
+    son propre paquet : dépendance circulaire Build/Pack).
+  -->
+  <PropertyGroup Condition="'$(OpenFDPaquetDir)' != ''">
+    <GenerateAppxPackageOnBuild>true</GenerateAppxPackageOnBuild>
+    <UapAppxPackageBuildMode>SideloadOnly</UapAppxPackageBuildMode>
+    <AppxPackageDir>$(OpenFDPaquetDir)</AppxPackageDir>
+    <PackageCertificateThumbprint>$(OpenFDCertificat)</PackageCertificateThumbprint>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\MonoGame.Framework.UWP\MonoGame.Framework.UWP.csproj" />
     <ProjectReference Include="..\OpenFD.Game\OpenFD.Game.csproj" />

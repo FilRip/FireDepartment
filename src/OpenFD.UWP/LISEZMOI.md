@@ -47,6 +47,23 @@ une candidature à ID@Xbox.
    puis mettre **App type** sur **Game** (A, bas sur la croix, A), et revenir avec B. Le réglage est gardé aux
    déploiements suivants.
 
+## Faire un paquet MSIX (à installer sans Visual Studio, ou à envoyer)
+
+Double-cliquer sur `src/OpenFD.UWP/paquet_msix.cmd`. Il compile OpenFD en Release et fabrique dans `paquets\Xbox`
+(à la racine d'OpenFD, hors de Git) :
+
+- `OpenFD_1.0.<build>.0_x64.msix` : le paquet, signé ;
+- `OpenFD.cer` : le certificat de test qui l'a signé (« CN=OpenFD », créé la première fois dans les certificats de
+  l'utilisateur Windows, sans mot de passe).
+
+La version du paquet suit le numéro de build d'OpenFD (elle est écrite dans `Package.appxmanifest`) : Windows et la
+Xbox n'installent une mise à jour que si sa version est plus grande.
+
+- Xbox : Device Portal (`https://<adresse IP de la Xbox>:11443`) › Home › **Add**, choisir le `.msix`. Penser
+  ensuite au type « Game » (Compiler et lancer, point 5).
+- PC : installer d'abord `OpenFD.cer` (double-clic › Installer le certificat › Ordinateur local › magasin
+  « Personnes autorisées »), puis double-cliquer sur le `.msix`.
+
 ## Copier le jeu sur la Xbox
 
 Le jeu lit Fire Department 3 (et 2) dans le dossier **LocalState** de l'application, où il écrit aussi ses options et

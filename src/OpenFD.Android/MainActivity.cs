@@ -351,10 +351,11 @@ public class MainActivity : AndroidGameActivity
         string[] children = Assets!.List(assetPath) ?? Array.Empty<string>();
         if (children.Length == 0)
         {
-            // un fichier
+            // un fichier ; « .openfd » à la fin : ajouté au rangement (OpenFD.Android.csproj : fichiers .class), retiré ici
             Directory.CreateDirectory(Path.GetDirectoryName(destDir)!);
             using Stream src = Assets.Open(assetPath);
-            using FileStream dst = File.Create(destDir);
+            string target = destDir.EndsWith(".openfd", StringComparison.Ordinal) ? destDir[..^".openfd".Length] : destDir;
+            using FileStream dst = File.Create(target);
             src.CopyTo(dst);
             return;
         }

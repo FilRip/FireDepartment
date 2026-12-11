@@ -431,3 +431,5 @@ launchSettings.json
 
 # MonoGame 3.8.1 (version UWP / Xbox), telecharge par src/MonoGame.Framework.UWP/prepare.cmd
 /external/
+# paquets fabriques par src/OpenFD.UWP/paquet_msix.cmd et src/OpenFD.Android/paquet_aab.cmd
+/paquets/
