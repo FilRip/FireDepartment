@@ -1,0 +1,61 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Version UWP d'Open Fire Department : Xbox en mode développeur (et PC Windows). DirectX 11, par MonoGame 3.8.1 compilé
+    pour le .NET moderne (src\MonoGame.Framework.UWP). Point d'entrée : Program.cs.
+    Le code du jeu est celui d'OpenFD.MG, compilé ici tel quel (sauf Program.cs, point d'entrée du PC, et Touch.cs,
+    remplacé par TouchScreen.Uwp.cs) : les différences sont dans des « AppPlatform.Console » ou des #if UWP / DIRECTX.
+    Étape 1 : les menus, les vidéos et la manette ; les missions viendront avec la traduction des effets en HLSL.
+    Visual Studio 2026, charge de travail « Développement d'applications Windows » avec les outils UWP ; voir LISEZMOI.md.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <UseUwp>true</UseUwp>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <!-- Xbox : x64 -->
+    <Platforms>x64</Platforms>
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <!-- le .NET 10 est livré dans le paquet : la Xbox ne l'a pas (sans lui : erreur 0x80008083 au lancement) -->
+    <SelfContained>true</SelfContained>
+    <DefaultLanguage>fr-FR</DefaultLanguage>
+    <AssemblyName>OpenFD</AssemblyName>
+    <RootNamespace>OpenFD.UWP</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- NU1903 : vieux paquets .NET Core 1.0 tirés par SharpDX (non utilisés : le .NET 10 les remplace) -->
+    <NoWarn>$(NoWarn);NU1903</NoWarn>
+    <DefineConstants>$(DefineConstants);UWP;DIRECTX</DefineConstants>
+    <!-- paquet pour le mode développeur : signé par le certificat de test que Visual Studio crée -->
+    <AppxPackageSigningEnabled>true</AppxPackageSigningEnabled>
+    <GenerateAppInstallerFile>false</GenerateAppInstallerFile>
+    <AppxBundle>Never</AppxBundle>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\MonoGame.Framework.UWP\MonoGame.Framework.UWP.csproj" />
+    <ProjectReference Include="..\OpenFD.Game\OpenFD.Game.csproj" />
+    <ProjectReference Include="..\OpenFD.FD2\OpenFD.FD2.csproj" />
+    <ProjectReference Include="..\OpenFD.FD3\OpenFD.FD3.csproj" />
+    <ProjectReference Include="..\OpenFD.EzTree\OpenFD.EzTree.csproj" />
+    <ProjectReference Include="..\OpenFD.Multiplayer\OpenFD.Multiplayer.csproj" />
+    <ProjectReference Include="..\OpenFD.Mp3\OpenFD.Mp3.csproj" />
+    <ProjectReference Include="..\OpenFD.Video\OpenFD.Video.csproj" />
+  </ItemGroup>
+  <!-- le code du jeu, partagé avec les autres versions -->
+  <ItemGroup>
+    <Compile Include="..\OpenFD.MG\**\*.cs" Exclude="..\OpenFD.MG\bin\**;..\OpenFD.MG\obj\**;..\OpenFD.MG\Program.cs;..\OpenFD.MG\Touch.cs" Link="Jeu\%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+  <!-- fichiers fournis avec OpenFD, rangés dans le paquet (lus sur place) -->
+  <ItemGroup>
+    <Content Include="..\..\languages\*.ini" Link="languages\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\OpenFD.MG\Assets\**\*" Link="Assets\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Images\*.png" />
+  </ItemGroup>
+  <!-- la version de démonstration (dossier « Demo » à la racine, sans ses sauvegardes) : copiée dans LocalState au premier
+       lancement, tant qu'aucun jeu n'y est copié (Program.cs) -->
+  <ItemGroup>
+    <Content Include="..\..\Demo\Data\**\*" Link="demo\Data\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

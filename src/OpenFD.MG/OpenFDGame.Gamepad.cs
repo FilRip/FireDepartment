@@ -121,7 +121,7 @@ public sealed partial class OpenFDGame
         MouseState ms = Mouse.GetState();
         bool moved = _padMouseX != int.MinValue && (ms.X != _padMouseX || ms.Y != _padMouseY);
         (_padMouseX, _padMouseY) = (ms.X, ms.Y);
-        if (moved || ms.LeftButton == ButtonState.Pressed || ms.RightButton == ButtonState.Pressed || Keyboard.GetState().GetPressedKeyCount() > 0 || TouchActive)
+        if (moved || ms.LeftButton == ButtonState.Pressed || ms.RightButton == ButtonState.Pressed || RealKeyPressed() || TouchActive)
             _padActive = false;
         PadMouseVisible();
         // directions : croix, ou stick gauche (l'axe le plus poussé) ; tenue, elle se répète
@@ -283,6 +283,21 @@ public sealed partial class OpenFDGame
         _padHidMouse = false;
         IsMouseVisible = true;
     }
+
+    /// <summary>Une vraie touche du clavier est enfoncée (pas une touche « manette » de Windows : PadVirtualKey).</summary>
+    private static bool RealKeyPressed()
+    {
+        foreach (Keys k in Keyboard.GetState().GetPressedKeys())
+            if (!PadVirtualKey(k))
+                return true;
+        return false;
+    }
+
+    /// <summary>
+    /// Touche que Windows envoie pour la manette (Xbox, UWP : chaque bouton arrive aussi au clavier, « GamepadA »,
+    /// « GamepadDPadUp »… codes 195 à 218, et touches de navigation 136 à 143) : ce n'est pas le clavier qui reprend la main.
+    /// </summary>
+    private static bool PadVirtualKey(Keys k) => (int)k is >= 136 and <= 143 or >= 195 and <= 218;
 
     /// <summary>État de la manette (toutes les manettes branchées ensemble) ; essais : FD3_MANETTE.</summary>
     private void ReadPad()

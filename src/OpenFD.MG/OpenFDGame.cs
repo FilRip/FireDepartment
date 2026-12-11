@@ -94,16 +94,21 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
             GraphicsProfile = GraphicsProfile.HiDef, PreferMultiSampling = true, SynchronizeWithVerticalRetrace = true,
             PreferredBackBufferWidth = 1400, PreferredBackBufferHeight = 860, PreferredDepthStencilFormat = DepthFormat.Depth24,
         };
-        // Android, iOS : tout l'écran, en paysage seulement (dans un sens ou dans l'autre)
+        // Android, iOS : tout l'écran, en paysage seulement (dans un sens ou dans l'autre) ; console : tout l'écran
         if (AppPlatform.Mobile)
         {
             _gdm.IsFullScreen = true;
             _gdm.SupportedOrientations = DisplayOrientation.LandscapeLeft | DisplayOrientation.LandscapeRight;
         }
+        if (AppPlatform.Console)
+            _gdm.IsFullScreen = true;
         // anticrénelage (option « Anticrénelage » : 0, 2, 4, 8 échantillons), fixé au démarrage du jeu ;
         // FD3_SANS_MSAA : sans (cartes ou pilotes qui le refusent : Program.cs relance alors le jeu ainsi)
         _aaAtStart = Settings.Load(files.DataDir).Antialiasing;
         _msaaStart = Environment.GetEnvironmentVariable("FD3_SANS_MSAA") != null ? 0 : _aaAtStart;
+#if UWP
+        _msaaStart = 0;   // UWP (DirectX) : la chaîne d'images de la fenêtre n'a pas d'anticrénelage
+#endif
         _gdm.PreferMultiSampling = _msaaStart > 0;
         _gdm.PreparingDeviceSettings += (_, e) => e.GraphicsDeviceInformation.PresentationParameters.MultiSampleCount = _msaaStart;
         IsMouseVisible = true;
@@ -125,8 +130,8 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
             w = 1400;
             h = 860;
         }
-        // Android, iOS : l'écran entier, à sa taille (pas de fenêtre)
-        if (!AppPlatform.Mobile)
+        // Android, iOS, console : l'écran entier, à sa taille (pas de fenêtre)
+        if (!AppPlatform.Mobile && !AppPlatform.Console)
         {
             _gdm.PreferredBackBufferWidth = w;
             _gdm.PreferredBackBufferHeight = h;
@@ -180,10 +185,16 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         _dual = new DualTextureEffect(gd) { FogEnabled = true };
         _alphaFx = new AlphaTestEffect(gd) { AlphaFunction = CompareFunction.Greater, ReferenceAlpha = 102, FogEnabled = true, DiffuseColor = new Vector3(0.95f) };
         _part = new BasicEffect(gd) { TextureEnabled = true, VertexColorEnabled = true, LightingEnabled = false, Texture = Tex.Soft };
+#if DIRECTX
+        // DirectX (version UWP, Xbox) : les effets de la scène sont écrits en GLSL (OpenGL) ; leur version DirectX (HLSL)
+        // reste à faire : en attendant, les menus marchent, pas les missions (LoadMission)
+        Console.WriteLine("DirectX : effets de la scène pas encore traduits (HLSL) ; missions indisponibles");
+#else
         _scene = new SceneEffect(gd);
         _nmFx = new NormalMapEffect(gd);
         _refl = new ReflectionEffect(gd);
         _depth = new DepthEffect(gd);
+#endif
         try
         {
             _audio = new Audio(SoundDb.Load(_files.DataDir));
@@ -1329,6 +1340,10 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
 
     private void LoadMission(string mission, string difficulty)
     {
+#if DIRECTX
+        if (_scene == null)
+            throw new NotSupportedException("Version DirectX (Xbox) : les missions ne sont pas encore disponibles (effets de la scène à traduire en HLSL).");
+#endif
         StopMenuVideo();
         ReplayStop();   // une partie revue s'arrête (StartReplay la remet après le chargement)
         ClearFireParticles();

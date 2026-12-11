@@ -9,4 +9,7 @@ public static class AppPlatform
 {
     /// <summary>Téléphone ou tablette : Android ou iOS (iPhone, iPad).</summary>
     public static bool Mobile => OperatingSystem.IsAndroid() || OperatingSystem.IsIOS();
+
+    /// <summary>Console de salon (Xbox, version UWP) : plein écran sur le téléviseur, à la manette. Indiqué par OpenFD.UWP.</summary>
+    public static bool Console { get; set; }
 }
