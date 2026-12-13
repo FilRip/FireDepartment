@@ -116,12 +116,29 @@ public static class ServerDirectory
 
     /// <summary>
     /// Onglet « IP » : les serveurs de la page web qui répondent, dans son ordre. error : la page n'a pas pu être lue.
+    /// Une adresse de la page qui est notre propre adresse publique ne répond pas d'ici (la plupart des box ne renvoient
+    /// pas vers l'intérieur ce qui est adressé à leur adresse publique) : à sa place viennent les serveurs du réseau
+    /// local, avec leur adresse locale (celle qui sert à les rejoindre d'ici).
     /// </summary>
     public static async Task<(List<ServerInfo> servers, string? error)> IpListAsync()
     {
+        Task<List<ServerInfo>> lan = LanAsync();
+        Task<string?> wan = NetAddresses.WanAsync();
         (List<string> addresses, string? error) = await FetchAsync();
         ServerInfo?[] found = error != null ? [] : await Task.WhenAll(addresses.Select(a => QueryAsync(a)));
-        return ([.. found.Where(s => s != null).Select(s => s!)], error);
+        string? mine = await wan;
+        List<ServerInfo> local = await lan;
+        List<ServerInfo> res = [];
+        for (int i = 0; i < found.Length; i++)
+            if (found[i] is { } s)
+                res.Add(s);
+            else if (mine != null && addresses[i] == mine)
+                foreach (ServerInfo l in local.Where(l => !res.Any(r => r.Address == l.Address)))
+                {
+                    l.Lan = true;
+                    res.Add(l);
+                }
+        return (res, error);
     }
 
     /// <summary>Onglet « LAN » : les serveurs du réseau local (jamais d'erreur : liste vide s'il n'y en a pas).</summary>

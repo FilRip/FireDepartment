@@ -1,0 +1,15 @@
+# Relais OpenFD avec Docker Compose (depuis ce dossier) :
+#   docker compose up -d --build      construit l'image et lance le relais (il redémarre avec la machine)
+#   docker compose logs -f            son journal
+#   docker compose down               l'arrête
+services:
+  openfd-master:
+    image: openfd-masterserver:latest
+    build:
+      context: ..
+      dockerfile: OpenFD.MasterServer/Dockerfile
+    container_name: openfd-master
+    restart: unless-stopped
+    ports:
+      - "28000:28000/udp"
+    command: ["--port", "28000"]

@@ -1,0 +1,6 @@
+# Contexte de l'image (dossier src) : seulement les deux projets du relais, sans leurs dossiers de compilation
+*
+!OpenFD.Multiplayer/
+!OpenFD.MasterServer/
+**/bin/
+**/obj/

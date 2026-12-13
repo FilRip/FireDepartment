@@ -13,6 +13,12 @@ passe d'une partie privée est vérifié par le créateur, pas par le relais.
 Il ne passe que les ordres des joueurs : quelques centaines d'octets par seconde et par joueur. Une petite machine
 suffit (1 processeur, 512 Mo de mémoire).
 
+## Relais utilisé par le jeu
+
+Par défaut, le jeu utilise le relais `filrip.coolbytes.fr:28000`. Pour en utiliser un autre, changer
+`"MasterServer"` dans `Save/OpenFD_options.json` (« hôte » ou « hôte:port ») ; `"-"` : aucun relais (onglet
+« Internet » vide). Une valeur vide reprend le relais par défaut.
+
 ## Port
 
 Un seul port **UDP**, **28000** par défaut (option `--port`). Il doit être ouvert en entrée sur la machine du relais
@@ -83,6 +89,34 @@ journalctl -u openfd-master -f     (le journal du relais)
 
 Le plus simple : une tâche planifiée « Au démarrage du système » qui lance `OpenFD.MasterServer.exe`, et une règle
 du pare-feu Windows qui autorise le port UDP 28000 en entrée.
+
+## Docker (conteneur)
+
+Fichiers dans ce dossier : `Dockerfile` (image Linux : runtime .NET 8 et le relais, sans aucun fichier du jeu),
+`docker-compose.yml`, et des scripts :
+
+| Script | Rôle |
+|---|---|
+| `docker_image.cmd` (Windows, double-clic) / `docker_image.ps1` | construit l'image `openfd-masterserver` (étiquettes : numéro de build et `latest`), puis demande s'il faut l'enregistrer dans `paquets\MasterServer\openfd-masterserver-<build>.tar` et lancer le relais sur ce PC. Options : `-Save`, `-Run`, `-Port 28000` |
+| `docker_image.sh` (Linux) | la même chose : `sh docker_image.sh [--save] [--run] [--port 28000]` |
+| `docker_install.sh` (sur le serveur) | charge le `.tar` et lance le relais : `sh docker_install.sh openfd-masterserver-425.tar [port]` |
+
+Il faut Docker Desktop (Windows, Mac) ou Docker Engine (Linux) lancé. Le conteneur s'appelle `openfd-master`, il
+redémarre avec la machine (`--restart unless-stopped`), et n'utilise pas le compte root.
+
+Deux façons de l'installer sur un serveur Linux :
+
+1. **Construire sur le serveur** (il faut les sources d'OpenFD dessus) : `sh src/OpenFD.MasterServer/docker_image.sh --run`
+   ou, depuis ce dossier, `docker compose up -d --build`.
+2. **Construire sur le PC, copier l'image** : `docker_image.cmd` (répondre « O » pour le fichier .tar), copier le `.tar`
+   et `docker_install.sh` sur le serveur (par exemple avec WinSCP ou `scp`), puis `sh docker_install.sh openfd-masterserver-425.tar`.
+
+Commandes utiles : `docker logs -f openfd-master` (journal), `docker stop openfd-master` / `docker start openfd-master`,
+`docker rm -f openfd-master` (le supprimer). Le port UDP choisi doit être ouvert en entrée sur le serveur.
+
+L'image est faite pour le processeur de la machine qui la construit : x64 (amd64) pour un PC, comme chez la plupart des
+hébergeurs. Pour un serveur ARM (Raspberry Pi, offres « Ampere ») : construire directement sur ce serveur (façon 1), ou
+`docker build --platform linux/arm64 …` avec Docker Desktop.
 
 ## Dans le jeu
 

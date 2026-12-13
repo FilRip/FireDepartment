@@ -434,7 +434,8 @@ public sealed partial class OpenFDGame
     /// <summary>Onglet de la liste : 0 LAN, 1 IP (page web), 2 Internet (relais).</summary>
     private int NetTab => Math.Clamp(_settings.NetTab, 0, 2);
 
-    private bool RelayUnset => string.IsNullOrWhiteSpace(_settings.MasterServer);
+    /// <summary>Pas de relais : réglage MasterServer vide ou « - ».</summary>
+    private bool RelayUnset => string.IsNullOrWhiteSpace(_settings.MasterServer) || _settings.MasterServer.Trim() == "-";
 
     /// <summary>Change d'onglet et relit sa liste.</summary>
     private void SetNetTab(int tab)
