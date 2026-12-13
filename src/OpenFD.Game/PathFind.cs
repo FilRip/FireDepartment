@@ -710,6 +710,7 @@ public sealed class PathFind(Session s, SceneAssets assets, Func<string, ClassFi
         HashSet<int> passages = [];
         Dictionary<int, int> cover = [];
         Dictionary<int, string> names = [];
+        Dictionary<string, (Vector3 min, Vector3 max)> tops = new(StringComparer.OrdinalIgnoreCase);
         foreach (LevelObject o in level.Objects.Where(o => o.Kind == EntityKind.Placeable && o.HasTransform))
         {
             ClassFile? c = _class("Design\\" + o.ClassPath["design\\".Length..] + ".class");
@@ -744,7 +745,9 @@ public sealed class PathFind(Session s, SceneAssets assets, Func<string, ClassFi
                 shapes[path] = pts = Footprint(assets, path);
                 gaps[path] = Gaps(pts);
             }
-            Mark(o, pts, model);
+            if (!tops.TryGetValue(path, out (Vector3 min, Vector3 max) box))
+                tops[path] = box = ModelBox(assets, path);
+            Mark(o, pts, model, TopOf(o, box));
             foreach (Vector2 p in gaps[path])
             {
                 (int cx, int cy) = g.CellOf(Vector3.Transform(new Vector3(p, 0), o.Matrix));
@@ -764,7 +767,7 @@ public sealed class PathFind(Session s, SceneAssets assets, Func<string, ClassFi
         if (passages.Count > 0)
             Console.WriteLine($"Passages entre wagons (objets très longs) : {passages.Count} case(s) ouverte(s) · {string.Join(", ", gaps.Where(kv => kv.Value.Count > 0).Select(kv => Path.GetFileName(kv.Key)))}");
 
-        void Mark(LevelObject o, List<Vector2> local, string model)
+        void Mark(LevelObject o, List<Vector2> local, string model, float top = float.MaxValue)
         {
             HashSet<(int, int)> seen = [];
             Dictionary<int, int> mine = [];
@@ -781,6 +784,12 @@ public sealed class PathFind(Session s, SceneAssets assets, Func<string, ClassFi
                 // caché au départ (le script le montrera) : il ne ferme rien encore
                 if (!o.StartVisible)
                     continue;
+                // tout entier sous le sol de la case (la grille ne garde qu'un niveau : celui de l'étage) : il est à l'étage du
+                // dessous, il ne ferme pas ce sol-là (Lab : les caisses « lab_bioh » au pied de l'escalier rouge, sous ses
+                // dernières marches, fermaient le palier devant la porte du centre). Le haut du modèle compte, pas son pivot :
+                // les cuves de Ch_Plant ont leur pivot 13 m sous terre
+                if (top < g.GroundHeight[i] - UnderFloor)
+                    continue;
                 cover[i] = cover.GetValueOrDefault(i) + 1;
                 names.TryAdd(i, o.Name + " " + model);
             }
@@ -788,6 +797,43 @@ public sealed class PathFind(Session s, SceneAssets assets, Func<string, ClassFi
         }
     }
     private const int CoverMin = 8;   // sur 16 carrés de 25 cm par case
+    private const float UnderFloor = 100;   // haut de l'objet 1 m (ou plus) sous le sol de la case : il est à l'étage du dessous
+
+    /// <summary>Boîte du modèle (toutes ses pièces) dans son repère ; vide (min > max) si illisible.</summary>
+    private static (Vector3 min, Vector3 max) ModelBox(SceneAssets assets, string path)
+    {
+        Vector3 mn = new(float.MaxValue), mx = new(float.MinValue);
+        try
+        {
+            foreach (SceneAssets.Node part in assets.ModelParts(path))
+            {
+                Mesh m = assets.LoadMesh("", part.Mesh, "gfx").Mesh;
+                for (int i = 0; i < m.VertexCount; i++)
+                {
+                    Vector3 v = Vector3.Transform(new Vector3(m.Positions[i * 3], m.Positions[i * 3 + 1], m.Positions[i * 3 + 2]), part.World);
+                    mn = Vector3.Min(mn, v);
+                    mx = Vector3.Max(mx, v);
+                }
+            }
+        }
+        catch
+        {
+        }
+        return (mn, mx);
+    }
+
+    /// <summary>Hauteur du haut de l'objet placé (coins de la boîte de son modèle) ; très grande si la boîte est inconnue.</summary>
+    private static float TopOf(LevelObject o, (Vector3 min, Vector3 max) box)
+    {
+        if (box.min.X > box.max.X)
+            return float.MaxValue;
+        float top = float.MinValue;
+        foreach (float x in new[] { box.min.X, box.max.X })
+            foreach (float y in new[] { box.min.Y, box.max.Y })
+                foreach (float z in new[] { box.min.Z, box.max.Z })
+                    top = MathF.Max(top, Vector3.Transform(new Vector3(x, y, z), o.Matrix).Z);
+        return top;
+    }
 
     /// <summary>
     /// Ferme les cases d'une nouvelle forme d'objet (repère du modèle, points de Footprint), avec la même règle que
