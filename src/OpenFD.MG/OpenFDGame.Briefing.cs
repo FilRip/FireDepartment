@@ -247,7 +247,7 @@ public sealed partial class OpenFDGame
         if (File.Exists(subtitles))
             foreach (string line in File.ReadAllLines(subtitles))
             {
-                string[] f = line.Split(['\t', ' '], StringSplitOptions.RemoveEmptyEntries);
+                string[] f = line.Split(new char[] { '\t', ' ' }, StringSplitOptions.RemoveEmptyEntries);
                 if (f.Length >= 3 && double.TryParse(f[0], out double a) && double.TryParse(f[1], out double b))
                     _briefSubs.Add((a / 1000.0, b / 1000.0, f[2]));
             }

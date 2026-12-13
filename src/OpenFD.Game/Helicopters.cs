@@ -9,7 +9,7 @@ public sealed partial class UnitManager
     /// <summary>Animations du modèle Helico_FD_animation_base (Gfx\Anim\SingleItem) : atterrissage (20 s) et décollage (23 s).</summary>
     public const string HeliLandAnim = "SingleItem\\si_Helico_FD_animation_landing";
     public const string HeliTakeOffAnim = "SingleItem\\si_Helico_FD_animation_takeOff";
-    private readonly Dictionary<string, float> _animLengths = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, float> _animLengths = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// ENT_SetVisibility sur une unité. Un hélicoptère montré atterrit (il n'est ambulance qu'une fois posé) ; caché, il

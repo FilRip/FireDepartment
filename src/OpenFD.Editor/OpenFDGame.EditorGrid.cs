@@ -31,7 +31,7 @@ public sealed partial class OpenFDGame
     // croix posées par chaque objet importé : case, zone avant, zone posée
     private readonly Dictionary<uint, List<(int cell, ushort before, ushort set)>> _edGridAuto = [];
     // points des murs d'un modèle (repère du modèle), tous les 25 cm, et milieux des trous de porte
-    private readonly Dictionary<string, (List<SN.Vector2> walls, List<SN.Vector2> doors)> _edWallPoints = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, (List<SN.Vector2> walls, List<SN.Vector2> doors)> _edWallPoints = new(StringComparer.OrdinalIgnoreCase);
 
     private void EdToggleGridView()
     {

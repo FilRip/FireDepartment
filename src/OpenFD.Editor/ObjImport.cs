@@ -32,7 +32,7 @@ internal sealed class ObjImport
     private readonly List<Vector3> _vn = [];
     // pièces dans l'ordre du fichier : nom → matériau → coins des triangles (sommet, texture, normale ; -1 : absent)
     private readonly List<(string name, List<(string mat, List<(int v, int t, int n)> corners)> groups)> _parts = [];
-    private readonly Dictionary<string, Material> _materials = [with(StringComparer.Ordinal)];
+    private readonly Dictionary<string, Material> _materials = new(StringComparer.Ordinal);
     private readonly List<string> _warnings = [];
 
     public IReadOnlyList<string> Warnings => _warnings;
@@ -215,9 +215,9 @@ internal sealed class ObjImport
         string texDir = CasePath.Combine(dataDir, "Gfx", "Textures", Folder);
         Directory.CreateDirectory(Path.Combine(gfx, "Shaders"));
         Directory.CreateDirectory(texDir);
-        Dictionary<string, string> gameMat = [with(StringComparer.Ordinal)];
+        Dictionary<string, string> gameMat = new(StringComparer.Ordinal);
         List<(string node, Matrix4x4 world)> nodes = [];
-        HashSet<string> used = [with(StringComparer.OrdinalIgnoreCase)];
+        HashSet<string> used = new(StringComparer.OrdinalIgnoreCase);
         foreach ((string partName, List<(string mat, List<(int v, int t, int n)> corners)> groups) in _parts)
         {
             if (groups.All(g => g.corners.Count == 0))
@@ -466,7 +466,7 @@ internal sealed class ObjImport
         return gm;
     }
 
-    private readonly HashSet<string> _written = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly HashSet<string> _written = new(StringComparer.OrdinalIgnoreCase);
 
     private static string WriteClass(string dataDir, string name, bool usable)
     {

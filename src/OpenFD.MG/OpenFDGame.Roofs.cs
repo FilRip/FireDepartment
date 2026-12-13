@@ -30,7 +30,7 @@ public sealed partial class OpenFDGame
         public bool SurfaceOpen;
     }
     private readonly List<Building> _buildings = [];
-    private readonly Dictionary<string, int> _nodeBuilding = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, int> _nodeBuilding = new(StringComparer.OrdinalIgnoreCase);
     private int _curBuilding = -1;
     private float _roofCheck;
 
@@ -457,7 +457,7 @@ public sealed partial class OpenFDGame
     /// </summary>
     private void LoadPlacedLids(string mission, IEnumerable<SceneAssets.Placed> placed)
     {
-        Dictionary<string, uint> ids = [with(StringComparer.OrdinalIgnoreCase)];
+        Dictionary<string, uint> ids = new(StringComparer.OrdinalIgnoreCase);
         foreach (Formats.LevelObject o in _session.Level.Objects)
             ids.TryAdd(o.Name, o.Id);
         int before = _lids.Count;
@@ -521,11 +521,14 @@ public sealed partial class OpenFDGame
 
     /// <summary>
     /// Toit nommé de la pièce : « …_ROOF » lui-même, ou une pièce « &lt;salle&gt;_R_&lt;nom&gt; » quand « &lt;salle&gt;_ROOF » existe
-    /// (Maidan : la coupole « M_Parn_01_R_Kupol » au-dessus de la salle ronde, avec « M_Parn_01_ROOF »). Null sinon.
+    /// (Maidan : la coupole « M_Parn_01_R_Kupol » au-dessus de la salle ronde, avec « M_Parn_01_ROOF »), ou un toit nommé
+    /// en russe, « Krisha… » (« крыша », le toit : Lab, « Krisha_opa », le toit en pente du premier couloir du bâtiment
+    /// central ; coupé à hauteur d'étage comme le reste, il restait en entier : le sol pris pour la coupure est le plus
+    /// haut des cases voisines, celui des murs de 7 et 10 m qui bordent ce couloir étroit). Null sinon.
     /// </summary>
     private string? NamedRoof(string mesh)
     {
-        if (mesh.EndsWith("_ROOF", StringComparison.OrdinalIgnoreCase))
+        if (mesh.EndsWith("_ROOF", StringComparison.OrdinalIgnoreCase) || mesh.StartsWith("Krisha", StringComparison.OrdinalIgnoreCase))
             return mesh;
         System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(mesh, @"^(.+)_R_[^_]+$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         if (!m.Success)
@@ -535,7 +538,7 @@ public sealed partial class OpenFDGame
     }
 
     /// <summary>Noms des toits « …_ROOF » du décor de la mission (pour NamedRoof).</summary>
-    private readonly HashSet<string> _roofNames = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly HashSet<string> _roofNames = new(StringComparer.OrdinalIgnoreCase);
 
     private void FindBuildings(string mission, IReadOnlyList<SceneAssets.Node> scenery)
     {
@@ -546,8 +549,8 @@ public sealed partial class OpenFDGame
         _buildings.Clear();
         _nodeBuilding.Clear();
         List<(string name, SN.Vector2 min, SN.Vector2 max)> boxes = [];
-        Dictionary<string, float> zmin = [with(StringComparer.OrdinalIgnoreCase)];
-        Dictionary<string, float> zmax = [with(StringComparer.OrdinalIgnoreCase)];
+        Dictionary<string, float> zmin = new(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, float> zmax = new(StringComparer.OrdinalIgnoreCase);
         foreach (SceneAssets.Node n in scenery)
         {
             if (System.Text.RegularExpressions.Regex.IsMatch(n.Mesh, @"^(FGD_|GROUND|Tile_ground)", System.Text.RegularExpressions.RegexOptions.IgnoreCase))

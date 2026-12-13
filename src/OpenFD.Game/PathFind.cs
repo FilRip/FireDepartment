@@ -705,8 +705,8 @@ public sealed class PathFind(Session s, SceneAssets assets, Func<string, ClassFi
             return;
         Blocked = new bool[g.Width * g.Height];
         SceneAssets assets = _assets;
-        Dictionary<string, List<Vector2>> shapes = [with(StringComparer.OrdinalIgnoreCase)];
-        Dictionary<string, List<Vector2>> gaps = [with(StringComparer.OrdinalIgnoreCase)];
+        Dictionary<string, List<Vector2>> shapes = new(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, List<Vector2>> gaps = new(StringComparer.OrdinalIgnoreCase);
         HashSet<int> passages = [];
         Dictionary<int, int> cover = [];
         Dictionary<int, string> names = [];

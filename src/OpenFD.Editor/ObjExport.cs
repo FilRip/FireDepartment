@@ -35,11 +35,11 @@ internal sealed class ObjExport
         StringBuilder mtl = new();
         obj.AppendLine("# OpenFD : export d'un modèle de Fire Department 3 (mètres, Y vers le haut)");
         obj.AppendLine($"mtllib {baseName}.mtl");
-        Dictionary<string, string> materials = [with(StringComparer.OrdinalIgnoreCase)];
-        Dictionary<string, string?> pngs = [with(StringComparer.OrdinalIgnoreCase)];
+        Dictionary<string, string> materials = new(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, string?> pngs = new(StringComparer.OrdinalIgnoreCase);
         int written = 0;
         int vBase = 1;
-        HashSet<string> names = [with(StringComparer.OrdinalIgnoreCase)];
+        HashSet<string> names = new(StringComparer.OrdinalIgnoreCase);
         foreach ((string name, SceneAssets.MeshAsset asset, Matrix4x4 world) in _parts)
         {
             OpenFD.Formats.Mesh m = asset.Mesh;

@@ -7,6 +7,7 @@
   "VolumeEffects": 80,
   "VolumeMusic": 50,
   "Brightness": 100,
+  "HudScale": 100,
   "BrightnessNeutral": true,
   "Resolution": "",
   "Fullscreen": false,
@@ -55,5 +56,6 @@
   "PlayerName": "",
   "LastMission": "Duseldorf",
   "LastDifficulty": "EASY",
-  "Reflections": true
+  "Reflections": true,
+  "Controls": null
 }

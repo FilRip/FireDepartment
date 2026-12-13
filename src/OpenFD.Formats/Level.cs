@@ -105,7 +105,7 @@ public sealed class Level
         p = Chunks.NodeEnd(raw, p);
         int nc = BitConverter.ToInt32(raw, p);
         p += 4;
-        List<Component> comps = [with(nc)];
+        List<Component> comps = new(nc);
         int tOff = -1;
         for (int i = 0; i < nc; i++)
         {

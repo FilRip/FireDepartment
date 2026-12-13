@@ -27,9 +27,7 @@ internal static class MissionExport
     // fichiers lus pour y trouver des chemins (textes, niveaux, modèles, matériaux) ; les autres (textures, sons,
     // données des maillages, archives) ne citent pas d'autres fichiers
     private static readonly HashSet<string> Scanned =
-    [
-with(StringComparer.OrdinalIgnoreCase),         ".level", ".mis", ".scp", ".class", ".sg", ".mesh", ".stdmat", ".ini", ".cfg", ".txt", ".spt", ".sspray", ".gravity",
-    ];
+        new(StringComparer.OrdinalIgnoreCase) { ".level", ".mis", ".scp", ".class", ".sg", ".mesh", ".stdmat", ".ini", ".cfg", ".txt", ".spt", ".sspray", ".gravity", };
 
     /// <summary>Fichiers de la mission et ceux dont elle a besoin (chemins relatifs à Data, avec « \ »), triés.</summary>
     public static List<string> Collect(string dataDir, string mission)
@@ -43,7 +41,7 @@ with(StringComparer.OrdinalIgnoreCase),         ".level", ".mis", ".scp", ".clas
             $"design\\mission\\{m}\\", $"script\\mission\\{m}\\", $"gfx\\mission\\{m}\\", $"gfx\\textures\\{m}\\",
             $"gfx\\placeable\\{m}\\",
         ];
-        HashSet<string> chosen = [with(StringComparer.OrdinalIgnoreCase)];
+        HashSet<string> chosen = new(StringComparer.OrdinalIgnoreCase);
         Queue<string> toScan = new();
         void Take(string rel)
         {
@@ -67,7 +65,7 @@ with(StringComparer.OrdinalIgnoreCase),         ".level", ".mis", ".scp", ".clas
                 Take(rel);
         }
         // fichiers à part que l'on peut citer : ni ceux du jeu, ni les archives, ni ceux des autres missions
-        Dictionary<string, List<string>> byLeaf = [with(StringComparer.OrdinalIgnoreCase)];
+        Dictionary<string, List<string>> byLeaf = new(StringComparer.OrdinalIgnoreCase);
         foreach (string rel in all)
         {
             string low = rel.ToLowerInvariant();

@@ -30,7 +30,7 @@ public sealed partial class MissionConverter
     /// Classes FD1 qui ne sont pas du décor : personnages (remplacés par des unités et des civils du moteur), véhicules des
     /// pompiers (« Tanker », « MMaster » : remplacés par les véhicules de l'équipe de départ), fanions des points de passage.
     /// </summary>
-    private static readonly HashSet<string> NotScenery = [with(StringComparer.OrdinalIgnoreCase), "ActeurUnit", "Tanker", "MMaster", "WayPoint", "FireFighter", "Aerial", "WaterTower"];
+    private static readonly HashSet<string> NotScenery = new(StringComparer.OrdinalIgnoreCase) { "ActeurUnit", "Tanker", "MMaster", "WayPoint", "FireFighter", "Aerial", "WaterTower" };
 
     /// <summary>Véhicules des pompiers FD1 (classe) → véhicule du moteur.</summary>
     private static readonly Dictionary<string, string> Vehicles = new(StringComparer.OrdinalIgnoreCase)
@@ -386,7 +386,7 @@ public sealed partial class MissionConverter
     private readonly List<(Vector2 min, Vector2 max)> _noPlay = [];
 
     /// <summary>Classes FD1 qui ne ferment pas le passage : mécanismes (portes, boutons, bombes : on doit pouvoir y aller).</summary>
-    private static readonly HashSet<string> NotObstacle = [with(StringComparer.OrdinalIgnoreCase), "Mechanisme"];
+    private static readonly HashSet<string> NotObstacle = new(StringComparer.OrdinalIgnoreCase) { "Mechanisme" };
 
     /// <summary>Relève les carrés de 25 cm couverts par un objet entre 30 cm et 1,7 m au-dessus de son pied.</summary>
     private void AddObstacle(List<Fd3Mesh> meshes, Matrix4x4 w, Vector3 lo, Vector3 hi, string fd1Class, float floor = 0, bool barrier = false)
@@ -596,11 +596,11 @@ public sealed partial class MissionConverter
         ModelConverter models = new(Fd1, Path.GetFileName(misDir));
         // unités faites d'objets FD1 (Villa : la pompe de la piscine, l'Excalibur) : leurs textures avec celles du décor
         PrepareUnitModels(level, models);
-        Dictionary<string, List<Fd3Mesh>> cache = [with(StringComparer.OrdinalIgnoreCase)];
+        Dictionary<string, List<Fd3Mesh>> cache = new(StringComparer.OrdinalIgnoreCase);
         string gfx = CasePath.Combine(Data, "Gfx", "Mission", Name);
         Directory.CreateDirectory(Path.Combine(gfx, "Shaders"));
         List<(string node, Matrix4x4 world)> nodes = [];
-        HashSet<string> materials = [with(StringComparer.OrdinalIgnoreCase)];
+        HashSet<string> materials = new(StringComparer.OrdinalIgnoreCase);
         Vector3 lo = new(float.MaxValue);
         Vector3 hi = new(float.MinValue);
         int count = 0;
@@ -1153,7 +1153,7 @@ public sealed partial class MissionConverter
     /// <summary>Un foyer de chaque classe utile (FireClass), pris dans les missions du jeu (bloc d'état complet).</summary>
     private Dictionary<string, LevelObject> FireTemplates()
     {
-        Dictionary<string, LevelObject> res = [with(StringComparer.OrdinalIgnoreCase)];
+        Dictionary<string, LevelObject> res = new(StringComparer.OrdinalIgnoreCase);
         string[] wanted = [FireClass("torche"), FireClass("x_light"), FireClass("")];
         foreach (string lv in Fd3.List("Design\\Mission\\").Where(p => p.EndsWith(".level", StringComparison.OrdinalIgnoreCase)))
         {

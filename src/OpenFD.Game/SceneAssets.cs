@@ -15,7 +15,7 @@ namespace OpenFD.Game;
 public sealed class SceneAssets(GameFiles files)
 {
     private readonly GameFiles _files = files;
-    private readonly Dictionary<string, ClassFile> _classCache = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, ClassFile> _classCache = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, Dictionary<string, string>> _texIndex = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, MeshAsset> _meshes = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>
@@ -98,7 +98,7 @@ public sealed class SceneAssets(GameFiles files)
         return names;
     }
 
-    private readonly Dictionary<string, List<string>> _sceneNames = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, List<string>> _sceneNames = new(StringComparer.OrdinalIgnoreCase);
 
     public bool HasGfx(string mission) => _files.List("Gfx\\Mission\\" + mission + "\\").Any();
 
@@ -168,7 +168,7 @@ public sealed class SceneAssets(GameFiles files)
     public List<Placed> Placeables(Level level)
     {
         List<Placed> res = [];
-        Dictionary<string, string?> models = [with(StringComparer.OrdinalIgnoreCase)];
+        Dictionary<string, string?> models = new(StringComparer.OrdinalIgnoreCase);
         foreach (LevelObject o in level.Objects.Where(o => (o.Kind == EntityKind.Placeable || o.Kind == EntityKind.Civilian) && o.HasTransform))
         {
             if (!models.TryGetValue(o.ClassPath, out string? model))
@@ -489,7 +489,7 @@ public sealed class SceneAssets(GameFiles files)
     {
         Dictionary<string, string> idx = _texIndex.GetOrAdd(mission, mi =>
         {
-            Dictionary<string, string> dict = [with(StringComparer.OrdinalIgnoreCase)];
+            Dictionary<string, string> dict = new(StringComparer.OrdinalIgnoreCase);
             foreach (string p in _files.List("Gfx\\Textures\\"))
             {
                 string[] parts = p.Split('\\');
@@ -544,7 +544,7 @@ public sealed class SceneAssets(GameFiles files)
     public bool MayHaveLightmap(string mission, string name) =>
         _lightmapNames.GetOrAdd(mission, mi =>
         {
-            HashSet<string> set = [with(StringComparer.OrdinalIgnoreCase)];
+            HashSet<string> set = new(StringComparer.OrdinalIgnoreCase);
             foreach (string p in _files.List("Gfx\\Textures\\"))
             {
                 string b = p[(p.LastIndexOf('\\') + 1)..];

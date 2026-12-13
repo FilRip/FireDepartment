@@ -431,7 +431,7 @@ public partial class MainActivity : AndroidGameActivity
 
     private static Dictionary<string, string> LoadTexts()
     {
-        Dictionary<string, string> texts = [with(StringComparer.OrdinalIgnoreCase)];
+        Dictionary<string, string> texts = new(StringComparer.OrdinalIgnoreCase);
         string device = Java.Util.Locale.Default.Language switch
         {
             "fr" => "FRA",

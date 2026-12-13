@@ -52,6 +52,21 @@ public sealed partial class UnitManager
                 continue;
             Usables.Add(u);
         }
+        RaiseToSymbols(level);
+    }
+
+    /// <summary>
+    /// Repère posé au-dessus d'un objet à utiliser (éclair « elec_symbol », rouages, clé de réparation) : la hauteur où l'on
+    /// peut cliquer l'objet monte jusqu'à lui (Lab : l'éclair des armoires flotte à 2,2 m, au-dessus de la hauteur cliquable ;
+    /// le clic tombait sur la porte vitrée juste à côté).
+    /// </summary>
+    private void RaiseToSymbols(Level level)
+    {
+        List<Vector3> marks = [.. level.Objects.Where(o => o.HasTransform && System.Text.RegularExpressions.Regex.IsMatch(o.ClassPath, @"(elec|mechanism|repair)_symbol(_off|_blue)?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)).Select(o => o.Position)];
+        foreach (UsableObject u in Usables)
+            foreach (Vector3 m in marks)
+                if (Vector2.Distance(new Vector2(m.X, m.Y), new Vector2(u.Position.X, u.Position.Y)) < 150 && m.Z > u.Position.Z)
+                    u.Height = MathF.Max(u.Height, m.Z - u.Position.Z + 100);
     }
 
     /// <summary>Objets que les scripts de la mission activent (ENT_SetCapacityTarget(numéro, « CouldBeUse »/« CouldBeRepair », 1)),
@@ -80,7 +95,7 @@ public sealed partial class UnitManager
     /// </summary>
     private HashSet<string> ScriptSelfDisabling()
     {
-        HashSet<string> res = [with(StringComparer.OrdinalIgnoreCase)];
+        HashSet<string> res = new(StringComparer.OrdinalIgnoreCase);
         string dir = CasePath.Combine(_files.DataDir, "Script", "Mission", _s.Mission);
         if (!Directory.Exists(dir))
             return res;

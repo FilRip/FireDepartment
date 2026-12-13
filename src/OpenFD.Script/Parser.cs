@@ -4,7 +4,7 @@ namespace OpenFD.Script;
 
 public sealed class Parser
 {
-    public static readonly HashSet<string> Types = [with(StringComparer.Ordinal), "void", "s32", "f32", "mcString", "mcBool", "EntityID", "u32", "s16", "u16", "u8", "s8", "bool", "int", "float"];
+    public static readonly HashSet<string> Types = new(StringComparer.Ordinal) { "void", "s32", "f32", "mcString", "mcBool", "EntityID", "u32", "s16", "u16", "u8", "s8", "bool", "int", "float" };
 
     private readonly List<Token> _t;
     private int _p;

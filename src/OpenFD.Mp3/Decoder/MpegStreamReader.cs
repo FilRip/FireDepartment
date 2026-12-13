@@ -5,7 +5,7 @@ namespace NLayer.Decoder;
 
 class MpegStreamReader
 {
-    ID3Frame _id3Frame, _id3v1Frame;
+    ID3Frame _id3Frame;
     RiffHeaderFrame _riffHeaderFrame;
 
     VBRInfo _vbrInfo;
@@ -171,12 +171,8 @@ class MpegStreamReader
                                 {
                                     if (!_canSeek) f.SaveBuffer();
 
-                                    // if it's a v1 tag, go ahead and parse it
-                                    if (f.Version == 1)
-                                    {
-                                        _id3v1Frame = f;
-                                    }
-                                    else
+                                    // a v1 tag is skipped (OpenFD never reads the tags)
+                                    if (f.Version != 1)
                                     {
                                         // grrr...  the ID3 2.4 spec says tags can be anywhere in the file and that later tags can override earlier ones...  boo
                                         _id3Frame.Merge(f);

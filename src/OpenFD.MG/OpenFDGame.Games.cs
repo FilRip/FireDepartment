@@ -75,7 +75,7 @@ public sealed partial class OpenFDGame
     private List<GameChoice> _choices = [];
     private Texture2D? _fd1Logo;
     private bool _fd1LogoTried;
-    private readonly Dictionary<string, Texture2D?> _gameLogos = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, Texture2D?> _gameLogos = new(StringComparer.OrdinalIgnoreCase);
 
     // « Campagne » ou « Autres missions » du menu principal : choix du jeu d'abord s'il y en a deux
     private void OpenGameFor(int screen)

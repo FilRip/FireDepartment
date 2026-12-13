@@ -252,7 +252,7 @@ class ID3Frame : FrameBase
         string value = fullText.Substring(nullIdx + 1).Trim('\0');
         if (value.Length > 0 && value[0] == '\uFEFF')
             value = value.Substring(1);
-        var parts = value.Split([' '], StringSplitOptions.RemoveEmptyEntries);
+        var parts = value.Split(new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length < 3) return;
 
         if (int.TryParse(parts[1], System.Globalization.NumberStyles.HexNumber, null, out int delay) &&

@@ -188,7 +188,7 @@ public sealed partial class MissionConverter
             Report.Add("portes cassables : porte modèle introuvable dans les missions du jeu");
             return;
         }
-        Dictionary<string, string> classes = [with(StringComparer.OrdinalIgnoreCase)];
+        Dictionary<string, string> classes = new(StringComparer.OrdinalIgnoreCase);
         int k = 0;
         foreach ((Fd1Object o, List<Fd3Mesh> meshes) in _breakableDoors)
         {
@@ -277,7 +277,7 @@ public sealed partial class MissionConverter
         }
         string classDir = Path.Combine(Data, "Design", "placeable", "levels");
         Directory.CreateDirectory(classDir);
-        Dictionary<string, string> classes = [with(StringComparer.OrdinalIgnoreCase)];
+        Dictionary<string, string> classes = new(StringComparer.OrdinalIgnoreCase);
         int k = 0;
         foreach ((Fd1Object o, List<Fd3Mesh> meshes) in _demolishables)
         {
@@ -502,7 +502,7 @@ public sealed partial class MissionConverter
             .Where(o => o.Name.StartsWith("Ent_Bouton_GP", StringComparison.OrdinalIgnoreCase) && int.TryParse(o.Name["Ent_Bouton_GP".Length..], out _))
             .Select(o => (int.Parse(o.Name["Ent_Bouton_GP".Length..]), new Vector3(o.World.M41, o.World.M42, o.World.M43) * WorldToCm))];
         string[] open = DoorsOpenAtStart.TryGetValue(Mission, out string[]? op) ? op : [];
-        Dictionary<string, string> classes = [with(StringComparer.OrdinalIgnoreCase)];
+        Dictionary<string, string> classes = new(StringComparer.OrdinalIgnoreCase);
         int k = 0;
         foreach ((Fd1Object o, List<Fd3Mesh> meshes) in _bigDoors)
         {

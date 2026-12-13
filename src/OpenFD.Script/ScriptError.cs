@@ -1,3 +1,1 @@
-namespace OpenFD.Script;
-
-public class ScriptError(string message) : Exception(message);
+// Renommé en ScriptErrorException.cs (le nom d'une exception finit par Exception). Ce fichier ne contient plus rien et peut être supprimé.

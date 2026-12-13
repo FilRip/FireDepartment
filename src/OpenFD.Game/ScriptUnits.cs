@@ -8,7 +8,7 @@ namespace OpenFD.Game;
 // ENT_CreateUnitPath, ENT_SetPosition, ENT_SetOrientation, IA_CmdMoveTo, IA_CmdEmbark, IA_CmdAttackFire, ENT_SetReserve…
 public sealed partial class UnitManager
 {
-    private readonly Dictionary<string, Unit> _scriptNames = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, Unit> _scriptNames = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<int, Unit> _byId = [];
 
     public Unit? ById(long id)
@@ -217,7 +217,7 @@ public sealed partial class UnitManager
         if (rig == null || clip == null)
             return;
         Matrix4x4[] world = rig.Pose(clip, clip.Duration);
-        Dictionary<string, int> nodeOf = [with(StringComparer.OrdinalIgnoreCase)];
+        Dictionary<string, int> nodeOf = new(StringComparer.OrdinalIgnoreCase);
         foreach (CharacterRig.Part part in rig.Parts)
             nodeOf.TryAdd(part.Mesh, part.Node);
         List<Vector2> pts = PathFind.Footprint(_assets!, path, pose: (mesh, pw) => nodeOf.TryGetValue(mesh, out int n) ? world[n] : pw);
@@ -477,7 +477,7 @@ public sealed partial class UnitManager
     }
 
     // ---- types d'unités (ENT_GetUnitType) : rang de [UNIT] Type dans l'énumération de la classe ----
-    private readonly Dictionary<string, int> _unitTypes = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, int> _unitTypes = new(StringComparer.OrdinalIgnoreCase);
     public int UnitType(Unit u)
     {
         if (_unitTypes.TryGetValue(u.ClassPath, out int t))

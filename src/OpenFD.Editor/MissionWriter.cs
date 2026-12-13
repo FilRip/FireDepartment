@@ -233,7 +233,7 @@ public sealed class MissionWriter
             else
             {
                 string dir = CasePath.Combine(Data, "Gfx", "Textures", Name);
-                HashSet<string> seen = [with(StringComparer.OrdinalIgnoreCase)];
+                HashSet<string> seen = new(StringComparer.OrdinalIgnoreCase);
                 foreach ((string name, Func<byte[]> read) in entries)
                 {
                     string leaf = RenameTexture(name);

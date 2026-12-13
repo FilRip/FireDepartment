@@ -124,7 +124,7 @@ public sealed class CharacterRig
     /// <summary>Animations d'une classe : étiquette ([ANIM_PLAYER] AnimNN__Tag) → fichier Gfx\Anim\….anim.</summary>
     public static Dictionary<string, string> AnimTags(ClassFile c)
     {
-        Dictionary<string, string> res = [with(StringComparer.OrdinalIgnoreCase)];
+        Dictionary<string, string> res = new(StringComparer.OrdinalIgnoreCase);
         for (int i = 1; i <= 30; i++)
         {
             string? tag = c.Get("ANIM_PLAYER", $"Anim{i:00}__Tag")?.Trim('"', ' ');

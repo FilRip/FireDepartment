@@ -1100,7 +1100,7 @@ public static class Program
                 {
                     // toutesmissions <Data> [minutes] : chaque mission jouée sans affichage ; erreurs et fonctions inconnues de ses scripts
                     float minutes = args.Length > 2 ? float.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture) : 10;
-                    Dictionary<string, (int n, SortedSet<string> where)> total = [with(StringComparer.OrdinalIgnoreCase)];
+                    Dictionary<string, (int n, SortedSet<string> where)> total = new(StringComparer.OrdinalIgnoreCase);
                     foreach (string dir in Directory.GetDirectories(CasePath.Combine(args[1], "Script", "Mission")).OrderBy(d => d))
                     {
                         string mission = Path.GetFileName(dir);
@@ -3687,7 +3687,7 @@ public static class Program
                 {
                     // cassables <Data> <Mission> : objets du décor qu'on peut casser (CouldBeBreak), hors portes et fenêtres
                     Session ses = new(files, args[2], "EASY", false);
-                    Dictionary<string, ClassFile> cache = [with(StringComparer.OrdinalIgnoreCase)];
+                    Dictionary<string, ClassFile> cache = new(StringComparer.OrdinalIgnoreCase);
                     foreach (LevelObject o in ses.Level.Objects.Where(o => o.Kind == EntityKind.Placeable && o.HasTransform))
                     {
                         ClassFile? c;
@@ -3763,7 +3763,7 @@ public static class Program
                 {
                     // objscripts <Data> <Mission> : objets dont un composant nomme une fonction des scripts de la mission
                     Session ses = new(files, args[2], "EASY", false);
-                    HashSet<string> fns = [with(StringComparer.OrdinalIgnoreCase)];
+                    HashSet<string> fns = new(StringComparer.OrdinalIgnoreCase);
                     foreach (string d in new[] { Path.Combine(files.DataDir, "Script", "Mission", args[2]), Path.Combine(files.DataDir, "Script", "_Common") }.Where(Directory.Exists))
                         foreach (string f in Directory.EnumerateFiles(d, "*.scp", CasePath.NoCase))
                             foreach (System.Text.RegularExpressions.Match mm in System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(f), @"^\s*void\s+(\w+)\s*\(", System.Text.RegularExpressions.RegexOptions.Multiline))
@@ -3964,7 +3964,7 @@ public static class Program
                 }
             case "fireclasses":
                 {
-                    Dictionary<string, ClassFile> cache = [with(StringComparer.OrdinalIgnoreCase)];
+                    Dictionary<string, ClassFile> cache = new(StringComparer.OrdinalIgnoreCase);
                     foreach (string path in files.List("Design\\Hotpoint\\").Where(p => p.EndsWith(".class", StringComparison.OrdinalIgnoreCase)).Take(5))
                     {
                         ClassFile c = ClassFile.Load(files, path, cache);
@@ -4126,7 +4126,7 @@ public static class Program
                             fns += list.Count;
                             ok++;
                         }
-                        catch (OpenFD.Script.ParseError e)
+                        catch (OpenFD.Script.ParseErrorException e)
                         {
                             ko++;
                             Console.WriteLine("ERREUR " + e.Message);
@@ -4246,7 +4246,7 @@ public static class Program
                     }
                     // arroser=<foyer>@<début>-<fin>[:<classe d'unité>] : une unité arrose ce foyer
                     //   (classe par défaut Unit\Fireman\fireman_medic ; exemple : arroser=ground_l109@60.6-74:Unit\Fireman\fireman_sp)
-                    Dictionary<string, ClassFile> unitCache = [with(StringComparer.OrdinalIgnoreCase)];
+                    Dictionary<string, ClassFile> unitCache = new(StringComparer.OrdinalIgnoreCase);
                     List<(Fire.HotPoint hp, float t0, float t1, Fire.Extinguisher unit)> sprays = [.. opts.Where(o => o.StartsWith("arroser=")).Select(o =>
                     {
                         System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(o[8..], @"^([^@]+)@([\d.]+)-([\d.]+)(?::(.+))?$");

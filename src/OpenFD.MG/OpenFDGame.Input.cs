@@ -1250,7 +1250,8 @@ public sealed partial class OpenFDGame
         float tol = Tol(30);
         foreach (UsableObject o in _session.Units.Usables.Where(o => o.Enabled && UsableShown(o)))
         {
-            if (Project(o.Position) is not { } a || Project(o.Position + new SN.Vector3(0, 0, 160)) is not { } b)
+            // du pied jusqu'au repère posé au-dessus (éclair, rouages : UsableObject.Height)
+            if (Project(o.Position) is not { } a || Project(o.Position + new SN.Vector3(0, 0, o.Height)) is not { } b)
                 continue;
             SN.Vector2 ab = b - a;
             float t = ab.LengthSquared() > 1e-3f ? Math.Clamp(SN.Vector2.Dot(m - a, ab) / ab.LengthSquared(), 0, 1) : 0;
@@ -1390,7 +1391,7 @@ public sealed partial class OpenFDGame
         if (best == null)
             foreach (Opening o in _session.Units.Openings.Where(o => o.Lever == null && o.OnGround && !o.IsWindow && o.State != OpeningState.Broken && Actionable(o) && o.BoxMax.X - o.BoxMin.X + o.BoxMax.Y - o.BoxMin.Y > 400))
             {
-                List<SN.Vector2> corners = [with(8)];
+                List<SN.Vector2> corners = new(8);
                 foreach (float cx in new[] { o.BoxMin.X, o.BoxMax.X })
                     foreach (float cy in new[] { o.BoxMin.Y, o.BoxMax.Y })
                         foreach (float cz in new[] { o.Center.Z - 100, o.Center.Z + 200 })

@@ -63,7 +63,7 @@ public sealed partial class OpenFDGame
         string? file = !string.IsNullOrEmpty(label) && _audio.Db.TryGet(label, out SoundDb.Entry? e) && File.Exists(e.File) ? e.File : null;
         return _ambience[_session.Mission] = file;
     }
-    private readonly Dictionary<string, string?> _ambience = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, string?> _ambience = new(StringComparer.OrdinalIgnoreCase);
 
     private string? VideoPath(string name)
     {

@@ -52,8 +52,8 @@ public sealed class SmokeSystem
     public static SmokeSystem Load(Level level, GameFiles files, FireWorld fire, IReadOnlyDictionary<uint, string>? rooms)
     {
         SmokeSystem sys = new();
-        Dictionary<string, ClassFile> cache = [with(StringComparer.OrdinalIgnoreCase)];
-        Dictionary<string, SmokePointClass> classes = [with(StringComparer.OrdinalIgnoreCase)];
+        Dictionary<string, ClassFile> cache = new(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, SmokePointClass> classes = new(StringComparer.OrdinalIgnoreCase);
         foreach (LevelObject o in level.Objects.Where(o => o.Kind == EntityKind.SmokePoint && o.HasTransform))
         {
             if (!classes.TryGetValue(o.ClassPath, out SmokePointClass? sc))

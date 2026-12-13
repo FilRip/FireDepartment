@@ -13,7 +13,7 @@ public sealed class PakWriter(string path) : IDisposable
 
     private readonly Stream _out = new FileStream(path, FileMode.Create, FileAccess.Write);
     private readonly List<Entry> _entries = [];
-    private readonly HashSet<string> _names = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly HashSet<string> _names = new(StringComparer.OrdinalIgnoreCase);
     private const ushort Version = 20;
     private const ushort Date1980 = 0x21;   // 1er janvier 1980 (date DOS)
 

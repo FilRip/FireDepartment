@@ -65,7 +65,7 @@ public sealed partial class UnitManager
     /// (ENT_SetVisibility) : absents du jeu d'origine (Institute : « remains29 », débris d'une autre carte). Ni chargés,
     /// ni dessinés.
     /// </summary>
-    public HashSet<string> HiddenOpenings { get; } = [with(StringComparer.OrdinalIgnoreCase)];
+    public HashSet<string> HiddenOpenings { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Numéros des objets que les scripts de la mission montrent ou cachent (ENT_SetVisibility).</summary>
     private HashSet<uint> ScriptVisibilityIds()
@@ -788,8 +788,9 @@ public sealed partial class UnitManager
                 : "cette ouverture ne peut être ni ouverte ni cassée";
             return;
         }
-        // portail à mécanisme : l'unité va sous les rouages, pas au milieu du portail
-        Vector2 spot = useIt && d.Lever is { } lv ? Walkable(lv) : ApproachPoint(u, d);
+        // portail à mécanisme : l'unité va sous les rouages, pas au milieu du portail ; rouages hors d'atteinte d'ici
+        // (Lab : ceux d'une armoire électrique, derrière la porte vitrée encore fermée) : elle va à la porte elle-même
+        Vector2 spot = useIt && d.Lever is { } lv && LeverReachable(u, Walkable(lv)) ? Walkable(lv) : ApproachPoint(u, d);
         // fenêtre d'un étage : hors d'atteinte depuis le sol où l'on se tiendrait (le sol de la case de la fenêtre ne
         // compte pas : c'est souvent le plancher de l'étage). Fenêtres du rez-de-chaussée : 100 à 250 au-dessus du sol,
         // fenêtres du premier : 500 et plus (Institute, Londres, Paris)
@@ -838,6 +839,14 @@ public sealed partial class UnitManager
 
     /// <summary>Durée de sc_extricate_init : le désincarcérateur met sa pince en place avant de couper.</summary>
     public const float ExtricateStart = 1.17f;
+
+    /// <summary>Chemin complet jusqu'aux rouages d'un portail (sans passer par la porte qu'il doit ouvrir).</summary>
+    private bool LeverReachable(Unit u, Vector2 spot)
+    {
+        Vector2 me = new(u.Position.X, u.Position.Y);
+        List<Vector2> path = FindPath(me, spot, out bool partial);
+        return !partial && (path.Count > 0 || Vector2.Distance(me, spot) <= 150);
+    }
 
     /// <summary>Le pompier est déjà à l'étage de cette fenêtre (il y travaille comme au sol, sans échelle).</summary>
     private bool CanReachFromHere(Unit u, Opening d) => MathF.Abs(d.Center.Z - u.Position.Z) <= ReachHeight && u.OnLadder == null;

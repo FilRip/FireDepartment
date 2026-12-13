@@ -32,7 +32,7 @@ public sealed class Session
     public ExplosionSystem Explosions { get; }
     private readonly string[] _mainLoops = [];
     private readonly GameFiles _files;
-    private readonly Dictionary<string, ClassFile> _unitCache = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, ClassFile> _unitCache = new(StringComparer.OrdinalIgnoreCase);
     private int _steps;
     /// <summary>Pas de simulation faits depuis le début de la mission (0,1 s chacun).</summary>
     public int Steps => _steps;

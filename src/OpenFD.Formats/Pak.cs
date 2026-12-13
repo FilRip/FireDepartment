@@ -12,7 +12,7 @@ public sealed class Pak
     public sealed record Entry(string Name, int Method, uint CompressedSize, uint Size, uint LocalHeaderOffset);
 
     private readonly byte[] _data;
-    private readonly Dictionary<string, Entry> _byName = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, Entry> _byName = new(StringComparer.OrdinalIgnoreCase);
     public IReadOnlyList<Entry> Entries { get; }
     public string Path { get; }
 
@@ -37,7 +37,7 @@ public sealed class Pak
             throw new InvalidDataException("Archive non reconnue : " + path);
         int n = U16(eocd + 10);
         int p = (int)U32(eocd + 16);
-        List<Entry> list = [with(n)];
+        List<Entry> list = new(n);
         for (int i = 0; i < n; i++)
         {
             int fl = U16(p + 28), xl = U16(p + 30), cl = U16(p + 32);

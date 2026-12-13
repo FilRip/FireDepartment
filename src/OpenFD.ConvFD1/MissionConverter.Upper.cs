@@ -271,7 +271,7 @@ public sealed partial class MissionConverter
     /// plancher : seul le scout les franchit). Rend le nombre de cases.
     /// </summary>
     /// <summary>Missions où une case au sol prise entre deux cases de plancher d'étage (face à face) devient du plancher.</summary>
-    private static readonly HashSet<string> LowFloorJoints = [with(StringComparer.OrdinalIgnoreCase), "ecole"];
+    private static readonly HashSet<string> LowFloorJoints = new(StringComparer.OrdinalIgnoreCase) { "ecole" };
 
     /// <summary>
     /// Missions où le seuil d'une porte d'étage est une ligne de deux cases au sol (le mur épais), entre deux planchers
@@ -279,7 +279,7 @@ public sealed partial class MissionConverter
     /// d'une porte posée à la hauteur d'un plancher deviennent du plancher ; les murs de l'étage (montants, linteau) ne les
     /// referment pas.
     /// </summary>
-    private static readonly HashSet<string> WideDoorJoints = [with(StringComparer.OrdinalIgnoreCase), "Centrale_Nucleaire"];
+    private static readonly HashSet<string> WideDoorJoints = new(StringComparer.OrdinalIgnoreCase) { "Centrale_Nucleaire" };
 
     /// <summary>Portes FD1 (modèle de porte, porte blindée) posées à la hauteur d'un plancher d'étage : position en cm.</summary>
     private List<Vector3> UpperDoorPositions()

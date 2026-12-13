@@ -20,7 +20,7 @@ public sealed partial class OpenFDGame
 
     private readonly List<CampaignPage> _campaign = [];
     /// <summary>Toutes les missions nommées par campaign.ini, même absentes (démo) : jamais dans « Autres missions ».</summary>
-    private readonly HashSet<string> _campaignDirs = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly HashSet<string> _campaignDirs = new(StringComparer.OrdinalIgnoreCase);
     private int _campaignIndex;
     private float _storyScroll;
 

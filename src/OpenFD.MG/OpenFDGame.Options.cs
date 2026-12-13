@@ -15,7 +15,7 @@ namespace OpenFD.MG;
 public sealed partial class OpenFDGame
 {
     /// <summary>Numéro de la livraison (openfdN) : mention du menu principal et titre de l'éditeur.</summary>
-    internal const string BuildNumber = "420";
+    internal const string BuildNumber = "423";
 
     private Settings _settings = new();
     private int _screen;          // 0 menu principal, 1 choix de la mission, 2 options, 3 pause, 4 sauvegardes, 9 choix du jeu
@@ -279,7 +279,7 @@ public sealed partial class OpenFDGame
     private readonly HashSet<string> _missingTexts = [];
     /// <summary>Textes où languages\&lt;langue&gt;.ini passe avant le jeu (« Credits » : « Générique original », le
     /// générique du jeu d'origine, pas celui d'OpenFD).</summary>
-    private static readonly HashSet<string> OwnTextFirst = [with(StringComparer.OrdinalIgnoreCase), "Credits"];
+    private static readonly HashSet<string> OwnTextFirst = new(StringComparer.OrdinalIgnoreCase) { "Credits" };
     private string L(string key, string fallback)
     {
         _loc ??= Localization.Load(_files.DataDir);
@@ -381,13 +381,13 @@ public sealed partial class OpenFDGame
         ["OptionsNote"] = "Textures, langue des textes et nationalité : à la prochaine mission chargée.",
     };
     public const string DefaultLanguage = "FRA";
-    private readonly Dictionary<string, Dictionary<string, string>> _iniTexts = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, Dictionary<string, string>> _iniTexts = new(StringComparer.OrdinalIgnoreCase);
 
     private Dictionary<string, string> IniTexts(string lang)
     {
         if (_iniTexts.TryGetValue(lang, out Dictionary<string, string>? d))
             return d;
-        d = [with(StringComparer.OrdinalIgnoreCase)];
+        d = new(StringComparer.OrdinalIgnoreCase);
         string dir = Path.Combine(AppDirs.Base, "languages");
         string? file = Directory.Exists(dir) ? Directory.EnumerateFiles(dir, "*.ini", CasePath.NoCase).FirstOrDefault(f => Path.GetFileNameWithoutExtension(f).Equals(lang, StringComparison.OrdinalIgnoreCase)) : null;
         bool editor = false;   // section [EDITOR] : textes de l'éditeur de missions, pas ceux du jeu

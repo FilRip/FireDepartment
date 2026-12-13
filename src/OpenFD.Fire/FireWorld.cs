@@ -18,8 +18,8 @@ public sealed class FireWorld(FireSettings settings)
     public static FireWorld Load(Level level, GameFiles files, FireSettings settings)
     {
         FireWorld world = new(settings);
-        Dictionary<string, ClassFile> classCache = [with(StringComparer.OrdinalIgnoreCase)];
-        Dictionary<string, HotPointClass> hpClasses = [with(StringComparer.OrdinalIgnoreCase)];
+        Dictionary<string, ClassFile> classCache = new(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, HotPointClass> hpClasses = new(StringComparer.OrdinalIgnoreCase);
         foreach (LevelObject o in level.Objects.Where(o => o.Kind == EntityKind.HotPoint && o.HasTransform))
         {
             if (!hpClasses.TryGetValue(o.ClassPath, out HotPointClass? hc))

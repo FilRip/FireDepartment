@@ -46,10 +46,10 @@ public partial class OpenFDGame
     private readonly List<(Opening o, SN.Vector2 outward, List<HotPoint> fires)> _nightOpenings = [];
     /// <summary>Feux de façade : direction du dehors (null : rond complet).</summary>
     private readonly Dictionary<HotPoint, SN.Vector2?> _nightWallDir = [];
-    private readonly Dictionary<string, (float front, float side)> _nightVehicleSize = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, (float front, float side)> _nightVehicleSize = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<int, (SN.Vector3 pos, float move)> _nightWalk = [];
     // lampes, lampadaires, feux de circulation : points de leur modèle (pour trouver leur tête, en haut, au bout du bras)
-    private readonly Dictionary<string, List<SN.Vector3>> _nightLampPts = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, List<SN.Vector3>> _nightLampPts = new(StringComparer.OrdinalIgnoreCase);
     private Texture2D? _nightSoft, _nightSoftArc;           // formes du feu : s'estompent plus lentement
 
     private static readonly BlendState NightBlend = new()

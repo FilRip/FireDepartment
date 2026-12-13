@@ -18,7 +18,7 @@ public sealed class AnimClip
         public (float t, Quaternion v)[] Rot = [];
         public (float t, Vector3 v)[] Scale = [];
     }
-    public Dictionary<string, Track> Tracks { get; } = [with(StringComparer.OrdinalIgnoreCase)];
+    public Dictionary<string, Track> Tracks { get; } = new(StringComparer.OrdinalIgnoreCase);
     public float Duration;   // secondes
 
     public static AnimClip Parse(byte[] d)

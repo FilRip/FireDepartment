@@ -27,7 +27,7 @@ public sealed partial class OpenFDGame
     {
         if (_loadingHints == null)
         {
-            _loadingHints = [with(StringComparer.OrdinalIgnoreCase)];
+            _loadingHints = new(StringComparer.OrdinalIgnoreCase);
             try
             {
                 ClassFile ini = ClassFile.Load(_files, "Design\\Mission\\campaign.ini");

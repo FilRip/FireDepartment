@@ -2,10 +2,10 @@ namespace OpenFD.Script;
 
 public sealed class Interpreter(IScriptHost host)
 {
-    private readonly Dictionary<string, Function> _functions = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, Function> _functions = new(StringComparer.OrdinalIgnoreCase);
     public IScriptHost Host { get; } = host;
-    public Dictionary<string, Value> Globals { get; } = [with(StringComparer.OrdinalIgnoreCase)];
-    public Dictionary<string, int> UnknownCalls { get; } = [with(StringComparer.OrdinalIgnoreCase)];
+    public Dictionary<string, Value> Globals { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, int> UnknownCalls { get; } = new(StringComparer.OrdinalIgnoreCase);
     public List<string> Log { get; } = [];
     public int StepBudget = 2_000_000;
 
@@ -64,7 +64,7 @@ public sealed class Interpreter(IScriptHost host)
             _steps = 0;
             return Invoke(fn, args, 0);
         }
-        catch (ScriptError e)
+        catch (ScriptErrorException e)
         {
             Log.Add($"[{Host.GameTime:0.0}] {fn} : {e.Message}");
             return null;
@@ -74,16 +74,16 @@ public sealed class Interpreter(IScriptHost host)
     // ---------- exécution ----------
     private sealed class Frame
     {
-        public readonly Dictionary<string, (string type, Value v)> Vars = [with(StringComparer.OrdinalIgnoreCase)];
+        public readonly Dictionary<string, (string type, Value v)> Vars = new(StringComparer.OrdinalIgnoreCase);
     }
     public sealed class ReturnSignalException(Value v) : Exception { public Value V { get; } = v; }
 
     private Value Invoke(string name, Value[] args, int depth)
     {
         if (depth > 200)
-            throw new ScriptAbort("récursion trop profonde");
+            throw new ScriptAbortException("récursion trop profonde");
         if (!_functions.TryGetValue(name, out Function? f))
-            throw new ScriptError($"fonction de script inconnue « {name} »");
+            throw new ScriptErrorException($"fonction de script inconnue « {name} »");
         Frame fr = new();
         for (int i = 0; i < f.Params.Count; i++)
         {
@@ -110,7 +110,7 @@ public sealed class Interpreter(IScriptHost host)
     private void Tick()
     {
         if (++_steps > StepBudget)
-            throw new ScriptAbort("boucle trop longue (arrêtée)");
+            throw new ScriptAbortException("boucle trop longue (arrêtée)");
     }
 
     /// <summary>Fonction en cours d'exécution, pour situer les erreurs dans le journal.</summary>
@@ -124,11 +124,11 @@ public sealed class Interpreter(IScriptHost host)
         {
             Exec(x, fr, depth);
         }
-        catch (ScriptAbort)
+        catch (ScriptAbortException)
         {
             throw;
         }
-        catch (ScriptError e)
+        catch (ScriptErrorException e)
         {
             Log.Add($"[{Host.GameTime:0.0}] {_current} : {e.Message}");
         }
@@ -192,7 +192,7 @@ public sealed class Interpreter(IScriptHost host)
             case Var v:
                 if (fr.Vars.TryGetValue(v.Name, out (string type, Value v) slot))
                     return slot.v;
-                throw new ScriptError($"ligne {v.Line} : variable inconnue « {v.Name} »");
+                throw new ScriptErrorException($"ligne {v.Line} : variable inconnue « {v.Name} »");
             case Cast c: return Value.Convert(c.Type, Eval(c.E, fr, depth));
             case Unary u:
                 {
@@ -207,7 +207,7 @@ public sealed class Interpreter(IScriptHost host)
             case Assign a:
                 {
                     if (!fr.Vars.TryGetValue(a.Name, out (string type, Value v) cur))
-                        throw new ScriptError($"ligne {a.Line} : variable inconnue « {a.Name} »");
+                        throw new ScriptErrorException($"ligne {a.Line} : variable inconnue « {a.Name} »");
                     Value rhs = Eval(a.Value, fr, depth);
                     Value nv = a.Op == "=" ? rhs : Arith(a.Op[..1], cur.v, rhs);
                     nv = Value.Convert(cur.type, nv);
@@ -222,7 +222,7 @@ public sealed class Interpreter(IScriptHost host)
                 return Arith(b.Op, Eval(b.L, fr, depth), Eval(b.R, fr, depth));
             case Call c: return CallFn(c, fr, depth);
         }
-        throw new ScriptError("expression non gérée");
+        throw new ScriptErrorException("expression non gérée");
     }
 
     private static Value Arith(string op, Value l, Value r)
@@ -253,13 +253,13 @@ public sealed class Interpreter(IScriptHost host)
             case "<=": return Value.I(a <= b ? 1 : 0);
             case ">=": return Value.I(a >= b ? 1 : 0);
         }
-        throw new ScriptError("opérateur inconnu " + op);
+        throw new ScriptErrorException("opérateur inconnu " + op);
     }
 
     private Value CallFn(Call c, Frame fr, int depth)
     {
         Tick();
-        List<Arg> args = [with(c.Args.Count)];
+        List<Arg> args = new(c.Args.Count);
         foreach (Expr ae in c.Args)
         {
             Arg a = new() { Value = Eval(ae, fr, depth) };

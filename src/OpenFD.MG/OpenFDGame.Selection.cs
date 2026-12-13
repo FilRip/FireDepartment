@@ -18,7 +18,7 @@ namespace OpenFD.MG;
 //  - repère jaune (Focus_Instant.tga) à l'endroit d'un ordre, et voix « VOCAL_ACKNOWLEDGE » quand l'ordre est accepté.
 public sealed partial class OpenFDGame
 {
-    private readonly Dictionary<string, Texture2D?> _overlayTex = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, Texture2D?> _overlayTex = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<string, string>? _widgetFiles;
     private readonly List<(SN.Vector3 p, float t0)> _clickMarks = [];
     private float _uiClock;
@@ -117,7 +117,7 @@ public sealed partial class OpenFDGame
     {
         if (_widgetFiles == null)
         {
-            _widgetFiles = [with(StringComparer.OrdinalIgnoreCase)];
+            _widgetFiles = new(StringComparer.OrdinalIgnoreCase);
             string dir = CasePath.Combine(_files.DataDir, "Overlay");
             if (Directory.Exists(dir))
                 foreach (string ini in Directory.EnumerateFiles(dir, "*.ini", CasePath.NoCase).Where(f => Path.GetFileName(f).StartsWith("GameGraphicDB", StringComparison.OrdinalIgnoreCase)))
@@ -222,7 +222,7 @@ public sealed partial class OpenFDGame
         if (_map || _session == null)
             return;
         List<Unit> men = [.. _session.Units.Active.Where(u => !u.OnBoard)];
-        HashSet<HotPoint> shown = [with(men.Where(u => u.Target != null).Select(u => u.Target!))];
+        HashSet<HotPoint> shown = new(men.Where(u => u.Target != null).Select(u => u.Target!));
         foreach (HotPoint h in _session.Fire.HotPoints)
         {
             if (!h.IsBurning || shown.Contains(h))
@@ -479,7 +479,7 @@ public sealed partial class OpenFDGame
     // entrée sur l'image ; il ne suit pas la souris et s'efface quand elle quitte l'image
     private Unit? _tipUnit;
     private SN.Vector2 _tipAt;
-    private readonly Dictionary<string, string> _unitTypeNames = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, string> _unitTypeNames = new(StringComparer.OrdinalIgnoreCase);
 
     private void DrawUnitTypeTip(Unit? hovered)
     {

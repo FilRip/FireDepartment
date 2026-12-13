@@ -136,7 +136,7 @@ public sealed class GameFiles
         Dictionary<string, string>? all = _looseAll;
         if (all == null)
         {
-            all = [with(StringComparer.OrdinalIgnoreCase)];
+            all = new(StringComparer.OrdinalIgnoreCase);
             if (Directory.Exists(DataDir))
                 foreach (string f in Directory.EnumerateFiles(DataDir, "*", SearchOption.AllDirectories))
                     all.TryAdd(System.IO.Path.GetRelativePath(DataDir, f).Replace(System.IO.Path.DirectorySeparatorChar, '\\'), f);
@@ -150,7 +150,7 @@ public sealed class GameFiles
     // fichiers à part de chaque dossier (chemins relatifs à Data), lus une seule fois : les missions de Fire Department 1
     // converties en ajoutent des dizaines de milliers (Gfx\Textures\FD1_…, Gfx\Placeable\FD1_…), et les listes larges
     // (« Gfx\Textures\ », « Gfx\Mission\ ») revenaient plusieurs fois au début du chargement d'une mission. Vidé par Rescan.
-    private readonly Dictionary<string, string[]> _loose = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, string[]> _loose = new(StringComparer.OrdinalIgnoreCase);
 
     private string[] LooseFiles(string dir)
     {
@@ -169,7 +169,7 @@ public sealed class GameFiles
     public IEnumerable<string> List(string prefixRel)
     {
         prefixRel = Pak.Normalize(prefixRel);
-        HashSet<string> seen = [with(StringComparer.OrdinalIgnoreCase)];
+        HashSet<string> seen = new(StringComparer.OrdinalIgnoreCase);
         // fichiers posés à part dans Data (ajoutés par un patch du jeu : la mission Vegas, ses classes, ses équipes…)
         int cut = prefixRel.LastIndexOf('\\');
         string dirRel = cut >= 0 ? prefixRel[..cut] : "";

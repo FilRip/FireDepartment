@@ -42,7 +42,7 @@ public sealed class ExplosionSystem
     public static ExplosionSystem Load(Level level, GameFiles files, FireWorld fire, IReadOnlySet<uint>? watched = null, IReadOnlySet<uint>? objectives = null)
     {
         ExplosionSystem sys = new() { _files = files };
-        Dictionary<string, ClassFile> cache = [with(StringComparer.OrdinalIgnoreCase)];
+        Dictionary<string, ClassFile> cache = new(StringComparer.OrdinalIgnoreCase);
         foreach (LevelObject o in level.Objects.Where(o => o.Kind == EntityKind.Placeable && o.HasTransform))
         {
             ClassFile c;

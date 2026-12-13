@@ -1,3 +1,1 @@
-namespace OpenFD.Script;
-
-public sealed class ParseError(string message) : Exception(message);
+// Renommé en ParseErrorException.cs (le nom d'une exception finit par Exception). Ce fichier ne contient plus rien et peut être supprimé.

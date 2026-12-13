@@ -9,8 +9,8 @@ namespace OpenFD.Formats;
 /// </summary>
 public sealed class ClassFile
 {
-    private readonly Dictionary<string, Dictionary<string, string>> _values = [with(StringComparer.OrdinalIgnoreCase)];
-    private readonly Dictionary<string, Dictionary<string, string>> _types = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, Dictionary<string, string>> _values = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Dictionary<string, string>> _types = new(StringComparer.OrdinalIgnoreCase);
     public string Path { get; private set; } = "";
 
     public IEnumerable<string> Sections => _values.Keys;
@@ -35,7 +35,7 @@ public sealed class ClassFile
     /// <summary>Charge un fichier et ses inclusions. relPath est relatif à Data (ex. « Design\Hotpoint\ground_L.class »).</summary>
     public static ClassFile Load(GameFiles files, string relPath, Dictionary<string, ClassFile>? cache = null)
     {
-        cache ??= [with(StringComparer.OrdinalIgnoreCase)];
+        cache ??= new(StringComparer.OrdinalIgnoreCase);
         relPath = Pak.Normalize(relPath);
         if (cache.TryGetValue(relPath, out ClassFile? c))
             return c;
@@ -61,7 +61,7 @@ public sealed class ClassFile
     public static ClassFile Load(GameFiles files, string relPath, string text)
     {
         relPath = Pak.Normalize(relPath);
-        Dictionary<string, ClassFile> cache = [with(StringComparer.OrdinalIgnoreCase)];
+        Dictionary<string, ClassFile> cache = new(StringComparer.OrdinalIgnoreCase);
         ClassFile result = new() { Path = relPath };
         string dir = relPath.Contains('\\') ? relPath[..relPath.LastIndexOf('\\')] : "";
         ClassFile own = Parse(text, out List<string>? includes);
@@ -96,14 +96,14 @@ public sealed class ClassFile
         foreach ((string? sec, Dictionary<string, string>? kv) in other._values)
         {
             if (!_values.TryGetValue(sec, out Dictionary<string, string>? dst))
-                _values[sec] = dst = [with(StringComparer.OrdinalIgnoreCase)];
+                _values[sec] = dst = new(StringComparer.OrdinalIgnoreCase);
             foreach ((string? k, string? v) in kv)
                 dst[k] = v;
         }
         foreach ((string? sec, Dictionary<string, string>? kv) in other._types)
         {
             if (!_types.TryGetValue(sec, out Dictionary<string, string>? dst))
-                _types[sec] = dst = [with(StringComparer.OrdinalIgnoreCase)];
+                _types[sec] = dst = new(StringComparer.OrdinalIgnoreCase);
             foreach ((string? k, string? v) in kv)
                 dst[k] = v;
         }
@@ -142,7 +142,7 @@ public sealed class ClassFile
             if (target == cf._types)
                 key = key[..^5];
             if (!target.TryGetValue(section, out Dictionary<string, string>? s))
-                target[section] = s = [with(StringComparer.OrdinalIgnoreCase)];
+                target[section] = s = new(StringComparer.OrdinalIgnoreCase);
             s[key] = val;
         }
         return cf;

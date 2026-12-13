@@ -9,13 +9,13 @@ public static class EditorText
 {
     /// <summary>Langue choisie (« FRA », « ENG »…) : celle du jeu.</summary>
     public static string Language { get; set; } = "FRA";
-    private static readonly Dictionary<string, Dictionary<string, string>> Files = [with(StringComparer.OrdinalIgnoreCase)];
+    private static readonly Dictionary<string, Dictionary<string, string>> Files = new(StringComparer.OrdinalIgnoreCase);
 
     private static Dictionary<string, string> Section(string lang)
     {
         if (Files.TryGetValue(lang, out Dictionary<string, string>? d))
             return d;
-        d = [with(StringComparer.OrdinalIgnoreCase)];
+        d = new(StringComparer.OrdinalIgnoreCase);
         string dir = Path.Combine(AppContext.BaseDirectory, "languages");
         string? file = Directory.Exists(dir) ? Directory.EnumerateFiles(dir, "*.ini", CasePath.NoCase).FirstOrDefault(f => Path.GetFileNameWithoutExtension(f).Equals(lang, StringComparison.OrdinalIgnoreCase)) : null;
         bool inside = false;

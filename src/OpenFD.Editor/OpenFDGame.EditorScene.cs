@@ -18,9 +18,9 @@ public sealed partial class OpenFDGame
     private Level _edLevel = null!;
     private string _edMission = "";
     private bool _edAllFires;              // montrer aussi les foyers éteints au départ (touche F)
-    private readonly Dictionary<string, ClassFile?> _edClasses = [with(StringComparer.OrdinalIgnoreCase)];
-    private readonly Dictionary<string, (SN.Vector3 min, SN.Vector3 max)?> _edBoxes = [with(StringComparer.OrdinalIgnoreCase)];
-    private readonly Dictionary<string, bool> _edModelOk = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, ClassFile?> _edClasses = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (SN.Vector3 min, SN.Vector3 max)?> _edBoxes = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, bool> _edModelOk = new(StringComparer.OrdinalIgnoreCase);
     private BasicEffect? _edFx;
 
     // déplacement de l'objet choisi (bouton gauche glissé)
@@ -37,7 +37,7 @@ public sealed partial class OpenFDGame
     private float _edDragDz;
 
     // classes faites par l'éditeur, pas encore écrites (pompier aux outils choisis) : chemin dans Data → texte
-    private readonly Dictionary<string, string> _edNewClasses = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, string> _edNewClasses = new(StringComparer.OrdinalIgnoreCase);
 
     private ClassFile? EdClass(string classPath)
     {

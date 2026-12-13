@@ -1,4 +1,1 @@
-namespace OpenFD.Script;
-
-/// <summary>Erreur qui doit arrêter toute la fonction (boucle infinie, récursion) : on ne passe pas à la ligne suivante.</summary>
-public sealed class ScriptAbort(string message) : ScriptError(message);
+// Renommé en ScriptAbortException.cs (le nom d'une exception finit par Exception). Ce fichier ne contient plus rien et peut être supprimé.

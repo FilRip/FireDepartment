@@ -24,9 +24,9 @@ public sealed class EditorCatalog
     public static EditorCatalog Build(GameFiles files)
     {
         EditorCatalog cat = new();
-        Dictionary<string, ClassFile> cache = [with(StringComparer.OrdinalIgnoreCase)];
+        Dictionary<string, ClassFile> cache = new(StringComparer.OrdinalIgnoreCase);
         // modèles présents (Gfx\…\nom.sg), pour ne garder que les classes que l'on peut dessiner
-        HashSet<string> models = [with(StringComparer.OrdinalIgnoreCase)];
+        HashSet<string> models = new(StringComparer.OrdinalIgnoreCase);
         foreach (string p in files.List("Gfx\\"))
             if (p.EndsWith(".sg", StringComparison.OrdinalIgnoreCase))
                 models.Add(p["Gfx\\".Length..^3]);

@@ -49,7 +49,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     /// hors de la vue (ou hors de la carte d'ombres) ne sont pas dessinés.
     /// </summary>
     private readonly List<(MeshGpu mesh, List<(Matrix world, BoundingSphere bounds)> at)> _treeDraw = [];
-    private readonly Dictionary<string, Texture2D?> _texCache = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, Texture2D?> _texCache = new(StringComparer.OrdinalIgnoreCase);
     private SN.Vector3 _sceneMin, _sceneMax;
     private Texture2D? _gridTex;
     private float _gridW, _gridH;
@@ -77,7 +77,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     private readonly List<(string text, bool error)> _log = [];   // journal de débogage (touche D) ; les erreurs s'affichent en rouge
     private int _frame;
 
-    private readonly Dictionary<string, List<(MeshGpu mesh, SN.Matrix4x4 part)>> _unitModels = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, List<(MeshGpu mesh, SN.Matrix4x4 part)>> _unitModels = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<Unit> _sel = [];
     private int _unitLogSeen;
     private int _scriptLogSeen;
@@ -946,7 +946,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         if (_assets.ResolveTex(_mission, nm) != null && TexOf(nm) is { } n)
             _texNormal[tex] = n;
     }
-    private readonly Dictionary<string, TextureCube?> _cubeCache = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, TextureCube?> _cubeCache = new(StringComparer.OrdinalIgnoreCase);
 
     private TextureCube? CubeOf(string? path)
     {
@@ -1565,7 +1565,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
             // l'objet est souvent désigné par son nom (ENT_FindByName("port_Train")), directement ou par une variable
             // (SCR_SetVarS32("ID_Train", ENT_FindByName("port_Train")), puis ENT_SetPosition(SCR_GetVarS32("ID_Train"), …) :
             // le train de Port, la manche à air de Forest)
-            Dictionary<string, string> varNames = [with(StringComparer.OrdinalIgnoreCase)];
+            Dictionary<string, string> varNames = new(StringComparer.OrdinalIgnoreCase);
             foreach (string t in texts)
                 foreach (System.Text.RegularExpressions.Match vm in System.Text.RegularExpressions.Regex.Matches(t, @"SCR_SetVarS32\s*\(\s*""([^""]+)""\s*,\s*ENT_FindByName\s*\(\s*""([^""]+)""\s*\)\s*\)", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
                     varNames[vm.Groups[1].Value] = vm.Groups[2].Value;
@@ -2522,7 +2522,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         return _wreckModels[model] = l;
     }
 
-    private readonly Dictionary<string, List<(MeshGpu mesh, SN.Matrix4x4 part)>> _wreckModels = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, List<(MeshGpu mesh, SN.Matrix4x4 part)>> _wreckModels = new(StringComparer.OrdinalIgnoreCase);
 
     // noms des pièces des modèles (en majuscules), dans l'ordre de UnitModel : échelle et tourelle, pelle du bulldozer
     private readonly Dictionary<string, List<string>> _unitPartNames = [];
@@ -2648,7 +2648,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     // portail à découper (Fireworks, f_gates_01) : intact, les pièces sous le nœud « _e1 » (le portail fermé d'un seul
     // tenant) ; découpé, les battants sous « _e2 » suivent l'animation du modèle (ils s'ouvrent puis tombent) et restent
     // couchés au sol à la fin
-    private readonly Dictionary<string, CharacterRig?> _propRigs = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, CharacterRig?> _propRigs = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<uint, float> _fallStart = [];
     private void DrawExtricable(Opening o)
     {
@@ -3053,11 +3053,11 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     // au départ et à pleine intensité) et son opacité minimale. Les flammes remplissent toute l'étendue du foyer : celles des
     // foyers voisins se chevauchent et forment un seul tapis de feu. Chaque flamme est une image animée tournée vers la
     // caméra (comme les particules du jeu) : elle ne paraît plus plate quand la vue plonge.
-    private readonly Dictionary<string, List<VertexPositionColorTexture>> _fv = [with(StringComparer.OrdinalIgnoreCase)];
-    private readonly Dictionary<string, List<VertexPositionColorTexture>> _fvSoot = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, List<VertexPositionColorTexture>> _fv = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, List<VertexPositionColorTexture>> _fvSoot = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>Sommets des particules, flammes et jets, envoyés à la carte graphique à chaque image (StreamVertices.cs).</summary>
     private readonly StreamVertices<VertexPositionColorTexture> _partStream = new();
-    private readonly Dictionary<string, Texture2D?> _flameTex = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, Texture2D?> _flameTex = new(StringComparer.OrdinalIgnoreCase);
     private const int FlameCols = 4, FlameRows = 8;   // 32 images de 128 × 128 dans une texture de 512 × 1024
     private const string DefaultFlameModel = "fire_classic1";
     private const float FlameGlow = 0.1f;            // part de lumière ajoutée par chaque flamme (plus : les feux denses tournent au blanc)

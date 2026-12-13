@@ -186,8 +186,8 @@ abstract class LayerDecoderBase
 
     #endregion
 
-    List<float[]> _synBuf = [with(2)];
-    List<int> _bufOffset = [with(2)];
+    List<float[]> _synBuf = new(2);
+    List<int> _bufOffset = new(2);
 
     float[] _eq;
 

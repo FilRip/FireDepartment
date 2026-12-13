@@ -92,7 +92,7 @@ public sealed class MissionHost : IScriptHost
         _level = level;
         _fire = fire;
         _byId = level.Objects.ToDictionary(o => o.Id);
-        _byName = [with(StringComparer.OrdinalIgnoreCase)];
+        _byName = new(StringComparer.OrdinalIgnoreCase);
         foreach (LevelObject o in level.Objects)
             _byName.TryAdd(o.Name, o);
         // vent : sa direction est celle du repère (rotation autour de Z) ; sa force reste 1 (sans effet) tant que le
@@ -147,7 +147,7 @@ public sealed class MissionHost : IScriptHost
 
     private readonly Dictionary<long, List<long>> _groups = [];
     /// <summary>Noms des groupes créés par ENT_GroupCreate("nom"), retrouvés ensuite par ENT_FindByName (tutoriel : « group_soldat_8_1 »).</summary>
-    private readonly Dictionary<string, long> _groupNames = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, long> _groupNames = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>Entités d'un groupe du script (ENT_GroupCreate), ou l'entité elle-même.</summary>
     /// <summary>
     /// Groupe que le script modifie (ENT_GroupAddEntity, ENT_GroupRemEntity) : créé par lui, ou groupe du niveau copié à sa

@@ -19,7 +19,7 @@ public sealed partial class MissionConverter
     private sealed record CineShot(Vector3 Target, Vector3 Eye, float Duration, string? Text);
 
     /// <summary>Cinématiques lues dans le .ccs (nom FD1 → plans).</summary>
-    private readonly Dictionary<string, List<CineShot>> _cinematics = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, List<CineShot>> _cinematics = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Cinématiques coupées avant un texte, par mission (Entrepot, « PASSAGES » : la suite montre le chariot élévateur, que
@@ -94,7 +94,7 @@ public sealed partial class MissionConverter
         byte[] d = File.ReadAllBytes(ccs);
         // noms des cinématiques : les fonctions du script FD1 des cinématiques (« Banque_Cutscene.SCP » : void ARRIVEE()…) ;
         // les autres textes du .ccs sont des clés de textes (« CUT_VIP », « BAN_CUT_SEQUENCE2 »)
-        HashSet<string> names = [with(StringComparer.OrdinalIgnoreCase)];
+        HashSet<string> names = new(StringComparer.OrdinalIgnoreCase);
         foreach (string scp in Directory.EnumerateFiles(misDir, "*.scp", new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive })
                      .Where(f => Path.GetFileName(f).Contains("cutscene", StringComparison.OrdinalIgnoreCase)))
             foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(scp, Encoding.Latin1), @"^\s*void\s+(\w+)\s*\(", System.Text.RegularExpressions.RegexOptions.Multiline))

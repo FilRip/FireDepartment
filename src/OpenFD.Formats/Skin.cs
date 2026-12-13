@@ -61,8 +61,8 @@ public sealed class Skin
             return null;
         p += 4;
         s.Start = new int[n + 1];
-        List<int> bone = [with(n * 3)];
-        List<float> w = [with(n * 3)];
+        List<int> bone = new(n * 3);
+        List<float> w = new(n * 3);
         for (int v = 0; v < n; v++)
         {
             if (p + 4 > d.Length)

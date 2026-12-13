@@ -23,7 +23,7 @@ public static class ScriptCheck
     public static List<Problem> Check(IReadOnlyDictionary<string, string> scripts, string? commonDir = null)
     {
         List<Problem> res = [];
-        HashSet<string> functions = [with(StringComparer.OrdinalIgnoreCase)];
+        HashSet<string> functions = new(StringComparer.OrdinalIgnoreCase);
         // fonctions des scripts communs (Data\Script\_Common) : elles peuvent être appelées par la mission
         if (commonDir != null && Directory.Exists(commonDir))
             foreach (string f in Directory.EnumerateFiles(commonDir, "*.scp", CasePath.NoCase))
@@ -76,7 +76,7 @@ public static class ScriptCheck
     /// <summary>Tous les .scp d'un dossier.</summary>
     public static Dictionary<string, string> ReadFolder(string dir)
     {
-        Dictionary<string, string> d = [with(StringComparer.OrdinalIgnoreCase)];
+        Dictionary<string, string> d = new(StringComparer.OrdinalIgnoreCase);
         if (Directory.Exists(dir))
             foreach (string f in Directory.EnumerateFiles(dir, "*.scp", CasePath.NoCase).OrderBy(x => x, StringComparer.OrdinalIgnoreCase))
                 d[Path.GetFileName(f)] = File.ReadAllText(f, System.Text.Encoding.Latin1);

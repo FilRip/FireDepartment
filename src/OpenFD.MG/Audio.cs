@@ -11,7 +11,7 @@ public sealed class Audio : IDisposable
 {
     private readonly SoundDb _db;
     public SoundDb Db => _db;
-    private readonly Dictionary<string, Microsoft.Xna.Framework.Audio.SoundEffect?> _cache = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, Microsoft.Xna.Framework.Audio.SoundEffect?> _cache = new(StringComparer.OrdinalIgnoreCase);
     private sealed class Loop
     {
         public required Microsoft.Xna.Framework.Audio.SoundEffectInstance Inst;
@@ -33,7 +33,7 @@ public sealed class Audio : IDisposable
     private float GroupVolume(SoundDb.Entry e) => e.Group switch { "voice" => VoiceVolume, "music" => MusicVolume, _ => EffectsVolume };
     public bool Enabled { get; private set; }
     /// <summary>Sons enregistrés trop bas dans le jeu (on ne les entend pas sous la vidéo) : remontés à NormalizePeak au chargement.</summary>
-    private static readonly HashSet<string> Louder = [with(StringComparer.OrdinalIgnoreCase), "UI_BRIEFING_TEXT_DISPLAY"];
+    private static readonly HashSet<string> Louder = new(StringComparer.OrdinalIgnoreCase) { "UI_BRIEFING_TEXT_DISPLAY" };
     private const float NormalizePeak = 0.7f;
     /// <summary>
     /// Sons joués en même temps, au plus : MonoGame en permet 32 sur Android (256 ailleurs) et refuse les suivants par

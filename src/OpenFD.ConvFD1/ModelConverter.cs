@@ -16,10 +16,10 @@ public sealed class ModelConverter(Fd1Data fd1, string mission)
     private const int MaxVertices = 65000;
 
     /// <summary>Textures utilisées (nom de texture dans le moteur → chemin de l'image FD1) ; couleurs unies (nom → ARGB).</summary>
-    public Dictionary<string, string> Textures { get; } = [with(StringComparer.OrdinalIgnoreCase)];
-    public Dictionary<string, uint> Colors { get; } = [with(StringComparer.OrdinalIgnoreCase)];
+    public Dictionary<string, string> Textures { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, uint> Colors { get; } = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>Textures à rendre opaques (transparence douce que le moteur ne sait pas mélanger).</summary>
-    public HashSet<string> Opaque { get; } = [with(StringComparer.OrdinalIgnoreCase)];
+    public HashSet<string> Opaque { get; } = new(StringComparer.OrdinalIgnoreCase);
     public List<string> Report { get; } = [];
 
     private readonly Fd1Data _fd1 = fd1;
@@ -286,7 +286,7 @@ public sealed class ModelConverter(Fd1Data fd1, string mission)
     public const float MissionTile = 1000f;
 
     // texture → nom dans le moteur (null : texture d'ombre à effacer)
-    private readonly Dictionary<string, string?> _texName = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, string?> _texName = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Matériau du moteur pour un matériau FD1 : « fd1_&lt;texture&gt; », ou une couleur unie « fd1c_RRGGBB ».

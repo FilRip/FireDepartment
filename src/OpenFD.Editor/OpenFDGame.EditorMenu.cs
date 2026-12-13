@@ -289,8 +289,8 @@ public sealed partial class OpenFDGame
         foreach (EditorObject e in _edObjects.Where(o => o.Position != o.Source.Position || o.Euler != o.Source.Rotation))
             EdUpdate(e, LevelEdit.WithTransform(e.Source, e.Position, e.Euler));
         // classes propres à l'éditeur : masques de toit (une par taille), pompiers aux outils choisis
-        Dictionary<string, string> classes = [with(StringComparer.OrdinalIgnoreCase)];
-        Dictionary<string, byte[]> files = [with(StringComparer.OrdinalIgnoreCase)];
+        Dictionary<string, string> classes = new(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, byte[]> files = new(StringComparer.OrdinalIgnoreCase);
         foreach (EditorObject e in _edObjects)
         {
             string rel = EditorCatalog.ClassFileOf(e.Source.ClassPath);
@@ -314,7 +314,7 @@ public sealed partial class OpenFDGame
         // casernes changées dans la fenêtre « Casernes et renforts » (Design\Firestation\openfd_<mission>_<n>.cfg)
         EdStationFiles(classes);
         // textures des objets posés (pour les recopier si elles viennent d'une autre mission)
-        HashSet<string> textures = [with(StringComparer.OrdinalIgnoreCase)];
+        HashSet<string> textures = new(StringComparer.OrdinalIgnoreCase);
         foreach (string model in _edObjects.Where(o => o.Model != null && o.Added).Select(o => o.Model!).Distinct(StringComparer.OrdinalIgnoreCase))
         {
             try

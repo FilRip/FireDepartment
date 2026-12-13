@@ -14,7 +14,7 @@ public sealed partial class OpenFDGame
     private sealed class CharAnim
     {
         public CharacterRig? Rig;
-        public Dictionary<string, string> Tags = [with(StringComparer.OrdinalIgnoreCase)];
+        public Dictionary<string, string> Tags = new(StringComparer.OrdinalIgnoreCase);
         public string Tag = "";
         public float Time;
         public SN.Vector3 LastPos;
@@ -101,9 +101,9 @@ public sealed partial class OpenFDGame
         return (H(x0, y0) * (1 - tx) + H(x0 + 1, y0) * tx) * (1 - ty) + (H(x0, y0 + 1) * (1 - tx) + H(x0 + 1, y0 + 1) * tx) * ty;
     }
 
-    private readonly Dictionary<string, MeshGpu?> _partMeshes = [with(StringComparer.OrdinalIgnoreCase)];
-    private readonly Dictionary<string, CharacterRig?> _rigs = [with(StringComparer.OrdinalIgnoreCase)];
-    private readonly Dictionary<string, AnimClip?> _clips = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, MeshGpu?> _partMeshes = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, CharacterRig?> _rigs = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, AnimClip?> _clips = new(StringComparer.OrdinalIgnoreCase);
     private float _lastAnimTime = -1;
     private static readonly System.Text.RegularExpressions.Regex ToolRx = new("canon|_axe$|scie|launchfire|bio_detec|grappin|pistolet|NOSHAD", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
@@ -363,7 +363,7 @@ public sealed partial class OpenFDGame
     /// <summary>Hauteur (cm, repère de la pièce) au-dessus de laquelle un morceau du canon fait partie du tube du jet.</summary>
     private const float CanonBarrelHeight = 22f;
 
-    private readonly Dictionary<string, MeshGpu?> _canonCarried = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, MeshGpu?> _canonCarried = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Canon (CH_P_canon) tel qu'il est porté en marchant : le maillage sans les morceaux du tube du jet. Les morceaux sont
@@ -413,7 +413,7 @@ public sealed partial class OpenFDGame
         if (barrel.Count == 0 || barrel.Count == heights.Count)
             return null;
         // triangles gardés, groupe par groupe (mêmes textures)
-        List<uint> kept = [with(idx.Length)];
+        List<uint> kept = new(idx.Length);
         MeshGpu? res = null;
         List<(int start, int count, SceneAssets.Group gr)> groups = [];
         foreach (SceneAssets.Group gr in asset.Groups)
@@ -441,7 +441,7 @@ public sealed partial class OpenFDGame
     // ---- sons des animations : le jeu range sous le nom de l'animation le bruit qui l'accompagne (cc_lift_body →
     // CC_LIFT_BODY, sc_break_door → SC_BREAK_DOOR, sc_extricate_loop → SC_EXTRICATE_LOOP…). Son en boucle dans la base
     // (LOOP = 1) : entretenu tant que l'animation joue ; sinon joué une fois quand elle commence (variantes _02 … _06 au hasard)
-    private readonly Dictionary<string, (string label, bool loop)?> _animSounds = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, (string label, bool loop)?> _animSounds = new(StringComparer.OrdinalIgnoreCase);
 
     private void AnimSound(CharAnim a, string file, bool started, SN.Vector3 position)
     {
@@ -463,7 +463,7 @@ public sealed partial class OpenFDGame
 
     // ---- mouvement fluide : la simulation avance par pas de 0,1 s ; entre deux pas, on dessine les personnages et les
     // véhicules entre leur position du pas précédent et celle du pas actuel (sinon un camion « saute » de 1 m à chaque pas)
-    private readonly Dictionary<object, (SN.Vector3 p, float h)> _prevPose = [with(ReferenceEqualityComparer.Instance)];
+    private readonly Dictionary<object, (SN.Vector3 p, float h)> _prevPose = new(ReferenceEqualityComparer.Instance);
 
     private void SnapshotPoses()
     {
@@ -486,7 +486,7 @@ public sealed partial class OpenFDGame
 
     // orientation affichée des personnages : tourne en douceur vers celle de la simulation (les chemins suivent les cases
     // de la grille et font des zigzags qui feraient pivoter le personnage d'un coup)
-    private readonly Dictionary<object, float> _shownHeading = [with(ReferenceEqualityComparer.Instance)];
+    private readonly Dictionary<object, float> _shownHeading = new(ReferenceEqualityComparer.Instance);
     private float SmoothHeading(object o, float h, float dt)
     {
         if (!_shownHeading.TryGetValue(o, out float cur) || dt <= 0)

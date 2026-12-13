@@ -12,7 +12,6 @@ namespace OpenFD.MG;
 public sealed class VideoScreen : IDisposable
 {
     private readonly VideoDecoder _dec;
-    private readonly GraphicsDevice _gd;
     private readonly byte[] _rgba, _next;
     private readonly short[] _audio;
     private readonly DynamicSoundEffectInstance? _snd;
@@ -28,7 +27,6 @@ public sealed class VideoScreen : IDisposable
 
     private VideoScreen(GraphicsDevice gd, VideoDecoder dec, bool loop, float volume)
     {
-        _gd = gd;
         _dec = dec;
         Loop = loop;
         _rgba = new byte[dec.Width * dec.Height * 4];

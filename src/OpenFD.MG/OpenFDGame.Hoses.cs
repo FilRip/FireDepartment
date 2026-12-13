@@ -156,7 +156,7 @@ public sealed partial class OpenFDGame
         foreach (Hose h in um.Hoses)
         {
             SN.Vector3 outlet = UnitManager.HoseSource(h);
-            List<SN.Vector3> line = [with(h.Points.Count + 8), outlet];
+            List<SN.Vector3> line = new(h.Points.Count + 8) { outlet };
             // du raccord jusqu'au premier point posé : au sol (le camion a pu rouler)
             if (h.Points.Count > 0)
                 line.AddRange(GroundLine(OnGround(outlet), Lift(h.Points[0])));
@@ -246,7 +246,7 @@ public sealed partial class OpenFDGame
     /// la sortie de l'eau), dessus, centre de son arrière (là où le tuyau entre : moyenne des sommets des 3 derniers cm),
     /// et creux le plus bas sous cet arrière (pour qu'elle ne s'enfonce pas dans le sol). Null : pas de lance dans ce modèle.
     /// </summary>
-    private readonly Dictionary<string, (CharacterRig.Part part, SN.Vector3 axis, SN.Vector3 up, SN.Vector3 tail, float below)?> _nozzleShapes = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, (CharacterRig.Part part, SN.Vector3 axis, SN.Vector3 up, SN.Vector3 tail, float below)?> _nozzleShapes = new(StringComparer.OrdinalIgnoreCase);
 
     private (CharacterRig.Part part, SN.Vector3 axis, SN.Vector3 up, SN.Vector3 tail, float below)? NozzleShape(Unit u, CharAnim a)
     {
@@ -261,7 +261,7 @@ public sealed partial class OpenFDGame
         try { pos = _assets.LoadMesh(_mission, part.Mesh, "gfx").Mesh.Positions; } catch { return null; }
         if (pos.Length < 3)
             return null;
-        List<SN.Vector3> verts = [with(pos.Length / 3)];
+        List<SN.Vector3> verts = new(pos.Length / 3);
         for (int i = 0; i + 2 < pos.Length; i += 3)
             verts.Add(new SN.Vector3(pos[i], pos[i + 1], pos[i + 2]));
         SN.Vector3 lo = new(float.MaxValue), hi = new(float.MinValue);
@@ -360,7 +360,7 @@ public sealed partial class OpenFDGame
     }
 
     /// <summary>Bas de la bouteille (pièce rigide, repère de la pièce) : centre des sommets les plus bas (3 cm) en pose de repos. Null : pièce illisible.</summary>
-    private readonly Dictionary<string, SN.Vector3?> _bottleBottoms = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, SN.Vector3?> _bottleBottoms = new(StringComparer.OrdinalIgnoreCase);
 
     private SN.Vector3? BottleBottom(CharacterRig rig, CharacterRig.Part part)
     {
@@ -372,7 +372,7 @@ public sealed partial class OpenFDGame
         if (pos.Length < 3)
             return null;
         SN.Matrix4x4 rest = rig.Pose(null, 0)[part.Node];
-        List<(SN.Vector3 local, float z)> verts = [with(pos.Length / 3)];
+        List<(SN.Vector3 local, float z)> verts = new(pos.Length / 3);
         for (int i = 0; i + 2 < pos.Length; i += 3)
         {
             SN.Vector3 v = new(pos[i], pos[i + 1], pos[i + 2]);
@@ -530,7 +530,7 @@ public sealed partial class OpenFDGame
         List<SN.Vector3> cur = pts;
         for (int p = 0; p < passes && cur.Count > 2; p++)
         {
-            List<SN.Vector3> next = [with(cur.Count * 2), cur[0]];
+            List<SN.Vector3> next = new(cur.Count * 2) { cur[0] };
             for (int i = 0; i < cur.Count - 1; i++)
             {
                 next.Add(SN.Vector3.Lerp(cur[i], cur[i + 1], 0.25f));

@@ -27,7 +27,7 @@ public sealed partial class OpenFDGame
     private (int row, int unit)? _edStAgentTest;              // essai : liste des agents ouverte pour cette unité
 
     /// <summary>Casernes écrites par l'éditeur pour la mission : nom du fichier → texte (écrites à la sauvegarde).</summary>
-    private readonly Dictionary<string, string> _edStationCfgs = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, string> _edStationCfgs = new(StringComparer.OrdinalIgnoreCase);
 
     // unités proposées : classes sans nationalité (le jeu prend celle de la mission : Veh_P_pumper → Veh_P_pumper_gb)
     private List<string>? _edStChoices;

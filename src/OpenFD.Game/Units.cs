@@ -18,11 +18,11 @@ public sealed partial class UnitManager
     public List<string> Log { get; } = [];
     private readonly Session _s;
     private readonly GameFiles _files;
-    private readonly Dictionary<string, ClassFile> _cache = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, ClassFile> _cache = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<(float eta, string cfg, int spawn)> _pending = [];
     private int _nextId = 0x40000000;   // loin des numéros des objets de la carte (5 000 000…), que les scripts manipulent aussi
     private readonly HashSet<HotPoint> _reported = [];
-    private readonly Dictionary<string, Vector2> _waypoints = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, Vector2> _waypoints = new(StringComparer.OrdinalIgnoreCase);
 
     // vitesses : les classes donnent des km/h pour les piétons et des m/s pour les véhicules ; 1 unité = 1 cm
     // pompiers : RunSpeed 10 → 450 unités/s, accordé à l'animation de course (foulée mesurée : 500 à 550 unités/s)
@@ -687,7 +687,7 @@ public sealed partial class UnitManager
 
     // véhicules garés (camions, ambulance) : obstacles mobiles, recalculés quand un véhicule s'arrête ou repart
     private string _vehSignature = "";
-    private readonly Dictionary<string, (Vector2 min, Vector2 max)?> _vehBoxes = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, (Vector2 min, Vector2 max)?> _vehBoxes = new(StringComparer.OrdinalIgnoreCase);
     private const float VehicleMargin = 40f;
 
     private (Vector2 min, Vector2 max)? ModelBox(string path)

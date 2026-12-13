@@ -8,7 +8,7 @@ namespace OpenFD.Game;
 /// </summary>
 public sealed class Localization
 {
-    private readonly Dictionary<string, string> _texts = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, string> _texts = new(StringComparer.OrdinalIgnoreCase);
     public string Language { get; private set; } = "ENG";
     public int Count => _texts.Count;
 

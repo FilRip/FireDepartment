@@ -85,7 +85,7 @@ public sealed class ScriptEditorGame : Microsoft.Xna.Framework.Game
     private static readonly SN.Vector4 Accent = new(1f, 0.48f, 0.18f, 1);
     private static readonly SN.Vector4 Hover = new(0.28f, 0.28f, 0.33f, 1);
     private static readonly SN.Vector4 Red = new(0.95f, 0.25f, 0.2f, 1);
-    private static readonly HashSet<string> Keywords = [with(StringComparer.OrdinalIgnoreCase), "if", "else", "while", "for", "return", "void", "int", "float", "string", "s32", "f32", "bool"];
+    private static readonly HashSet<string> Keywords = new(StringComparer.OrdinalIgnoreCase) { "if", "else", "while", "for", "return", "void", "int", "float", "string", "s32", "f32", "bool" };
     private static readonly HashSet<string> Known = ScriptCommands.All.Select(c => c[..c.IndexOf('(')]).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     /// <param name="language">Langue des textes (« FRA », « ENG »…).</param>

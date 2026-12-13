@@ -68,10 +68,10 @@ public sealed partial class MissionConverter
     private static readonly string[] VillaCars = ["VoitureDeLuxe1", "VoitureDeLuxe2", "VoitureDeLuxe3", "VoitureDeLuxe4", "VoitureDeLuxe5"];
 
     /// <summary>Toits FD1 de la Villa enlevés par le script (nom de l'instance → nœuds « …_ROOF » du décor).</summary>
-    private readonly Dictionary<string, List<string>> _roofNodes = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, List<string>> _roofNodes = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Modèles convertis à l'avance pour les unités posées à part (nom FD1 de l'instance → modèle, maillages).</summary>
-    private readonly Dictionary<string, (string model, List<Fd3Mesh> meshes)> _unitModels = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, (string model, List<Fd3Mesh> meshes)> _unitModels = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Surfaces FD1 sous le sol, montées juste au-dessus (sinon le sol du moteur les couvre), par mission : modèle, matériau,

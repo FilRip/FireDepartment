@@ -57,7 +57,7 @@ public sealed partial class MissionConverter
                 .FirstOrDefault(d => Path.GetFileName(d).Equals(fd1.dir, StringComparison.OrdinalIgnoreCase));
             if (source == null)
                 continue;
-            Dictionary<string, string> texts = [with(StringComparer.OrdinalIgnoreCase)];
+            Dictionary<string, string> texts = new(StringComparer.OrdinalIgnoreCase);
             foreach (string file in new[] { $"Warnings{Mission}", $"{Mission}_CutScenes", $"{Mission}_Intro" }.Concat(misFiles).Distinct(StringComparer.OrdinalIgnoreCase))
                 foreach ((string key, string text) in ReadFd1Texts(source, file, fd1.ext))
                     texts[key] = text;
@@ -115,7 +115,7 @@ public sealed partial class MissionConverter
         foreach (string raw in File.ReadLines(mis, Encoding.Latin1))
         {
             string line = raw.Split("//")[0].Trim();
-            string[] parts = line.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
+            string[] parts = line.Split(new char[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
             if (parts.Length < 2)
                 continue;
             string tag = parts[0].ToUpperInvariant();
