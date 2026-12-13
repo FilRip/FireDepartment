@@ -14,6 +14,8 @@ namespace OpenFD.Multiplayer;
 /// Error (relais → créateur ou joueur) : code, salle.
 /// Data (dans les deux sens) : salle, numéro du joueur (0 : le créateur, vu du joueur), puis le paquet du jeu.
 /// Leave (joueur → relais) : salle, numéro. Close (créateur → relais) : salle, jeton.
+/// PeerKey (relais → créateur, à chaque Join) : salle, numéro du joueur, clé de son adresse Internet (8 octets :
+/// une empreinte, le créateur ne voit pas l'adresse) ; elle sert à bloquer un joueur qui se trompe de mot de passe.
 /// </para>
 /// </summary>
 public static class RelayProtocol
@@ -21,7 +23,7 @@ public static class RelayProtocol
     /// <summary>Port UDP du relais par défaut.</summary>
     public const int Port = 28000;
 
-    public const byte Register = 1, Registered = 2, ListQuery = 3, List = 4, Join = 5, Joined = 6, Error = 7, Data = 8, Leave = 9, Close = 10;
+    public const byte Register = 1, Registered = 2, ListQuery = 3, List = 4, Join = 5, Joined = 6, Error = 7, Data = 8, Leave = 9, Close = 10, PeerKey = 11;
 
     /// <summary>Codes d'erreur (Error).</summary>
     public const byte ErrRoomGone = 1, ErrRoomFull = 2, ErrTooManyRooms = 3, ErrInfoTooLarge = 4;

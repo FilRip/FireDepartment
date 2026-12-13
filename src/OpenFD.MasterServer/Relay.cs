@@ -21,6 +21,8 @@ public sealed class Relay : IDisposable
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private volatile bool _stop;
     private long _forwarded, _dropped;
+    /// <summary>Sel des clés d'adresse (PeerKey) : tiré au démarrage, il ne quitte jamais le relais.</summary>
+    private readonly byte[] _salt = RandomNumberGenerator.GetBytes(16);
 
     public Relay(RelayOptions opt)
     {
@@ -249,11 +251,28 @@ public sealed class Relay : IDisposable
             Log($"Partie {id} : joueur {peer.Id} ({from}) entré");
         }
         peer.LastSeen = now;
+        // le créateur apprend d'abord la clé de l'adresse du joueur, puis le joueur peut parler
+        Send(room.Host, RelayProtocol.Build(RelayProtocol.PeerKey, w =>
+        {
+            w.Write(id);
+            w.Write(peer.Id);
+            w.Write(KeyOf(from.Address));
+        }));
         Send(from, RelayProtocol.Build(RelayProtocol.Joined, w =>
         {
             w.Write(id);
             w.Write(peer.Id);
         }));
+    }
+
+    /// <summary>Clé d'une adresse Internet : empreinte salée (la même adresse donne la même clé tant que le relais tourne).</summary>
+    private ulong KeyOf(IPAddress address)
+    {
+        byte[] ip = address.GetAddressBytes();
+        byte[] data = new byte[_salt.Length + ip.Length];
+        _salt.CopyTo(data, 0);
+        ip.CopyTo(data, _salt.Length);
+        return BitConverter.ToUInt64(SHA256.HashData(data), 0);
     }
 
     /// <summary>Paquet du jeu : du créateur vers un joueur, ou d'un joueur vers le créateur (le numéro dit lequel).</summary>

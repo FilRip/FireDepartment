@@ -37,6 +37,8 @@ public sealed class NetTransport : IDisposable
     private bool _relayHost;
     private uint _room, _token, _peer;
     private double _relayNext;
+    /// <summary>Créateur : clé de l'adresse Internet de chaque joueur de la salle (PeerKey).</summary>
+    private readonly Dictionary<uint, ulong> _peerKeys = [];
 
     /// <summary>Relais : partie inscrite (créateur) ou entrée dans la salle (joueur).</summary>
     public bool RelayReady { get; private set; }
@@ -113,6 +115,9 @@ public sealed class NetTransport : IDisposable
 
     public static bool IsVirtual(IPEndPoint ep) => ep.Port == 1 && ep.Address.AddressFamily == AddressFamily.InterNetwork && ep.Address.GetAddressBytes()[0] == 240;
 
+    /// <summary>Créateur sur le relais : clé de l'adresse Internet du joueur à cette adresse virtuelle ; null : inconnue.</summary>
+    public ulong? RelayKeyOf(IPEndPoint ep) => IsVirtual(ep) && _peerKeys.TryGetValue(PeerOf(ep), out ulong k) ? k : null;
+
     private static uint PeerOf(IPEndPoint ep)
     {
         byte[] b = ep.Address.GetAddressBytes();
@@ -153,6 +158,12 @@ public sealed class NetTransport : IDisposable
                         RelayReady = true;
                         RelayError = 0;
                         break;
+                    case RelayProtocol.PeerKey when _relayHost && r.ReadUInt32() == _room:
+                        {
+                            uint peer = r.ReadUInt32();
+                            _peerKeys[peer] = r.ReadUInt64();
+                            break;
+                        }
                     case RelayProtocol.Joined when !_relayHost && r.ReadUInt32() == _room:
                         _peer = r.ReadUInt32();
                         RelayReady = true;

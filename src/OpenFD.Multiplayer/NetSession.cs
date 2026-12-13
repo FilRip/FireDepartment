@@ -37,6 +37,11 @@ public sealed class NetSession : IDisposable
     public string Build { get; private set; } = "";
     /// <summary>Serveur : mot de passe de la partie privée (vide : partie publique).</summary>
     private string _password = "";
+    /// <summary>
+    /// Serveur : mots de passe faux de suite, par joueur (son adresse IP, ou sa clé donnée par le relais, et son
+    /// identifiant de jeu) ; à NetProtocol.MaxPasswordTries, il est bloqué pour cette partie.
+    /// </summary>
+    private readonly Dictionary<string, int> _wrongPasswords = [];
     public bool Private => _password.Length > 0;
     /// <summary>La partie passe par le relais (créateur inscrit dessus, ou joueur entré par lui).</summary>
     public bool UsesRelay { get; private set; }
@@ -103,24 +108,25 @@ public sealed class NetSession : IDisposable
     }
 
     /// <summary>Rejoint un serveur (« adresse » ou « adresse:port »). La réponse arrive par l'événement Joined, ou Lost.</summary>
-    public static NetSession Join(string address, string name, string build, string password = "")
+    /// <remarks>clientId : identifiant de ce jeu (le même à chaque fois), pour qu'un serveur privé puisse le bloquer.</remarks>
+    public static NetSession Join(string address, string name, string build, string password = "", string clientId = "")
     {
         IPEndPoint ep = Resolve(address);
         NetSession s = new(false, name, 0) { State = NetState.Connecting, ServerEndPoint = ep, Build = build };
-        s.SayHello(ep, password);
+        s.SayHello(ep, password, clientId);
         return s;
     }
 
     /// <summary>Rejoint la partie room du relais (onglet Internet). La réponse arrive par l'événement Joined, ou Lost.</summary>
-    public static NetSession JoinRelay(IPEndPoint relay, uint room, string name, string build, string password = "")
+    public static NetSession JoinRelay(IPEndPoint relay, uint room, string name, string build, string password = "", string clientId = "")
     {
         NetSession s = new(false, name, 0) { State = NetState.Connecting, Build = build, UsesRelay = true };
         s._net.JoinOnRelay(relay, room);
-        s.SayHello(NetTransport.Virtual(0), password);
+        s.SayHello(NetTransport.Virtual(0), password, clientId);
         return s;
     }
 
-    private void SayHello(IPEndPoint server, string password)
+    private void SayHello(IPEndPoint server, string password, string clientId)
     {
         _server = _net.Connect(server);
         _connectStart = _net.Now;
@@ -130,6 +136,7 @@ public sealed class NetSession : IDisposable
             w.Write(MyName);
             w.Write(Build);
             w.Write(password);
+            w.Write(clientId);
         }));
     }
 
@@ -233,16 +240,15 @@ public sealed class NetSession : IDisposable
                     }
                     // même build du jeu, et le mot de passe d'une partie privée (« clé|valeur » : texte à compléter)
                     string build = r.ReadString(), password = r.ReadString();
+                    // identifiant du jeu du joueur (absent avant la build 428)
+                    string clientId = r.BaseStream.Position < r.BaseStream.Length ? r.ReadString() : "";
                     if (build != Build)
                     {
                         Refuse(from, "&NetWrongBuild|" + Build);
                         return;
                     }
-                    if (password != _password)
-                    {
-                        Refuse(from, password.Length == 0 ? "&NetPasswordNeeded" : "&NetPasswordWrong");
+                    if (!CheckPassword(from, password, clientId))
                         return;
-                    }
                     if (State != NetState.Lobby)
                     {
                         Refuse(from, "Partie déjà commencée");
@@ -300,6 +306,64 @@ public sealed class NetSession : IDisposable
                     break;
                 }
         }
+    }
+
+    /// <summary>
+    /// Mot de passe d'une partie privée : faux, le joueur est refusé ; MaxPasswordTries fois de suite, il est bloqué pour
+    /// cette partie (même avec le bon). Juste : ses erreurs sont oubliées.
+    /// </summary>
+    private bool CheckPassword(Connection from, string password, string clientId)
+    {
+        if (!Private)
+            return true;
+        List<string> keys = PlayerKeys(from, clientId);
+        if (keys.Any(k => WrongTries(k) >= NetProtocol.MaxPasswordTries))
+        {
+            Refuse(from, "&NetPasswordBlocked");
+            return false;
+        }
+        if (password == _password)
+        {
+            foreach (string k in keys)
+                _wrongPasswords.Remove(k);
+            return true;
+        }
+        if (password.Length == 0)
+        {
+            Refuse(from, "&NetPasswordNeeded");
+            return false;
+        }
+        foreach (string k in keys)
+            _wrongPasswords[k] = WrongTries(k) + 1;
+        int left = NetProtocol.MaxPasswordTries - keys.Max(WrongTries);
+        if (left <= 0)
+        {
+            Console.WriteLine("Réseau : joueur bloqué (mot de passe faux " + NetProtocol.MaxPasswordTries + " fois)");
+            Refuse(from, "&NetPasswordBlocked");
+        }
+        else
+            Refuse(from, "&NetPasswordWrong|" + left);
+        return false;
+    }
+
+    private int WrongTries(string key) => _wrongPasswords.TryGetValue(key, out int n) ? n : 0;
+
+    /// <summary>
+    /// Ce qui reconnaît un joueur d'une fois sur l'autre : son adresse IP (directe), ou la clé de son adresse donnée par
+    /// le relais (sinon son adresse virtuelle), et l'identifiant de son jeu.
+    /// </summary>
+    private List<string> PlayerKeys(Connection from, string clientId)
+    {
+        List<string> keys = [];
+        if (!NetTransport.IsVirtual(from.EndPoint))
+            keys.Add("ip:" + from.EndPoint.Address);
+        else if (_net.RelayKeyOf(from.EndPoint) is ulong k)
+            keys.Add("relay:" + k.ToString("x16"));
+        else
+            keys.Add("peer:" + from.EndPoint);
+        if (clientId.Length > 0)
+            keys.Add("id:" + clientId);
+        return keys;
     }
 
     private void Refuse(Connection c, string why)

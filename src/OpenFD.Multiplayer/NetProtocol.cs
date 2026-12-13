@@ -14,4 +14,9 @@ public static class NetProtocol
     public const int InputDelay = 3;
     /// <summary>Contrôle de synchronisation : empreinte de l'état de la partie tous les HashEvery pas.</summary>
     public const int HashEvery = 50;
+    /// <summary>
+    /// Partie privée : après MaxPasswordTries mots de passe faux de suite, le joueur ne peut plus rejoindre cette partie
+    /// (tant qu'elle reste ouverte).
+    /// </summary>
+    public const int MaxPasswordTries = 3;
 }

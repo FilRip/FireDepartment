@@ -10,6 +10,10 @@ ouvrir de port chez les joueurs (téléphones en 4G/5G compris) :
 Le relais ne calcule rien et ne lit pas le contenu des paquets : il n'a besoin d'**aucun fichier du jeu**. Le mot de
 passe d'une partie privée est vérifié par le créateur, pas par le relais.
 
+Après 3 mots de passe faux de suite, le créateur bloque le joueur pour sa partie. Pour le reconnaître, le relais lui
+donne une empreinte de l'adresse Internet du joueur (jamais l'adresse elle-même) : il faut un relais de la build 428
+ou plus récente (avec un relais plus ancien, le blocage ne tient qu'à l'identifiant du jeu du joueur).
+
 Il ne passe que les ordres des joueurs : quelques centaines d'octets par seconde et par joueur. Une petite machine
 suffit (1 processeur, 512 Mo de mémoire).
 

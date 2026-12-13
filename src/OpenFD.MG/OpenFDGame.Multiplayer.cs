@@ -50,6 +50,34 @@ public sealed partial class OpenFDGame
     private string? _passError;
     /// <summary>Dernière partie rejointe (adresse IP, ou salle du relais) : on y revient avec le mot de passe tapé.</summary>
     private (string? address, uint room) _lastJoin;
+    /// <summary>Parties privées où l'on s'est trompé de mot de passe trop de fois (JoinKey) : on n'essaie plus d'y entrer.</summary>
+    private readonly HashSet<string> _blockedJoins = [];
+
+    /// <summary>Clé d'une partie à rejoindre : salle du relais, ou adresse IP.</summary>
+    private static string JoinKey(string? address, uint room) => room != 0 ? "relay:" + room : "ip:" + address;
+
+    /// <summary>On s'est trompé trop de fois de mot de passe sur cette partie : rien n'est tenté, le message le dit.</summary>
+    private bool JoinBlocked(string? address, uint room)
+    {
+        if (!_blockedJoins.Contains(JoinKey(address, room)))
+            return false;
+        _netNote = O("NetPasswordBlocked");
+        return true;
+    }
+
+    /// <summary>Identifiant de ce jeu en multijoueur : tiré au premier besoin, puis gardé dans les options.</summary>
+    private string NetId
+    {
+        get
+        {
+            if (string.IsNullOrEmpty(_settings.NetId))
+            {
+                _settings.NetId = Guid.NewGuid().ToString("N");
+                _settings.Save();
+            }
+            return _settings.NetId;
+        }
+    }
     private bool _serverRegistered;                                           // ce serveur s'est inscrit sur la liste (une fois)
 
     private string PlayerName
@@ -307,6 +335,9 @@ public sealed partial class OpenFDGame
                     OpenMenu();
                     _screen = 6;
                     _netNote = why;
+                    // trop d'erreurs de mot de passe : cette partie n'est plus essayée
+                    if (parts[0] == "&NetPasswordBlocked")
+                        _blockedJoins.Add(JoinKey(_lastJoin.address, _lastJoin.room));
                     // partie privée : le mot de passe est demandé (de nouveau s'il était faux), et la partie rejointe avec lui
                     if (parts[0] is "&NetPasswordNeeded" or "&NetPasswordWrong")
                     {
@@ -582,11 +613,13 @@ public sealed partial class OpenFDGame
     /// <summary>Rejoint une partie par son adresse IP (onglets LAN et IP, « Rejoindre IP ») ; password : partie privée.</summary>
     private void JoinServer(string address, string password = "")
     {
+        if (JoinBlocked(address, 0))
+            return;
         _net?.Dispose();
         _lastJoin = (address, 0);
         try
         {
-            _net = NetSession.Join(address, PlayerName, BuildNumber, password);
+            _net = NetSession.Join(address, PlayerName, BuildNumber, password, NetId);
             _netNote = "Connexion à " + address + "…";
         }
         catch (Exception ex)
@@ -599,6 +632,8 @@ public sealed partial class OpenFDGame
     /// <summary>Rejoint la partie room du relais (onglet Internet) ; password : partie privée.</summary>
     private void JoinRelayRoom(uint room, string password = "")
     {
+        if (JoinBlocked(null, room))
+            return;
         _net?.Dispose();
         _net = null;
         _lastJoin = (null, room);
@@ -607,7 +642,7 @@ public sealed partial class OpenFDGame
             _netNote = note ?? O("NetRelayUnset");
             return;
         }
-        _net = NetSession.JoinRelay(relay, room, PlayerName, BuildNumber, password);
+        _net = NetSession.JoinRelay(relay, room, PlayerName, BuildNumber, password, NetId);
         _netNote = O("NetRelayJoining");
     }
 
@@ -623,6 +658,8 @@ public sealed partial class OpenFDGame
             return;
         }
         _lastJoin = (s.RoomId != 0 ? null : s.Address, s.RoomId);
+        if (JoinBlocked(_lastJoin.address, _lastJoin.room))
+            return;
         if (s.Private)
         {
             OpenPassDialog(null);

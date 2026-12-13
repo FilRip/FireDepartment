@@ -39,6 +39,7 @@ public sealed class Settings
     public string Language { get; set; } = "";      // vide : celle des voix installées ; sinon FRA, ENG…
     public string Nationality { get; set; } = "";   // vide : celle de la mission ; sinon us, fr, gb, gr, ua, lp (« Special Unit »)
     public string PlayerName { get; set; } = "";    // pseudo en multijoueur
+    public string NetId { get; set; } = "";         // identifiant de ce jeu en multijoueur (tiré une fois) : un serveur privé peut le bloquer
     /// <summary>Relais par défaut des parties sur Internet (OpenFD.MasterServer).</summary>
     public const string DefaultMasterServer = "filrip.coolbytes.fr:28000";
     public string MasterServer { get; set; } = DefaultMasterServer;  // relais des parties sur Internet (« hôte » ou « hôte:port ») ; vide : celui par défaut ; « - » : aucun
