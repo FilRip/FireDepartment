@@ -36,10 +36,20 @@ public sealed partial class OpenFDGame
     private double _lastHashStep = -1;
     private int _netLastProgress;
 
-    /// <summary>Serveurs de la liste Internet qui ont répondu sur le port UDP du jeu (voir ServerDirectory).</summary>
+    /// <summary>Serveurs de l'onglet choisi (réseau local, page des adresses IP, ou relais : voir ServerDirectory).</summary>
     private readonly List<ServerInfo> _serverList = [];
     private Task<(List<ServerInfo> servers, string? error)>? _serverTask;   // liste en cours de lecture
+    private int _serverTaskTab;                                               // onglet de la liste en cours de lecture
     private bool _serverListFailed;                                           // la page de la liste n'a pas pu être lue
+
+    // ---- créer une partie (case « Privé » et mot de passe), rejoindre une partie privée (mot de passe) ----
+    private bool _createDialog, _createPrivate;
+    private string _createPass = "";
+    private bool _passDialog;
+    private string _passText = "";
+    private string? _passError;
+    /// <summary>Dernière partie rejointe (adresse IP, ou salle du relais) : on y revient avec le mot de passe tapé.</summary>
+    private (string? address, uint room) _lastJoin;
     private bool _serverRegistered;                                           // ce serveur s'est inscrit sur la liste (une fois)
 
     private string PlayerName
@@ -280,7 +290,11 @@ public sealed partial class OpenFDGame
                 break;
             case NetEventKind.Lost:
                 {
-                    string why = e.Text.StartsWith('&') ? L(e.Text, e.Text.TrimStart('&')) : e.Text;
+                    // « &clé|valeur » : texte traduit, complété (build du serveur, puis le nôtre)
+                    string[] parts = e.Text.Split('|', 2);
+                    string why = parts[0].StartsWith('&') ? L(parts[0], parts[0].TrimStart('&')) : parts[0];
+                    if (parts.Length > 1)
+                        why = string.Format(why, parts[1], BuildNumber);
                     if (_netGame)
                         EndNetGame();
                     _briefWaiting = false;
@@ -293,6 +307,12 @@ public sealed partial class OpenFDGame
                     OpenMenu();
                     _screen = 6;
                     _netNote = why;
+                    // partie privée : le mot de passe est demandé (de nouveau s'il était faux), et la partie rejointe avec lui
+                    if (parts[0] is "&NetPasswordNeeded" or "&NetPasswordWrong")
+                    {
+                        _netNote = null;
+                        OpenPassDialog(parts[0] == "&NetPasswordWrong" ? why : null);
+                    }
                     break;
                 }
         }
@@ -404,20 +424,46 @@ public sealed partial class OpenFDGame
     {
         _screen = 6;
         _ipDialog = false;
+        _createDialog = false;
+        _passDialog = false;
         _textFocus = 0;
         _netNote = null;
         RefreshServers();
     }
 
-    /// <summary>Redemande la liste des serveurs (page web, puis chaque adresse interrogée sur le port UDP du jeu).</summary>
+    /// <summary>Onglet de la liste : 0 LAN, 1 IP (page web), 2 Internet (relais).</summary>
+    private int NetTab => Math.Clamp(_settings.NetTab, 0, 2);
+
+    private bool RelayUnset => string.IsNullOrWhiteSpace(_settings.MasterServer);
+
+    /// <summary>Change d'onglet et relit sa liste.</summary>
+    private void SetNetTab(int tab)
+    {
+        if (tab == NetTab && _serverTask != null)
+            return;
+        _settings.NetTab = tab;
+        _settings.Save();
+        RefreshServers();
+    }
+
+    /// <summary>
+    /// Redemande la liste de l'onglet : réseau local (diffusion), page web des adresses IP (chacune interrogée sur le port
+    /// UDP du jeu), ou relais. Une lecture d'un autre onglet encore en cours est oubliée.
+    /// </summary>
     private void RefreshServers()
     {
-        if (_serverTask is { IsCompleted: false })
+        if (_serverTask is { IsCompleted: false } && _serverTaskTab == NetTab)
             return;
         _serverList.Clear();
         _serverIndex = -1;
         _serverListFailed = false;
-        _serverTask = ServerDirectory.ListAsync();
+        _serverTaskTab = NetTab;
+        _serverTask = NetTab switch
+        {
+            0 => ServerDirectory.LanListAsync(),
+            1 => ServerDirectory.IpListAsync(),
+            _ => RelayUnset ? Task.FromResult((new List<ServerInfo>(), (string?)null)) : ServerDirectory.RelayListAsync(_settings.MasterServer),
+        };
     }
 
     /// <summary>Liste arrivée : les serveurs qui ont répondu ; page illisible : noté dans le journal (son texte).</summary>
@@ -426,6 +472,8 @@ public sealed partial class OpenFDGame
         if (_serverTask is not { IsCompleted: true } t)
             return;
         _serverTask = null;
+        if (_serverTaskTab != NetTab)
+            return;   // liste d'un onglet quitté
         if (t.IsFaulted)
         {
             _serverListFailed = true;
@@ -477,11 +525,39 @@ public sealed partial class OpenFDGame
         return [.. list.Where(d => _files.List("Gfx\\Mission\\" + d + "\\").Any()).Distinct(StringComparer.OrdinalIgnoreCase)];
     }
 
-    private void HostServer()
+    /// <summary>
+    /// Adresse du relais (réglage MasterServer), cherchée au plus 3 s ; null : pas de relais réglé, ou introuvable
+    /// (note : la raison).
+    /// </summary>
+    private System.Net.IPEndPoint? RelayEndPoint(out string? note)
     {
+        note = null;
+        if (RelayUnset)
+            return null;
         try
         {
-            _net = NetSession.Host(PlayerName);
+            Task<System.Net.IPEndPoint> t = Task.Run(() => NetSession.Resolve(_settings.MasterServer, RelayProtocol.Port));
+            if (t.Wait(3000))
+                return t.Result;
+            note = O("NetRelayError");
+        }
+        catch (Exception ex)
+        {
+            note = O("NetRelayError") + " (" + ex.GetBaseException().Message + ")";
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Crée la partie : port UDP du jeu ouvert (réseau local, adresse IP) et, si un relais est réglé, inscrite dessus
+    /// (Internet). password : partie privée (vide : publique).
+    /// </summary>
+    private void HostServer(string password = "")
+    {
+        System.Net.IPEndPoint? relay = RelayEndPoint(out string? relayNote);
+        try
+        {
+            _net = NetSession.Host(PlayerName, BuildNumber, password, relay);
         }
         catch (Exception ex)
         {
@@ -498,16 +574,18 @@ public sealed partial class OpenFDGame
         _wanIp = "…";
         _wanTask = NetAddresses.WanAsync();
         _serverRegistered = false;
-        _netNote = null;
+        _netNote = relayNote;
         _screen = 7;
     }
 
-    private void JoinServer(string address)
+    /// <summary>Rejoint une partie par son adresse IP (onglets LAN et IP, « Rejoindre IP ») ; password : partie privée.</summary>
+    private void JoinServer(string address, string password = "")
     {
         _net?.Dispose();
+        _lastJoin = (address, 0);
         try
         {
-            _net = NetSession.Join(address, PlayerName);
+            _net = NetSession.Join(address, PlayerName, BuildNumber, password);
             _netNote = "Connexion à " + address + "…";
         }
         catch (Exception ex)
@@ -515,6 +593,82 @@ public sealed partial class OpenFDGame
             _net = null;
             _netNote = "Adresse invalide : " + ex.Message;
         }
+    }
+
+    /// <summary>Rejoint la partie room du relais (onglet Internet) ; password : partie privée.</summary>
+    private void JoinRelayRoom(uint room, string password = "")
+    {
+        _net?.Dispose();
+        _net = null;
+        _lastJoin = (null, room);
+        if (RelayEndPoint(out string? note) is not { } relay)
+        {
+            _netNote = note ?? O("NetRelayUnset");
+            return;
+        }
+        _net = NetSession.JoinRelay(relay, room, PlayerName, BuildNumber, password);
+        _netNote = O("NetRelayJoining");
+    }
+
+    /// <summary>
+    /// « Rejoindre » sur une partie de la liste : refusé si son build n'est pas le nôtre ; partie privée : son mot de passe
+    /// est demandé d'abord.
+    /// </summary>
+    private void JoinListed(ServerInfo s)
+    {
+        if (s.Build != BuildNumber)
+        {
+            _netNote = string.Format(O("NetWrongBuild"), s.Build, BuildNumber);
+            return;
+        }
+        _lastJoin = (s.RoomId != 0 ? null : s.Address, s.RoomId);
+        if (s.Private)
+        {
+            OpenPassDialog(null);
+            return;
+        }
+        if (s.RoomId != 0)
+            JoinRelayRoom(s.RoomId);
+        else
+            JoinServer(s.Address);
+    }
+
+    /// <summary>Fenêtre du mot de passe d'une partie privée (error : « mot de passe incorrect », ou rien).</summary>
+    private void OpenPassDialog(string? error)
+    {
+        _passDialog = true;
+        _passError = error;
+        _passText = "";
+        _ipDialog = false;
+        _textFocus = 4;
+        if (_padActive)
+            PadOpenKeyboard();
+    }
+
+    /// <summary>Rejoint la dernière partie choisie avec le mot de passe tapé.</summary>
+    private void PassJoin()
+    {
+        if (_passText.Length == 0)
+            return;
+        _passDialog = false;
+        _textFocus = 0;
+        if (_lastJoin.room != 0)
+            JoinRelayRoom(_lastJoin.room, _passText);
+        else if (_lastJoin.address != null)
+            JoinServer(_lastJoin.address, _passText);
+    }
+
+    /// <summary>« Créer » dans sa fenêtre : partie publique, ou privée avec son mot de passe (il en faut un).</summary>
+    private void CreateFromDialog()
+    {
+        if (_createPrivate && _createPass.Trim().Length == 0)
+        {
+            _netNote = O("NetPasswordEmpty");
+            return;
+        }
+        _createDialog = false;
+        _textFocus = 0;
+        HostServer(_createPrivate ? _createPass.Trim() : "");
     }
 
     private void LeaveNetwork()
@@ -525,11 +679,19 @@ public sealed partial class OpenFDGame
     }
 
     // ---- saisie de texte (pseudo, adresse IP) ----
+    // champ choisi (_textFocus) : 1 pseudo, 2 adresse IP, 3 mot de passe de la partie créée, 4 mot de passe pour rejoindre
     private bool NetText(char ch)
     {
         if (!_menu || _textFocus == 0)
             return false;
-        string t = _textFocus == 1 ? _settings.PlayerName : _ipText;
+        int field = _textFocus;
+        string t = field switch
+        {
+            1 => _settings.PlayerName,
+            2 => _ipText,
+            3 => _createPass,
+            _ => _passText,
+        };
         if (ch == '\b')
         {
             if (t.Length > 0)
@@ -537,16 +699,22 @@ public sealed partial class OpenFDGame
         }
         else if (ch == '\r' || ch == '\n' || ch == '\t')
         {
-            if (_textFocus == 2 && ch != '\t' && _ipText.Trim().Length > 0)
-                JoinServer(_ipText);
             _textFocus = 0;
+            if (field == 2 && ch != '\t' && _ipText.Trim().Length > 0)
+                JoinServer(_ipText);
+            if (field == 4 && ch != '\t')
+                PassJoin();
         }
-        else if (!char.IsControl(ch) && t.Length < (_textFocus == 1 ? 20 : 60))
+        else if (!char.IsControl(ch) && t.Length < (field == 2 ? 60 : 20))
             t += ch;
-        if (_textFocus == 1)
+        if (field == 1)
             PlayerName = t;
-        else if (_textFocus == 2)
+        else if (field == 2)
             _ipText = t;
+        else if (field == 3)
+            _createPass = t;
+        else
+            _passText = t;
         return true;
     }
 
@@ -675,8 +843,41 @@ public sealed partial class OpenFDGame
 
     // ------------------------------------------------------------------ écran 6 : pseudo, liste des serveurs
     private (float x, float y, float w, float h) NameField() => (_fbW / 2f - 80 * _scale, NetMargin + 70 * _scale, 360 * _scale, BtnH);
-    private (float x, float y, float w, float h) ServerListRect() => (NetMargin * 2, NetMargin + 70 * _scale + BtnH + 30 * _scale, _fbW - NetMargin * 4, _fbH - (NetMargin + 70 * _scale + BtnH + 30 * _scale) - NetMargin * 2 - BtnH * 2);
+    // liste des serveurs, sous ses onglets (LAN, IP, Internet : boutons alignés à gauche, juste au-dessus)
+    private float ListTop => NetMargin + 70 * _scale + BtnH + 30 * _scale + BtnH + 8 * _scale;
+    private (float x, float y, float w, float h) ServerListRect() => (NetMargin * 2, ListTop, _fbW - NetMargin * 4, _fbH - ListTop - NetMargin * 2 - BtnH * 2);
+    private (float x, float y, float w, float h) NetTabRect(int i) => (NetMargin * 2 + i * (150 * _scale + 8 * _scale), ListTop - BtnH - 8 * _scale, 150 * _scale, BtnH);
+    private string NetTabName(int i) => i switch
+    {
+        0 => O("NetTabLan"),
+        1 => O("NetTabIp"),
+        _ => O("NetTabInternet"),
+    };
     private (float x, float y, float w, float h) IpDialog() => (_fbW / 2f - 260 * _scale, _fbH / 2f - 90 * _scale, 520 * _scale, 180 * _scale);
+    // fenêtres « Créer une partie » (case Privé, mot de passe) et « Partie privée » (mot de passe pour rejoindre)
+    private (float x, float y, float w, float h) CreateDialog() => (_fbW / 2f - 280 * _scale, _fbH / 2f - 130 * _scale, 560 * _scale, 260 * _scale);
+    private (float x, float y, float w, float h) CreatePrivateBox()
+    {
+        (float dx, float dy, float _, float _) = CreateDialog();
+        float s = _ui.LineHeight + 8 * _scale;
+        return (dx + 20 * _scale, dy + 64 * _scale, s, s);
+    }
+    private (float x, float y, float w, float h) CreatePassField()
+    {
+        (float dx, float dy, float dw, float _) = CreateDialog();
+        return (dx + 20 * _scale, dy + 64 * _scale + 2 * _ui.LineHeight + 36 * _scale, dw - 40 * _scale, BtnH);
+    }
+    private (float x, float y, float w, float h) DialogButton(bool ok)
+    {
+        (float dx, float dy, float dw, float dh) = _createDialog ? CreateDialog() : PassDialog();
+        return ok ? (dx + dw - 20 * _scale - 180 * _scale, dy + dh - 20 * _scale - BtnH, 180 * _scale, BtnH) : (dx + 20 * _scale, dy + dh - 20 * _scale - BtnH, 180 * _scale, BtnH);
+    }
+    private (float x, float y, float w, float h) PassDialog() => (_fbW / 2f - 260 * _scale, _fbH / 2f - 120 * _scale, 520 * _scale, 240 * _scale);
+    private (float x, float y, float w, float h) PassField()
+    {
+        (float dx, float dy, float dw, float _) = PassDialog();
+        return (dx + 20 * _scale, dy + 72 * _scale + 2 * _ui.LineHeight, dw - 40 * _scale, BtnH);
+    }
 
     // ---- Android : le pseudo et l'adresse IP se tapent avec le clavier du système (pas de clavier physique) ----
     private (int field, string text)? _askedText;   // texte tapé, pris en compte à l'image suivante (fil du jeu)
@@ -687,8 +888,19 @@ public sealed partial class OpenFDGame
         if (_askingText)
             return;
         _askingText = true;
-        string title = field == 1 ? L("&Alias", "Pseudo") : L("&IPAddress", "Adresse IP :");
-        string current = field == 1 ? _settings.PlayerName : _ipText;
+        string title = field switch
+        {
+            1 => L("&Alias", "Pseudo"),
+            2 => L("&IPAddress", "Adresse IP :"),
+            _ => O("NetPassword"),
+        };
+        string current = field switch
+        {
+            1 => _settings.PlayerName,
+            2 => _ipText,
+            3 => _createPass,
+            _ => _passText,
+        };
         KeyboardInput.Show(title, "", current).ContinueWith(t =>
         {
             if (t.Status == TaskStatus.RanToCompletion && t.Result != null)
@@ -705,6 +917,14 @@ public sealed partial class OpenFDGame
         string t = a.text.Trim();
         if (a.field == 1)
             PlayerName = t.Length > 20 ? t[..20] : t;
+        else if (a.field == 3)
+            _createPass = t.Length > 20 ? t[..20] : t;
+        else if (a.field == 4)
+        {
+            _passText = t.Length > 20 ? t[..20] : t;
+            if (_passDialog && _passText.Length > 0)
+                PassJoin();
+        }
         else
         {
             _ipText = t;
@@ -717,6 +937,51 @@ public sealed partial class OpenFDGame
     {
         float bw = 210 * _scale;
         AskedTextArrived();
+        if (_createDialog)
+        {
+            if (MenuBack(k, m) || Clicked(m, DialogButton(false)))
+            {
+                _createDialog = false;
+                _textFocus = 0;
+                _netNote = null;
+                return;
+            }
+            (float bx, float by, float bs, float _) = CreatePrivateBox();
+            string privLabel = O("NetPrivate");
+            if (Clicked(m, (bx, by, bs + 14 * _scale + _ui.Measure(privLabel), bs)) || Pressed(k, Keys.N))
+            {
+                _createPrivate = !_createPrivate;
+                if (!_createPrivate && _textFocus == 3)
+                    _textFocus = 0;
+            }
+            if (_createPrivate && Clicked(m, CreatePassField()))
+            {
+                _textFocus = 3;
+                if (AppPlatform.Mobile)
+                    AskText(3);
+            }
+            if (Clicked(m, DialogButton(true)) || (_textFocus == 0 && Pressed(k, Keys.Enter)))
+                CreateFromDialog();
+            return;
+        }
+        if (_passDialog)
+        {
+            if (MenuBack(k, m) || Clicked(m, DialogButton(false)))
+            {
+                _passDialog = false;
+                _textFocus = 0;
+                return;
+            }
+            if (Clicked(m, PassField()))
+            {
+                _textFocus = 4;
+                if (AppPlatform.Mobile)
+                    AskText(4);
+            }
+            if (Clicked(m, DialogButton(true)))
+                PassJoin();
+            return;
+        }
         if (_ipDialog)
         {
             (float dx, float dy, float dw, float dh) = IpDialog();
@@ -756,6 +1021,9 @@ public sealed partial class OpenFDGame
                 AskText(1);
             }
         }
+        for (int t = 0; t < 3; t++)
+            if (Clicked(m, NetTabRect(t)))
+                SetNetTab(t);
         (float lx, float ly, float lw, float lh) = ServerListRect();
         float rowH = _ui.LineHeight + 12 * _scale;
         for (int i = 0; i < _serverList.Count; i++)
@@ -774,11 +1042,20 @@ public sealed partial class OpenFDGame
         }
         // partie déjà en cours : on ne la rejoint plus (le salon est fermé)
         if (Clicked(m, BottomRight(1, bw)) && _serverIndex >= 0 && _serverIndex < _serverList.Count && !_serverList[_serverIndex].Playing)
-            JoinServer(_serverList[_serverIndex].Address);
+            JoinListed(_serverList[_serverIndex]);
         if (Clicked(m, BottomRight(0, bw)))
-            HostServer();
+            OpenCreateDialog();
         if (Clicked(m, BottomRight(3, bw)) && _serverTask == null)
             RefreshServers();
+    }
+
+    /// <summary>« Créer » : fenêtre de la partie (case « Privé » et son mot de passe), le dernier choix gardé.</summary>
+    private void OpenCreateDialog()
+    {
+        _createDialog = true;
+        _ipDialog = false;
+        _textFocus = 0;
+        _netNote = null;
     }
 
     private void RenderNetHome()
@@ -789,23 +1066,28 @@ public sealed partial class OpenFDGame
         string alias = L("&Alias", "Pseudo") + " :";
         _ui.Text(fx - _ui.Measure(alias) - 14 * _scale, fy + (fh - _ui.LineHeight) / 2, alias, new SN.Vector4(0.9f, 0.9f, 0.9f, 1));
         TextField((fx, fy, fw, fh), _textFocus == 1 ? _settings.PlayerName : PlayerName, _textFocus == 1);
+        // onglets : réseau local, adresses IP (page web), Internet (relais) ; celui choisi en orange
+        for (int t = 0; t < 3; t++)
+            Button(NetTabRect(t), NetTabName(t), true, t == NetTab);
         // liste des serveurs
         (float lx, float ly, float lw, float lh) = ServerListRect();
         _ui.Rect(lx, ly, lw, lh, new SN.Vector4(0.06f, 0.06f, 0.08f, 0.88f));
         float rowH = _ui.LineHeight + 12 * _scale;
         SN.Vector4 head = new(0.6f, 0.6f, 0.62f, 1), txt = new(0.93f, 0.92f, 0.9f, 1);
-        // colonnes : partie, mission, état (salon ouvert ou partie en cours), joueurs, ping
-        float[] cols = [0, 0.36f, 0.62f, 0.8f, 0.9f];
-        string[] heads = [L("&GameDesc", "Partie"), L("&MissionName", "Mission"), L("&ServerState", "État"), L("&NumPlayers", "Joueurs"), L("&Ping", "Ping")];
-        for (int c = 0; c < 5; c++)
+        // colonnes : partie, mission, état (salon ouvert ou partie en cours), joueurs, privée, build, ping
+        float[] cols = [0, 0.31f, 0.55f, 0.7f, 0.78f, 0.86f, 0.93f];
+        string[] heads = [L("&GameDesc", "Partie"), L("&MissionName", "Mission"), L("&ServerState", "État"), L("&NumPlayers", "Joueurs"), O("NetPrivate"), "Build", L("&Ping", "Ping")];
+        for (int c = 0; c < cols.Length; c++)
             _ui.Text(lx + 14 * _scale + cols[c] * lw, ly + 6 * _scale, heads[c], head);
         _ui.Rect(lx, ly + rowH, lw, MathF.Max(1, _scale), new SN.Vector4(1, 1, 1, 0.15f));
         ServerListArrived();
         if (_serverList.Count == 0)
         {
-            // au milieu de la liste : recherche en cours, erreur (page illisible), ou aucun serveur en ligne
+            // au milieu de la liste : recherche en cours, erreur (page ou relais illisible), relais non réglé, ou aucun serveur
             string none = _serverTask != null ? L("&ServerSearching", "Recherche des serveurs…")
-                : _serverListFailed ? L("&ServerListError", "ERREUR : Impossible d'obtenir la liste des serveurs")
+                : _serverListFailed ? (NetTab == 2 ? O("NetRelayError") : L("&ServerListError", "ERREUR : Impossible d'obtenir la liste des serveurs"))
+                : NetTab == 0 ? O("NetLanNone")
+                : NetTab == 2 ? (RelayUnset ? O("NetRelayUnset") : O("NetInternetNone"))
                 : L("&ServerNone", "Aucun serveur en ligne : utilisez « Rejoindre IP ».");
             SN.Vector4 col = _serverListFailed && _serverTask == null ? new SN.Vector4(1f, 0.35f, 0.3f, 1) : head;
             _ui.Text(lx + (lw - _ui.Measure(none)) / 2, ly + lh / 2 - _ui.LineHeight / 2, none, col);
@@ -817,11 +1099,12 @@ public sealed partial class OpenFDGame
                 _ui.Rect(lx, y, lw, rowH, new SN.Vector4(0.85f, 0.35f, 0.1f, 0.5f));
             ServerInfo s = _serverList[i];
             string state = s.Playing ? L("&ServerPlaying", "Partie en cours") : L("&ServerLobby", "Salon ouvert");
-            string[] cells = [s.Name + "  (" + s.Address + ")" + (s.Lan ? "  (LAN)" : ""), MissionTitle(s.Mission), state, s.Players.ToString(), s.Ping + " ms"];
-            // état : vert salon ouvert, orange partie en cours
+            string[] cells = [s.RoomId != 0 ? s.Name : s.Name + "  (" + s.Address + ")", MissionTitle(s.Mission), state, s.Players.ToString(), s.Private ? O("NetYes") : O("NetNo"), s.Build, s.Ping + " ms"];
+            // état : vert salon ouvert, orange partie en cours ; build : rouge s'il n'est pas le nôtre (on ne peut pas la rejoindre)
             SN.Vector4 stateCol = s.Playing ? new SN.Vector4(1f, 0.6f, 0.25f, 1) : new SN.Vector4(0.45f, 0.9f, 0.45f, 1);
-            for (int c = 0; c < 5; c++)
-                _ui.Text(lx + 14 * _scale + cols[c] * lw, y + 6 * _scale, cells[c], c == 2 ? stateCol : txt);
+            SN.Vector4 buildCol = s.Build == BuildNumber ? txt : new SN.Vector4(1f, 0.4f, 0.35f, 1);
+            for (int c = 0; c < cols.Length; c++)
+                _ui.Text(lx + 14 * _scale + cols[c] * lw, y + 6 * _scale, cells[c], c == 2 ? stateCol : c == 5 ? buildCol : txt);
         }
         // liste Internet illisible mais serveurs du réseau local trouvés : l'erreur en bas de la liste
         if (_serverList.Count > 0 && _serverListFailed && _serverTask == null)
@@ -846,12 +1129,62 @@ public sealed partial class OpenFDGame
             Button((dx + 20 * _scale, dy + dh - 20 * _scale - BtnH, 180 * _scale, BtnH), L(strBack, "Retour"));
             Button((dx + dw - 20 * _scale - 180 * _scale, dy + dh - 20 * _scale - BtnH, 180 * _scale, BtnH), L("&Join", "Rejoindre"), _ipText.Trim().Length > 0 && _net == null, true);
         }
+        if (_createDialog)
+            RenderCreateDialog(txt, head);
+        if (_passDialog)
+            RenderPassDialog(txt);
         // manette : Start pour changer le pseudo, et le clavier visuel quand il est ouvert
-        if (_padActive && !_padKbd && !_ipDialog)
+        if (_padActive && !_padKbd && !_ipDialog && !_createDialog && !_passDialog)
             _ui.Text(fx + fw + 14 * _scale, fy + (fh - _ui.LineHeight) / 2, Hud("PadNameHint"), new SN.Vector4(0.65f, 0.65f, 0.68f, 1));
         DrawPadKeyboard();
         NetNote();
         _ui.End();
+    }
+
+    private void DialogFrame((float x, float y, float w, float h) d)
+    {
+        _ui.Rect(0, 0, _fbW, _fbH, new SN.Vector4(0, 0, 0, 0.5f));
+        _ui.Rect(d.x, d.y, d.w, d.h, new SN.Vector4(0.09f, 0.09f, 0.11f, 0.98f));
+        _ui.Frame(d.x, d.y, d.w, d.h, new SN.Vector4(1f, 0.48f, 0.18f, 1), MathF.Max(1, 2 * _scale));
+    }
+
+    /// <summary>Fenêtre « Créer une partie » : case « Privé », et le mot de passe (actif si la case est cochée).</summary>
+    private void RenderCreateDialog(SN.Vector4 txt, SN.Vector4 muted)
+    {
+        (float dx, float dy, float dw, float dh) = CreateDialog();
+        DialogFrame((dx, dy, dw, dh));
+        _ui.Text(dx + 20 * _scale, dy + 18 * _scale, O("NetCreateTitle"), new SN.Vector4(1f, 0.48f, 0.18f, 1));
+        (float bx, float by, float bs, float _) = CreatePrivateBox();
+        CheckBox(bx, by, bs, _createPrivate);
+        _ui.Text(bx + bs + 14 * _scale, by + (bs - _ui.LineHeight) / 2, O("NetPrivate"), txt);
+        (float fx, float fy, float fw, float fh) = CreatePassField();
+        _ui.Text(fx, fy - _ui.LineHeight - 4 * _scale, O("NetPassword"), _createPrivate ? txt : muted);
+        if (_createPrivate)
+            TextField((fx, fy, fw, fh), _createPass, _textFocus == 3);
+        else
+            _ui.Rect(fx, fy, fw, fh, new SN.Vector4(0.04f, 0.04f, 0.05f, 0.5f));
+        if (_padActive && !_padKbd)
+        {
+            string hint = O("NetCreatePadHelp");
+            _ui.Text(dx + (dw - _ui.Measure(hint)) / 2, fy + fh + 8 * _scale, hint, muted);
+        }
+        Button(DialogButton(false), L(strBack, "Retour"));
+        Button(DialogButton(true), L("&Create", "Créer"), !_createPrivate || _createPass.Trim().Length > 0, true);
+    }
+
+    /// <summary>Fenêtre « Partie privée » : le mot de passe (caché par des étoiles) pour rejoindre.</summary>
+    private void RenderPassDialog(SN.Vector4 txt)
+    {
+        (float dx, float dy, float dw, float dh) = PassDialog();
+        DialogFrame((dx, dy, dw, dh));
+        _ui.Text(dx + 20 * _scale, dy + 18 * _scale, O("NetPrivateTitle"), new SN.Vector4(1f, 0.48f, 0.18f, 1));
+        if (_passError != null)
+            _ui.Text(dx + 20 * _scale, dy + 18 * _scale + _ui.LineHeight + 6 * _scale, _passError, new SN.Vector4(1f, 0.35f, 0.3f, 1));
+        (float fx, float fy, float fw, float fh) = PassField();
+        _ui.Text(fx, fy - _ui.LineHeight - 4 * _scale, O("NetPassword"), txt);
+        TextField((fx, fy, fw, fh), new string('*', _passText.Length), _textFocus == 4);
+        Button(DialogButton(false), L(strBack, "Retour"));
+        Button(DialogButton(true), L("&Join", "Rejoindre"), _passText.Length > 0, true);
     }
 
     // ------------------------------------------------------------------ écran 7 : serveur
@@ -982,10 +1315,14 @@ public sealed partial class OpenFDGame
         SN.Vector4 accent = new(1f, 0.48f, 0.18f, 1), txt = new(0.93f, 0.92f, 0.9f, 1), muted = new(0.62f, 0.62f, 0.64f, 1);
         float ts = _scale * 1.5f;
         _ui.Text(NetMargin, NetMargin, n.MyName, accent, ts);
-        _ui.Text(NetMargin, NetMargin + _font.LineHeight * ts + 4 * _scale, $"Serveur · port UDP {NetProtocol.Port}", muted);
+        _ui.Text(NetMargin, NetMargin + _font.LineHeight * ts + 4 * _scale, $"Serveur · port UDP {NetProtocol.Port}" + (n.Private ? " · " + O("NetPrivateOn") : ""), muted);
         string lan = $"IP locale (LAN) : {_lanIp}", wan = $"IP Internet (WAN) : {_wanIp}";
         _ui.Text(_fbW - NetMargin - _ui.Measure(lan), NetMargin, lan, txt);
         _ui.Text(_fbW - NetMargin - _ui.Measure(wan), NetMargin + _ui.LineHeight + 6 * _scale, wan, txt);
+        // relais (onglet Internet) : partie inscrite, en cours d'inscription, refusée, ou pas de relais réglé
+        string relay = !n.UsesRelay ? O("NetRelayOff") : n.RelayReady ? O("NetRelayOn") : n.RelayError == RelayProtocol.ErrTooManyRooms ? O("NetRelayFail") : O("NetRelayWait");
+        SN.Vector4 relayCol = n.UsesRelay && n.RelayReady ? new SN.Vector4(0.45f, 0.9f, 0.45f, 1) : muted;
+        _ui.Text(_fbW - NetMargin - _ui.Measure(relay), NetMargin + 2 * (_ui.LineHeight + 6 * _scale), relay, relayCol);
         // joueurs connectés (sauf nous)
         (float px, float py, float pw, float ph) = HostPlayersRect();
         _ui.Rect(px, py, pw, ph, new SN.Vector4(0.06f, 0.06f, 0.08f, 0.88f));
@@ -1169,7 +1506,9 @@ public sealed partial class OpenFDGame
 
     // ------------------------------------------------------------------ essais automatiques (deux jeux sur le même PC)
     // FD3_NET_HOST=mission (+ FD3_NET_JOUEURS=n) : crée le serveur, lance quand n joueurs sont prêts ;
-    // FD3_NET_JOIN=adresse : rejoint et se met prêt. FD3_NET_FIN=pas : écrit l'empreinte de l'état à ce pas et quitte.
+    // FD3_NET_JOIN=adresse : rejoint et se met prêt (« relais » : la première partie de la liste du relais, réglage
+    // MasterServer) ; FD3_NET_MDP=mot de passe : partie privée (créée, ou rejointe). FD3_NET_FIN=pas : écrit l'empreinte
+    // de l'état à ce pas et quitte.
     private bool _netTestStarted, _netTestDone;
     private double _netTestWait, _netTestLinger;
     private static readonly int NetTestStop = int.TryParse(Environment.GetEnvironmentVariable("FD3_NET_FIN"), out int stop) ? stop : int.MaxValue;
@@ -1187,7 +1526,7 @@ public sealed partial class OpenFDGame
             _menu = true;
             if (host != null)
             {
-                HostServer();
+                HostServer(Environment.GetEnvironmentVariable("FD3_NET_MDP") ?? "");
                 List<string> missions = NetMissions();
                 _netMissionIndex = Math.Max(0, missions.FindIndex(m => m.Equals(host, StringComparison.OrdinalIgnoreCase)));
                 _net!.Mission = missions[_netMissionIndex];
@@ -1195,8 +1534,15 @@ public sealed partial class OpenFDGame
                     _net.Night = true;   // essai : partie de nuit choisie par le serveur
                 _net.SendLobby();
             }
+            else if (join!.Equals("relais", StringComparison.OrdinalIgnoreCase))
+            {
+                (List<ServerInfo> rooms, string? err) = ServerDirectory.RelayListAsync(_settings.MasterServer).Result;
+                Console.WriteLine($"ESSAI réseau : relais {_settings.MasterServer}, {rooms.Count} partie(s){(err != null ? " (" + err + ")" : "")}");
+                if (rooms.Count > 0)
+                    JoinRelayRoom(rooms[0].RoomId, Environment.GetEnvironmentVariable("FD3_NET_MDP") ?? "");
+            }
             else
-                JoinServer(join!);
+                JoinServer(join, Environment.GetEnvironmentVariable("FD3_NET_MDP") ?? "");
             return;
         }
         if (_net == null)

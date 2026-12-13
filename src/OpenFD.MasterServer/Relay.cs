@@ -1,0 +1,339 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
+using System.Security.Cryptography;
+
+using OpenFD.Multiplayer;
+
+namespace OpenFD.MasterServer;
+
+/// <summary>
+/// Le relais : une prise UDP, les parties inscrites, et la boucle qui répond aux paquets (voir RelayProtocol).
+/// Un seul fil : chaque paquet est traité tout de suite, les parties et joueurs muets sont retirés deux fois par seconde.
+/// Le relais ne lit jamais le contenu des paquets du jeu : il vérifie seulement qui les envoie, puis les fait suivre.
+/// </summary>
+public sealed class Relay : IDisposable
+{
+    private readonly RelayOptions _opt;
+    private readonly Socket _socket;
+    private readonly Dictionary<uint, Room> _rooms = [];
+    private readonly RateLimiter _rate;
+    private readonly Stopwatch _clock = Stopwatch.StartNew();
+    private volatile bool _stop;
+    private long _forwarded, _dropped;
+
+    public Relay(RelayOptions opt)
+    {
+        _opt = opt;
+        _rate = new RateLimiter(opt.RatePerSecond, opt.RateBurst);
+        _socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+        // Windows : un paquet vers un port fermé fait échouer la réception suivante (« connexion réinitialisée ») ; on l'ignore
+        if (OperatingSystem.IsWindows())
+            try
+            {
+                _socket.IOControl(-1744830452, [0, 0, 0, 0], null);
+            }
+            catch
+            {
+            }
+        _socket.Bind(new IPEndPoint(IPAddress.Any, opt.Port));
+        _socket.ReceiveTimeout = 500;
+    }
+
+    private double Now => _clock.Elapsed.TotalSeconds;
+
+    public int LocalPort => ((IPEndPoint)_socket.LocalEndPoint!).Port;
+
+    public void Stop() => _stop = true;
+
+    /// <summary>Boucle principale, jusqu'à Stop.</summary>
+    public void Run()
+    {
+        byte[] buf = new byte[65536];
+        EndPoint any = new IPEndPoint(IPAddress.Any, 0);
+        double nextClean = 0, nextStats = 60;
+        Log($"Relais OpenFD à l'écoute sur le port UDP {LocalPort}");
+        while (!_stop)
+        {
+            int n = 0;
+            try
+            {
+                n = _socket.ReceiveFrom(buf, ref any);
+            }
+            catch (SocketException)
+            {
+            }
+            catch (ObjectDisposedException)
+            {
+                return;
+            }
+            double now = Now;
+            if (n > 0)
+                try
+                {
+                    Handle((IPEndPoint)any, buf, n, now);
+                }
+                catch (Exception e) when (e is EndOfStreamException or IOException or ArgumentException)
+                {
+                    _dropped++;   // paquet mal formé
+                }
+            if (now >= nextClean)
+            {
+                nextClean = now + 0.5;
+                Cleanup(now);
+            }
+            if (now >= nextStats)
+            {
+                nextStats = now + 60;
+                Log($"{_rooms.Count} partie(s), {_rooms.Values.Sum(r => r.Peers.Count)} joueur(s) relayé(s), {_forwarded} paquet(s) transmis, {_dropped} ignoré(s)");
+            }
+        }
+    }
+
+    private void Handle(IPEndPoint from, byte[] buf, int n, double now)
+    {
+        if (n > RelayProtocol.MaxPacket || !RelayProtocol.Is(buf.AsSpan(0, n)) || !_rate.Allow(from.Address, now))
+        {
+            _dropped++;
+            return;
+        }
+        byte type = buf[2];
+        if (_opt.Verbose)
+            Log($"{from} : type {type}, {n} octets");
+        switch (type)
+        {
+            case RelayProtocol.Data:
+                Forward(from, buf, n, now);
+                break;
+            case RelayProtocol.Register:
+                Register(from, buf, n, now);
+                break;
+            case RelayProtocol.ListQuery:
+                {
+                    using BinaryReader r = RelayProtocol.Reader(buf, n);
+                    SendList(from, r.ReadUInt16(), now);
+                    break;
+                }
+            case RelayProtocol.Join:
+                {
+                    using BinaryReader r = RelayProtocol.Reader(buf, n);
+                    JoinRoom(from, r.ReadUInt32(), now);
+                    break;
+                }
+            case RelayProtocol.Leave:
+                {
+                    using BinaryReader r = RelayProtocol.Reader(buf, n);
+                    uint room = r.ReadUInt32(), peer = r.ReadUInt32();
+                    if (_rooms.TryGetValue(room, out Room? rm) && rm.Peers.TryGetValue(peer, out RelayPeer? p) && p.EndPoint.Equals(from))
+                        rm.Peers.Remove(peer);
+                    break;
+                }
+            case RelayProtocol.Close:
+                {
+                    using BinaryReader r = RelayProtocol.Reader(buf, n);
+                    uint room = r.ReadUInt32(), token = r.ReadUInt32();
+                    if (_rooms.TryGetValue(room, out Room? rm) && rm.Token == token)
+                    {
+                        _rooms.Remove(room);
+                        Log($"Partie {room} fermée par son créateur");
+                    }
+                    break;
+                }
+            default:
+                _dropped++;
+                break;
+        }
+    }
+
+    /// <summary>Inscription ou mise à jour d'une partie ; une partie inconnue (relais redémarré, retirée) est recréée.</summary>
+    private void Register(IPEndPoint from, byte[] buf, int n, double now)
+    {
+        using BinaryReader r = RelayProtocol.Reader(buf, n);
+        uint id = r.ReadUInt32(), token = r.ReadUInt32();
+        int infoLen = n - RelayProtocol.Header - 8;
+        if (infoLen > RelayProtocol.MaxInfo)
+        {
+            Send(from, RelayProtocol.Build(RelayProtocol.Error, w =>
+            {
+                w.Write(RelayProtocol.ErrInfoTooLarge);
+                w.Write(id);
+            }));
+            return;
+        }
+        byte[] info = buf.AsSpan(RelayProtocol.Header + 8, infoLen).ToArray();
+        if (!_rooms.TryGetValue(id, out Room? room) || room.Token != token)
+        {
+            if (_rooms.Count >= _opt.MaxRooms || _rooms.Values.Count(x => x.Host.Address.Equals(from.Address)) >= _opt.MaxRoomsPerIp)
+            {
+                Send(from, RelayProtocol.Build(RelayProtocol.Error, w =>
+                {
+                    w.Write(RelayProtocol.ErrTooManyRooms);
+                    w.Write(id);
+                }));
+                return;
+            }
+            room = new Room { Id = NewRoomId(), Token = (uint)RandomNumberGenerator.GetInt32(1, int.MaxValue), Host = from };
+            _rooms[room.Id] = room;
+            Log($"Partie {room.Id} créée par {from}");
+        }
+        room.Host = from;   // le créateur a pu changer d'adresse (réseau mobile)
+        room.Info = info;
+        room.LastSeen = now;
+        Send(from, RelayProtocol.Build(RelayProtocol.Registered, w =>
+        {
+            w.Write(room.Id);
+            w.Write(room.Token);
+        }));
+    }
+
+    private uint NewRoomId()
+    {
+        uint id;
+        do
+            id = (uint)RandomNumberGenerator.GetInt32(1, int.MaxValue);
+        while (_rooms.ContainsKey(id));
+        return id;
+    }
+
+    /// <summary>Liste des parties, par pages qui tiennent dans un paquet.</summary>
+    private void SendList(IPEndPoint to, ushort page, double now)
+    {
+        List<Room> rooms = [.. _rooms.Values.Where(x => now - x.LastSeen < RelayProtocol.RoomTimeout && x.Info.Length > 0).OrderBy(x => x.Id)];
+        List<List<Room>> pages = [[]];
+        int size = 0;
+        const int Budget = 1100;
+        foreach (Room x in rooms)
+        {
+            int one = 6 + x.Info.Length;
+            if (size + one > Budget && pages[^1].Count > 0)
+            {
+                pages.Add([]);
+                size = 0;
+            }
+            pages[^1].Add(x);
+            size += one;
+        }
+        int p = Math.Min(page, pages.Count - 1);
+        Send(to, RelayProtocol.Build(RelayProtocol.List, w =>
+        {
+            w.Write((ushort)p);
+            w.Write((ushort)pages.Count);
+            w.Write((byte)pages[p].Count);
+            foreach (Room x in pages[p])
+            {
+                w.Write(x.Id);
+                w.Write((ushort)x.Info.Length);
+                w.Write(x.Info);
+            }
+        }));
+    }
+
+    /// <summary>Un joueur entre dans une salle : il reçoit son numéro (le même s'il redemande depuis la même adresse).</summary>
+    private void JoinRoom(IPEndPoint from, uint id, double now)
+    {
+        if (!_rooms.TryGetValue(id, out Room? room))
+        {
+            SendError(from, RelayProtocol.ErrRoomGone, id);
+            return;
+        }
+        RelayPeer? peer = room.Peers.Values.FirstOrDefault(p => p.EndPoint.Equals(from));
+        if (peer == null)
+        {
+            if (room.Peers.Count >= RelayProtocol.MaxPeers)
+            {
+                SendError(from, RelayProtocol.ErrRoomFull, id);
+                return;
+            }
+            peer = new RelayPeer { Id = room.NextPeer++, EndPoint = from };
+            room.Peers[peer.Id] = peer;
+            Log($"Partie {id} : joueur {peer.Id} ({from}) entré");
+        }
+        peer.LastSeen = now;
+        Send(from, RelayProtocol.Build(RelayProtocol.Joined, w =>
+        {
+            w.Write(id);
+            w.Write(peer.Id);
+        }));
+    }
+
+    /// <summary>Paquet du jeu : du créateur vers un joueur, ou d'un joueur vers le créateur (le numéro dit lequel).</summary>
+    private void Forward(IPEndPoint from, byte[] buf, int n, double now)
+    {
+        if (n < RelayProtocol.Header + 8)
+        {
+            _dropped++;
+            return;
+        }
+        uint id = BitConverter.ToUInt32(buf, 3), peerId = BitConverter.ToUInt32(buf, 7);
+        if (!_rooms.TryGetValue(id, out Room? room))
+        {
+            SendError(from, RelayProtocol.ErrRoomGone, id);
+            return;
+        }
+        ReadOnlySpan<byte> payload = buf.AsSpan(RelayProtocol.Header + 8, n - RelayProtocol.Header - 8);
+        if (room.Host.Equals(from))
+        {
+            // créateur → joueur peerId : le joueur reçoit le paquet comme venant du numéro 0 (le créateur)
+            room.LastSeen = now;
+            if (room.Peers.TryGetValue(peerId, out RelayPeer? to))
+            {
+                Send(to.EndPoint, RelayProtocol.DataPacket(id, 0, payload));
+                _forwarded++;
+            }
+            return;
+        }
+        if (!room.Peers.TryGetValue(peerId, out RelayPeer? p) || !p.EndPoint.Equals(from))
+        {
+            _dropped++;   // ni le créateur ni ce joueur : ignoré
+            return;
+        }
+        p.LastSeen = now;
+        Send(room.Host, RelayProtocol.DataPacket(id, peerId, payload));
+        _forwarded++;
+    }
+
+    private void SendError(IPEndPoint to, byte code, uint room) => Send(to, RelayProtocol.Build(RelayProtocol.Error, w =>
+    {
+        w.Write(code);
+        w.Write(room);
+    }));
+
+    private void Send(IPEndPoint to, byte[] p)
+    {
+        try
+        {
+            _socket.SendTo(p, to);
+        }
+        catch (SocketException)
+        {
+        }
+    }
+
+    /// <summary>Parties dont le créateur ne donne plus de nouvelles, joueurs muets.</summary>
+    private void Cleanup(double now)
+    {
+        foreach (Room room in _rooms.Values.Where(x => now - x.LastSeen > RelayProtocol.RoomTimeout).ToList())
+        {
+            _rooms.Remove(room.Id);
+            Log($"Partie {room.Id} retirée (créateur sans nouvelles)");
+        }
+        foreach (Room room in _rooms.Values)
+            foreach (RelayPeer p in room.Peers.Values.Where(p => now - p.LastSeen > RelayProtocol.PeerTimeout).ToList())
+                room.Peers.Remove(p.Id);
+        _rate.Cleanup(now);
+    }
+
+    private static void Log(string text) => Console.WriteLine($"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {text}");
+
+    public void Dispose()
+    {
+        _stop = true;
+        try
+        {
+            _socket.Close();
+        }
+        catch
+        {
+        }
+    }
+}

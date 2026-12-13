@@ -7,9 +7,14 @@ using System.Text.RegularExpressions;
 namespace OpenFD.Multiplayer;
 
 /// <summary>
-/// Liste Internet des serveurs : une page web donne les adresses (« Liste : » puis une adresse IP par ligne) ; chaque
-/// adresse est interrogée sur le port UDP du jeu, et seules celles qui répondent sont gardées. Un serveur créé
-/// s'inscrit sur la liste par add.php.
+/// Listes des serveurs (onglets de l'écran multijoueur) :
+/// <list type="bullet">
+/// <item>« LAN » : question en diffusion sur le réseau local ;</item>
+/// <item>« IP » : une page web donne les adresses (« Liste : » puis une adresse IP par ligne) ; chaque adresse est
+/// interrogée sur le port UDP du jeu, et seules celles qui répondent sont gardées. Un serveur créé s'inscrit sur la
+/// liste par add.php ;</item>
+/// <item>« Internet » : la liste tenue par le relais (OpenFD.MasterServer), qu'on rejoint par lui.</item>
+/// </list>
 /// </summary>
 public static class ServerDirectory
 {
@@ -110,25 +115,100 @@ public static class ServerDirectory
     }
 
     /// <summary>
-    /// Serveurs du réseau local et de la liste Internet, cherchés en même temps : ceux du réseau local d'abord
-    /// (diffusion), puis ceux de la liste qui répondent, dans son ordre ; un serveur trouvé des deux façons n'est
-    /// gardé qu'une fois (celui du réseau local). error : la page de la liste n'a pas pu être lue.
+    /// Onglet « IP » : les serveurs de la page web qui répondent, dans son ordre. error : la page n'a pas pu être lue.
     /// </summary>
-    public static async Task<(List<ServerInfo> servers, string? error)> ListAsync()
+    public static async Task<(List<ServerInfo> servers, string? error)> IpListAsync()
     {
-        Task<List<ServerInfo>> lan = LanAsync();
         (List<string> addresses, string? error) = await FetchAsync();
         ServerInfo?[] found = error != null ? [] : await Task.WhenAll(addresses.Select(a => QueryAsync(a)));
-        List<ServerInfo> res = await lan;
-        foreach (ServerInfo s in found.Where(s => s != null).Select(s => s!))
+        return ([.. found.Where(s => s != null).Select(s => s!)], error);
+    }
+
+    /// <summary>Onglet « LAN » : les serveurs du réseau local (jamais d'erreur : liste vide s'il n'y en a pas).</summary>
+    public static async Task<(List<ServerInfo> servers, string? error)> LanListAsync() => (await LanAsync(), null);
+
+    /// <summary>
+    /// Onglet « Internet » : les parties inscrites sur le relais (address : « hôte » ou « hôte:port »), page par page.
+    /// Ping : le temps de réponse du relais. error : relais introuvable ou muet.
+    /// </summary>
+    public static async Task<(List<ServerInfo> servers, string? error)> RelayListAsync(string address, int timeoutMs = 2500)
+    {
+        List<ServerInfo> res = [];
+        IPEndPoint relay;
+        try
         {
-            // même serveur vu du réseau local (adresse locale) et d'Internet (adresse WAN) : même nom, mission, joueurs
-            bool twice = res.Any(l => l.Address == s.Address
-                || (l.Name == s.Name && l.Mission == s.Mission && l.Players == s.Players && l.Playing == s.Playing));
-            if (!twice)
-                res.Add(s);
+            relay = await Task.Run(() => NetSession.Resolve(address, RelayProtocol.Port));
         }
-        return (res, error);
+        catch (Exception e)
+        {
+            return (res, e.Message);
+        }
+        try
+        {
+            using UdpClient udp = new(AddressFamily.InterNetwork);
+            if (OperatingSystem.IsWindows())
+                try
+                {
+                    udp.Client.IOControl(-1744830452, [0, 0, 0, 0], null);
+                }
+                catch
+                {
+                }
+            int pages = 1;
+            for (int page = 0; page < pages && page < 64; page++)
+            {
+                byte[] query = RelayProtocol.Build(RelayProtocol.ListQuery, w => w.Write((ushort)page));
+                byte[]? answer = null;
+                Stopwatch sw = Stopwatch.StartNew();
+                // la question est renvoyée deux fois au plus (un paquet UDP peut se perdre)
+                for (int attempt = 0; attempt < 3 && answer == null; attempt++)
+                {
+                    await udp.SendAsync(query, query.Length, relay);
+                    using CancellationTokenSource cts = new(timeoutMs / 3);
+                    try
+                    {
+                        while (answer == null)
+                        {
+                            UdpReceiveResult r = await udp.ReceiveAsync(cts.Token);
+                            if (r.RemoteEndPoint.Equals(relay) && r.Buffer.Length >= RelayProtocol.Header + 5 && RelayProtocol.Is(r.Buffer) && r.Buffer[2] == RelayProtocol.List
+                                && BitConverter.ToUInt16(r.Buffer, 3) == page)
+                                answer = r.Buffer;
+                        }
+                    }
+                    catch (OperationCanceledException)
+                    {
+                    }
+                    catch (SocketException)
+                    {
+                    }
+                }
+                if (answer == null)
+                    return (res, page == 0 ? "relais muet" : null);
+                int ping = (int)sw.ElapsedMilliseconds;
+                using BinaryReader rd = RelayProtocol.Reader(answer, answer.Length);
+                rd.ReadUInt16();
+                pages = rd.ReadUInt16();
+                int count = rd.ReadByte();
+                for (int i = 0; i < count; i++)
+                {
+                    uint room = rd.ReadUInt32();
+                    int len = rd.ReadUInt16();
+                    int at = (int)rd.BaseStream.Position + RelayProtocol.Header;
+                    rd.BaseStream.Position += len;
+                    if (ServerInfo.Parse(answer, at, len) is { } s)
+                    {
+                        s.RoomId = room;
+                        s.Ping = ping;
+                        res.Add(s);
+                    }
+                }
+            }
+        }
+        catch (Exception e)
+        {
+            return (res, e.Message);
+        }
+        return (res, null);
     }
 
     /// <summary>

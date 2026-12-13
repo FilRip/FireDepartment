@@ -33,6 +33,17 @@ public sealed class NetSession : IDisposable
     public List<PlayerInfo> Players { get; } = [];
     public List<NetEvent> Events { get; } = [];
     public IPEndPoint? ServerEndPoint { get; private set; }
+    /// <summary>Build du jeu de ce joueur (le serveur refuse un autre build).</summary>
+    public string Build { get; private set; } = "";
+    /// <summary>Serveur : mot de passe de la partie privée (vide : partie publique).</summary>
+    private string _password = "";
+    public bool Private => _password.Length > 0;
+    /// <summary>La partie passe par le relais (créateur inscrit dessus, ou joueur entré par lui).</summary>
+    public bool UsesRelay { get; private set; }
+    /// <summary>Relais : inscrit (créateur) ou entré (joueur).</summary>
+    public bool RelayReady => _net.RelayReady;
+    /// <summary>Relais : dernière erreur (RelayProtocol.Err…), 0 si aucune.</summary>
+    public byte RelayError => _net.RelayError;
 
     private readonly NetTransport _net;
     private Connection? _server;
@@ -69,37 +80,63 @@ public sealed class NetSession : IDisposable
                     w.Write(Mission);
                     w.Write(Players.Count + 1);
                     w.Write(State != NetState.Lobby);
+                    w.Write(Build);
+                    w.Write(Private);
                 }
                 return ms.ToArray();
             };
     }
 
-    /// <summary>Crée le serveur : ouvre le port UDP 27999 et attend les joueurs.</summary>
-    public static NetSession Host(string name, int port = NetProtocol.Port)
+    /// <summary>
+    /// Crée le serveur : ouvre le port UDP 27999 et attend les joueurs (réseau local, adresse IP) ; avec un relais, la
+    /// partie s'y inscrit aussi (liste Internet). password : partie privée (vide : publique).
+    /// </summary>
+    public static NetSession Host(string name, string build, string password = "", IPEndPoint? relay = null, int port = NetProtocol.Port)
     {
-        NetSession s = new(true, name, port) { MyId = 1, ServerName = name, State = NetState.Lobby };
+        NetSession s = new(true, name, port) { MyId = 1, ServerName = name, State = NetState.Lobby, Build = build, _password = password };
+        if (relay != null)
+        {
+            s.UsesRelay = true;
+            s._net.HostOnRelay(relay);
+        }
         return s;
     }
 
     /// <summary>Rejoint un serveur (« adresse » ou « adresse:port »). La réponse arrive par l'événement Joined, ou Lost.</summary>
-    public static NetSession Join(string address, string name)
+    public static NetSession Join(string address, string name, string build, string password = "")
     {
         IPEndPoint ep = Resolve(address);
-        NetSession s = new(false, name, 0) { State = NetState.Connecting, ServerEndPoint = ep };
-        s._server = s._net.Connect(ep);
-        s._connectStart = s._net.Now;
-        s._net.Send(s._server, NetMessage.Build(MessageType.Hello, w =>
-        {
-            w.Write(NetProtocol.Version);
-            w.Write(name);
-        }));
+        NetSession s = new(false, name, 0) { State = NetState.Connecting, ServerEndPoint = ep, Build = build };
+        s.SayHello(ep, password);
         return s;
     }
 
-    public static IPEndPoint Resolve(string address)
+    /// <summary>Rejoint la partie room du relais (onglet Internet). La réponse arrive par l'événement Joined, ou Lost.</summary>
+    public static NetSession JoinRelay(IPEndPoint relay, uint room, string name, string build, string password = "")
+    {
+        NetSession s = new(false, name, 0) { State = NetState.Connecting, Build = build, UsesRelay = true };
+        s._net.JoinOnRelay(relay, room);
+        s.SayHello(NetTransport.Virtual(0), password);
+        return s;
+    }
+
+    private void SayHello(IPEndPoint server, string password)
+    {
+        _server = _net.Connect(server);
+        _connectStart = _net.Now;
+        _net.Send(_server, NetMessage.Build(MessageType.Hello, w =>
+        {
+            w.Write(NetProtocol.Version);
+            w.Write(MyName);
+            w.Write(Build);
+            w.Write(password);
+        }));
+    }
+
+    public static IPEndPoint Resolve(string address, int defaultPort = NetProtocol.Port)
     {
         string host = address.Trim();
-        int port = NetProtocol.Port;
+        int port = defaultPort;
         int colon = host.LastIndexOf(':');
         if (colon > 0 && host.IndexOf(':') == colon && int.TryParse(host[(colon + 1)..], out int p))
         {
@@ -145,7 +182,14 @@ public sealed class NetSession : IDisposable
                 State = NetState.Closed;
                 Event(NetEventKind.Lost, text: "&ServerLost");
             }
-        if (!IsServer && State == NetState.Connecting && _net.Now - _connectStart > 6)
+        // relais : la partie n'existe plus (ou elle est pleine)
+        if (!IsServer && State == NetState.Connecting && UsesRelay && _net.RelayError != 0)
+        {
+            State = NetState.Closed;
+            Event(NetEventKind.Lost, text: _net.RelayError == RelayProtocol.ErrRoomFull ? "&ServerFull" : "&NetRelayGone");
+            return;
+        }
+        if (!IsServer && State == NetState.Connecting && _net.Now - _connectStart > (UsesRelay ? 10 : 6))
         {
             State = NetState.Closed;
             Event(NetEventKind.Lost, text: "Pas de réponse du serveur");
@@ -185,6 +229,18 @@ public sealed class NetSession : IDisposable
                     if (version != NetProtocol.Version)
                     {
                         Refuse(from, "&WrongVersion");
+                        return;
+                    }
+                    // même build du jeu, et le mot de passe d'une partie privée (« clé|valeur » : texte à compléter)
+                    string build = r.ReadString(), password = r.ReadString();
+                    if (build != Build)
+                    {
+                        Refuse(from, "&NetWrongBuild|" + Build);
+                        return;
+                    }
+                    if (password != _password)
+                    {
+                        Refuse(from, password.Length == 0 ? "&NetPasswordNeeded" : "&NetPasswordWrong");
                         return;
                     }
                     if (State != NetState.Lobby)

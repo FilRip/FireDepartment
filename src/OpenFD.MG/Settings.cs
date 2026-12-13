@@ -39,6 +39,8 @@ public sealed class Settings
     public string Language { get; set; } = "";      // vide : celle des voix installées ; sinon FRA, ENG…
     public string Nationality { get; set; } = "";   // vide : celle de la mission ; sinon us, fr, gb, gr, ua, lp (« Special Unit »)
     public string PlayerName { get; set; } = "";    // pseudo en multijoueur
+    public string MasterServer { get; set; } = "";  // relais des parties sur Internet (« hôte » ou « hôte:port », OpenFD.MasterServer) ; vide : aucun
+    public int NetTab { get; set; } = 2;            // onglet de la liste des serveurs : 0 LAN, 1 IP (page web), 2 Internet (relais)
     public string LastMission { get; set; } = "";   // dernière mission jouée : page affichée en ouvrant la campagne
     public string LastDifficulty { get; set; } = "";   // sa difficulté (EASY, NORMAL, HARD) : choisie d'office dans les menus
     public bool Reflections { get; set; } = true;   // reflets des vitres et carrosseries (réglage caché : seulement dans le fichier)

@@ -242,6 +242,8 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
             else if (int.TryParse(Environment.GetEnvironmentVariable("FD3_ECRAN"), out int e0))
             {
                 _screen = e0;
+                if (e0 == 6)
+                    OpenMultiplayer();   // essais : la liste des serveurs est lue
                 if (int.TryParse(Environment.GetEnvironmentVariable("FD3_ONGLET"), out int tab0))
                     _optTab = Math.Clamp(tab0, 0, OptionTabCount - 1);   // essais : onglet des options
             }

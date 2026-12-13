@@ -65,7 +65,7 @@ public sealed partial class OpenFDGame
     private int _padObj = -1;                   // liste des objectifs (Back) : objectif visé ; -1 : en jeu
     private int _padPick;                       // cercle des ordres : ordre choisi au stick
     private int _padTeam = -1;                  // casernes (haut / bas de la croix) : ligne de la barre du bas ; -1 : en jeu
-    private int _padNetBtn = 4;                 // multijoueur : bouton du bas visé (de gauche à droite)
+    private int _padNetBtn = 7;                 // multijoueur : bouton visé (les 3 onglets, puis ceux du bas, de gauche à droite) : « Créer »
     private (float x, float y, float w, float h)? _padBtnRect;   // ce bouton, dessiné comme survolé
     private bool _padKbd;                       // clavier visuel ouvert (pseudo, adresse IP)
     private int _padKbRow = 1, _padKbCol;       // touche visée
@@ -379,6 +379,10 @@ public sealed partial class OpenFDGame
         bool canJoin = _serverIndex >= 0 && _serverIndex < _serverList.Count && !_serverList[_serverIndex].Playing;
         return
         [
+            // onglets de la liste (LAN, IP, Internet)
+            (NetTabRect(0), true, () => SetNetTab(0)),
+            (NetTabRect(1), true, () => SetNetTab(1)),
+            (NetTabRect(2), true, () => SetNetTab(2)),
             (BottomLeft(bw), true, () =>
             {
                 _textFocus = 0;
@@ -392,14 +396,42 @@ public sealed partial class OpenFDGame
                 _netNote = null;
                 PadOpenKeyboard();
             }),
-            (BottomRight(1, bw), canJoin, () => JoinServer(_serverList[_serverIndex].Address)),
-            (BottomRight(0, bw), true, HostServer),
+            (BottomRight(1, bw), canJoin, () => JoinListed(_serverList[_serverIndex])),
+            (BottomRight(0, bw), true, OpenCreateDialog),
         ];
     }
 
     /// <summary>Écran multijoueur : gauche / droite visent un bouton, haut / bas un serveur, A appuie, Start : le pseudo.</summary>
     private void PadNetHome()
     {
+        // « Créer une partie » : X coche « Privé », A tape le mot de passe (clavier visuel), Start crée (B, Back : retour)
+        if (_createDialog)
+        {
+            _padBtnRect = null;
+            if (PadHit(PadB.X))
+                _createPrivate = !_createPrivate;
+            if (PadHit(PadB.A) && _createPrivate)
+            {
+                _textFocus = 3;
+                PadOpenKeyboard();
+            }
+            if (PadHit(PadB.Start))
+                CreateFromDialog();
+            return;
+        }
+        // « Partie privée » : A rouvre le clavier visuel du mot de passe, Start rejoint
+        if (_passDialog)
+        {
+            _padBtnRect = null;
+            if (PadHit(PadB.A))
+            {
+                _textFocus = 4;
+                PadOpenKeyboard();
+            }
+            if (PadHit(PadB.Start))
+                PassJoin();
+            return;
+        }
         if (_ipDialog)
         {
             // « Rejoindre IP » sans clavier visuel : A le rouvre (Back ou B ferment la fenêtre)

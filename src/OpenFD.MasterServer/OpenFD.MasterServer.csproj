@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Serveur relais et liste des parties d'OpenFD sur Internet (UDP, port 28000 par défaut) : les créateurs de parties s'y
+    inscrivent, les joueurs y lisent la liste et y rejoignent une partie ; il fait passer les paquets du jeu entre eux
+    (personne n'a de port à ouvrir). Programme console sans interface, pour Windows et Linux (voir LISEZMOI.md).
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>OpenFD.MasterServer</AssemblyName>
+    <RootNamespace>OpenFD.MasterServer</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OpenFD.Multiplayer\OpenFD.Multiplayer.csproj" />
+  </ItemGroup>
+</Project>

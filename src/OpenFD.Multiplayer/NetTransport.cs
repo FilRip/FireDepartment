@@ -28,6 +28,22 @@ public sealed class NetTransport : IDisposable
 
     /// <summary>Serveur : sa partie, renvoyée à qui la demande (liste des serveurs) ; null : pas de réponse.</summary>
     public Func<byte[]>? Info;
+
+    // ---- relais (OpenFD.MasterServer, voir RelayProtocol) : les autres joueurs y sont des adresses « virtuelles »
+    // (240.x.y.z, port 1 : jamais une vraie adresse), une par numéro de joueur dans la salle ; ce qui leur est envoyé
+    // part au relais, emballé (Data) ----
+    private IPEndPoint? _relay;
+    private readonly ConcurrentQueue<byte[]> _relayInbox = new();
+    private bool _relayHost;
+    private uint _room, _token, _peer;
+    private double _relayNext;
+
+    /// <summary>Relais : partie inscrite (créateur) ou entrée dans la salle (joueur).</summary>
+    public bool RelayReady { get; private set; }
+    /// <summary>Relais : la dernière erreur donnée (RelayProtocol.Err…), 0 si aucune.</summary>
+    public byte RelayError { get; private set; }
+    /// <summary>Relais : numéro de la salle (créateur : donné par le relais).</summary>
+    public uint RelayRoom => _room;
     public double Now => _clock.Elapsed.TotalSeconds;
     public IReadOnlyCollection<Connection> Links => _links.Values;
     public int LocalPort => ((IPEndPoint)_socket.LocalEndPoint!).Port;
@@ -60,6 +76,8 @@ public sealed class NetTransport : IDisposable
                 int n = _socket.ReceiveFrom(buf, ref any);
                 if (n >= Header && buf[0] == (byte)'O' && buf[1] == (byte)'F')
                     _inbox.Enqueue(((IPEndPoint)any, buf.AsSpan(0, n).ToArray()));
+                else if (_relay != null && RelayProtocol.Is(buf.AsSpan(0, n)) && _relay.Equals(any))
+                    FromRelay(buf, n);
             }
             catch (SocketException)
             {
@@ -70,6 +88,139 @@ public sealed class NetTransport : IDisposable
             {
                 return;
             }
+        }
+    }
+
+    /// <summary>Paquet du relais : un paquet du jeu emballé (Data), ou une réponse (traitée dans Poll).</summary>
+    private void FromRelay(byte[] buf, int n)
+    {
+        if (buf[2] != RelayProtocol.Data)
+        {
+            _relayInbox.Enqueue(buf.AsSpan(0, n).ToArray());
+            return;
+        }
+        if (n < RelayProtocol.Header + 8 + Header)
+            return;
+        uint room = BitConverter.ToUInt32(buf, 3), peer = BitConverter.ToUInt32(buf, 7);
+        int at = RelayProtocol.Header + 8;
+        if (room != _room || buf[at] != (byte)'O' || buf[at + 1] != (byte)'F')
+            return;
+        _inbox.Enqueue((Virtual(peer), buf.AsSpan(at, n - at).ToArray()));
+    }
+
+    /// <summary>Adresse virtuelle du joueur numéro peer de la salle du relais (0 : le créateur, vu d'un joueur).</summary>
+    public static IPEndPoint Virtual(uint peer) => new(new IPAddress([240, (byte)(peer >> 16), (byte)(peer >> 8), (byte)peer]), 1);
+
+    public static bool IsVirtual(IPEndPoint ep) => ep.Port == 1 && ep.Address.AddressFamily == AddressFamily.InterNetwork && ep.Address.GetAddressBytes()[0] == 240;
+
+    private static uint PeerOf(IPEndPoint ep)
+    {
+        byte[] b = ep.Address.GetAddressBytes();
+        return (uint)(b[1] << 16 | b[2] << 8 | b[3]);
+    }
+
+    /// <summary>Créateur : la partie s'inscrit sur le relais (sa fiche : Info), et y reste tant que le transport vit.</summary>
+    public void HostOnRelay(IPEndPoint relay)
+    {
+        _relay = relay;
+        _relayHost = true;
+        _relayNext = 0;
+    }
+
+    /// <summary>Joueur : entre dans la salle room du relais ; le créateur est alors l'adresse virtuelle Virtual(0).</summary>
+    public void JoinOnRelay(IPEndPoint relay, uint room)
+    {
+        _relay = relay;
+        _relayHost = false;
+        _room = room;
+        _relayNext = 0;
+    }
+
+    /// <summary>Réponses du relais, inscription renouvelée, demande d'entrée répétée jusqu'à la réponse.</summary>
+    private void RelayPoll(double now)
+    {
+        if (_relay == null)
+            return;
+        while (_relayInbox.TryDequeue(out byte[]? p))
+            try
+            {
+                using BinaryReader r = RelayProtocol.Reader(p, p.Length);
+                switch (p[2])
+                {
+                    case RelayProtocol.Registered when _relayHost:
+                        _room = r.ReadUInt32();
+                        _token = r.ReadUInt32();
+                        RelayReady = true;
+                        RelayError = 0;
+                        break;
+                    case RelayProtocol.Joined when !_relayHost && r.ReadUInt32() == _room:
+                        _peer = r.ReadUInt32();
+                        RelayReady = true;
+                        break;
+                    case RelayProtocol.Error:
+                        {
+                            byte code = r.ReadByte();
+                            uint room = r.ReadUInt32();
+                            if (room != _room && room != 0)
+                                break;
+                            RelayError = code;
+                            if (_relayHost && code == RelayProtocol.ErrRoomGone)
+                            {
+                                // relais redémarré, ou partie retirée : elle se réinscrit (nouveau numéro)
+                                _room = _token = 0;
+                                RelayReady = false;
+                                _relayNext = 0;
+                            }
+                            else if (!_relayHost)
+                                RelayReady = false;
+                            break;
+                        }
+                }
+            }
+            catch (Exception e) when (e is EndOfStreamException or IOException)
+            {
+            }
+        if (now < _relayNext)
+            return;
+        if (_relayHost && Info != null)
+        {
+            _relayNext = now + RelayProtocol.RegisterEvery;
+            byte[] info = Info();
+            SendTo(_relay, RelayProtocol.Build(RelayProtocol.Register, w =>
+            {
+                w.Write(_room);
+                w.Write(_token);
+                w.Write(info);
+            }));
+        }
+        else if (!_relayHost && !RelayReady && RelayError == 0)
+        {
+            _relayNext = now + 0.5;
+            SendTo(_relay, RelayProtocol.Build(RelayProtocol.Join, w => w.Write(_room)));
+        }
+    }
+
+    /// <summary>Envoi d'un paquet du jeu : directement, ou emballé pour le relais (adresse virtuelle).</summary>
+    private void SendPacket(IPEndPoint to, byte[] p)
+    {
+        if (!IsVirtual(to))
+        {
+            SendTo(to, p);
+            return;
+        }
+        if (_relay == null || !RelayReady)
+            return;   // pas encore inscrit (ou entré) : le paquet fiable sera renvoyé
+        SendTo(_relay, RelayProtocol.DataPacket(_room, _relayHost ? PeerOf(to) : _peer, p));
+    }
+
+    private void SendTo(IPEndPoint to, byte[] p)
+    {
+        try
+        {
+            _socket.SendTo(p, to);
+        }
+        catch (SocketException)
+        {
         }
     }
 
@@ -118,13 +269,7 @@ public sealed class NetTransport : IDisposable
         BitConverter.TryWriteBytes(p.AsSpan(7), c.NextRecv);   // accusé : prochain numéro attendu
         c.AckPending = false;
         c.LastSent = Now;
-        try
-        {
-            _socket.SendTo(p, c.EndPoint);
-        }
-        catch (SocketException)
-        {
-        }
+        SendPacket(c.EndPoint, p);
     }
 
     private void SendRaw(IPEndPoint to, byte kind, byte[] body)
@@ -134,13 +279,7 @@ public sealed class NetTransport : IDisposable
         p[1] = (byte)'F';
         p[2] = kind;
         Buffer.BlockCopy(body, 0, p, Header, body.Length);
-        try
-        {
-            _socket.SendTo(p, to);
-        }
-        catch (SocketException)
-        {
-        }
+        SendPacket(to, p);
     }
 
     /// <summary>Question « qui es-tu ? » envoyée à un serveur de la liste.</summary>
@@ -153,23 +292,15 @@ public sealed class NetTransport : IDisposable
         return p;
     }
 
-    /// <summary>Réponse d'un serveur à la question (version, nom, mission, joueurs, partie lancée) ; null si ce n'en est pas une.</summary>
+    /// <summary>
+    /// Réponse d'un serveur à la question (sa fiche : voir ServerInfo.Parse), quelle que soit sa version ; null si ce
+    /// n'en est pas une.
+    /// </summary>
     public static ServerInfo? ReadInfo(byte[] p)
     {
         if (p.Length <= Header || p[0] != (byte)'O' || p[1] != (byte)'F' || p[2] != KindInfo)
             return null;
-        try
-        {
-            using BinaryReader r = new(new MemoryStream(p, Header, p.Length - Header), System.Text.Encoding.UTF8);
-            int version = r.ReadInt32();
-            if (version != NetProtocol.Version)
-                return null;
-            return new ServerInfo { Name = r.ReadString(), Mission = r.ReadString(), Players = r.ReadInt32(), Playing = r.ReadBoolean() };
-        }
-        catch (Exception)
-        {
-            return null;
-        }
+        return ServerInfo.Parse(p, Header, p.Length - Header);
     }
 
     private void SendControl(Connection c, byte kind)
@@ -190,6 +321,7 @@ public sealed class NetTransport : IDisposable
         List<(Connection, byte[])> received = [];
         List<Connection> lost = [];
         double now = Now;
+        RelayPoll(now);
         while (_inbox.TryDequeue(out (IPEndPoint from, byte[] data) item))
         {
             if (item.data[2] == KindQuery)
@@ -263,6 +395,19 @@ public sealed class NetTransport : IDisposable
 
     public void Dispose()
     {
+        // relais : la partie est retirée de la liste tout de suite (le créateur), ou la place est libérée (le joueur)
+        if (_relay != null && RelayReady)
+            SendTo(_relay, _relayHost
+                ? RelayProtocol.Build(RelayProtocol.Close, w =>
+                {
+                    w.Write(_room);
+                    w.Write(_token);
+                })
+                : RelayProtocol.Build(RelayProtocol.Leave, w =>
+                {
+                    w.Write(_room);
+                    w.Write(_peer);
+                }));
         _closed = true;
         try
         {
