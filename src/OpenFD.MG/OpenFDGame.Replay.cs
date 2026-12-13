@@ -42,6 +42,7 @@ public sealed partial class OpenFDGame
             Gameplay = net && !string.IsNullOrEmpty(_net!.Settings) ? _net.Settings : _activeGameplay,
             Players = net ? _net!.Players.Count + 1 : 0,   // les autres joueurs, et soi-même
             Night = _night,   // revu de nuit si la partie était jouée de nuit
+            Build = BuildNumber,   // build d'OpenFD qui l'a écrit (test et débogage)
         };
         try
         {
@@ -88,6 +89,7 @@ public sealed partial class OpenFDGame
     {
         _inGame = false;
         _audio?.PauseAll(false);
+        Console.WriteLine($"Replay lancé : {g.Mission}, écrit par la build {g.Build ?? "?"} (jeu : build {BuildNumber})");
         _loadNat = g.Nationality;   // les unités de la partie enregistrée, même si l'option a changé depuis
         _loadNight = g.Night;       // de nuit ou de jour comme la partie enregistrée (anciens fichiers : le choix actuel)
         try { LoadMission(g.Mission, g.Difficulty); } finally { _loadNat = null; _loadNight = null; }

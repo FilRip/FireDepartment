@@ -31,6 +31,12 @@ public sealed partial class OpenFDGame
         KeyboardState k = KeyState();
         MouseState m = PointerState();
         _sel.RemoveWhere(u => u.OnBoard || u.Unconscious);   // pompiers montés dans un véhicule, ou tombés inconscients
+        // touches redéfinissables (OpenFDGame.Bindings.cs) : Ctrl, Maj, Alt relâchés seuls, commandes à un coup du clavier
+        ModifierFrame(k);
+        List<GameCommand> keyHits = KeyHits(k);
+        // couper / remettre tout le son : aussi pendant les scènes du jeu et le replay (pas en vue FPS : S y fait reculer)
+        if (keyHits.Contains(GameCommand.Mute) && _fps == null)
+            ToggleMute();
         // replay : pause, vitesse, ±30 s, boutons et barre (OpenFDGame.Replay.cs) ; la souris sur son panneau ne va pas au jeu
         if (ReplayInput(k, m))
         {
@@ -64,7 +70,8 @@ public sealed partial class OpenFDGame
             _mPrev = m;
             return;
         }
-        if (Pressed(k, Keys.Escape) || (Pressed(k, Keys.Space) && _replay == null))   // replay : Espace met en pause la lecture
+        // pause : Échap, et la touche choisie (Espace par défaut ; replay : Espace met en pause la lecture)
+        if (Pressed(k, Keys.Escape) || (keyHits.Contains(GameCommand.Pause) && _replay == null))
         {
             OpenPause();
             _kPrev = k;
@@ -91,9 +98,7 @@ public sealed partial class OpenFDGame
             _speed = 64;
             _paused = false;
         }
-        if (Pressed(k, Keys.Tab))
-            _map = !_map;
-        if (QuickSaveKeys(k))
+        if (QuickSaveKeys(keyHits))
         {
             _kPrev = k;
             _mPrev = m;
@@ -101,13 +106,6 @@ public sealed partial class OpenFDGame
         }
         // Ctrl + D : infos de débogage ; les touches F1 à F6 ne marchent que dans ce mode
         bool ctrlKey = k.IsKeyDown(Keys.LeftControl) || k.IsKeyDown(Keys.RightControl);
-        // Ctrl + A : tous les pompiers sur le terrain sont choisis
-        if (ctrlKey && Pressed(k, Keys.A) && !_cineOn)
-        {
-            _sel.Clear();
-            foreach (Unit u in _session.Units.Active.Where(u => !u.IsVehicle && !u.Unconscious))
-                _sel.Add(u);
-        }
         if (ctrlKey && Pressed(k, Keys.D))
         {
             _debugAi = !_debugAi;
@@ -126,10 +124,18 @@ public sealed partial class OpenFDGame
         }
         if (_debugAi && !_netGame)
             DebugKeys(k);
-        // vue FPS (touche F) : souris pour regarder, Z Q S D pour avancer, clics pour arroser et agir (OpenFDGame.Fps.cs)
+        // commandes à un coup du clavier (le son : déjà fait) ; débogage : Maj + F (fumée) n'ouvre pas la vue FPS
+        foreach (GameCommand c in keyHits)
+            if (c is not (GameCommand.Mute or GameCommand.Pause or GameCommand.QuickSave or GameCommand.QuickLoad)
+                && !(c == GameCommand.FpsView && _debugAi && (ModsOf(k) & InputBinding.Mods.Shift) != 0))
+                DoCommand(c, false, m.X, m.Y);
+        // vue FPS : souris (ou stick droit) pour regarder, Z Q S D (stick gauche) pour avancer, clics (RT, A) pour arroser
+        // et agir (OpenFDGame.Fps.cs) ; touches redéfinissables
         if (_fps != null)
         {
             FpsInput(k, m, dt);
+            if (_fps != null)
+                FpsPad();
             _kPrev = k;
             _mPrev = m;
             return;
@@ -152,11 +158,15 @@ public sealed partial class OpenFDGame
             return;
         }
 
-        // molette : zoom
-        int wheel = m.ScrollWheelValue - _mPrev.ScrollWheelValue;
-        if (wheel != 0)
+        // molette : la commande qui a ce sens (par défaut : le zoom)
+        int notches = WheelNotches(m);
+        GameCommand? wheelCmd = notches == 0 ? null : _binds.Owner(InputBinding.OfMouse(notches > 0 ? InputBinding.MouseButton.WheelUp : InputBinding.MouseButton.WheelDown));
+        if (wheelCmd is { } wc && !KeyBindings.Held(wc))
+            for (int i = 0; i < Math.Abs(notches); i++)
+                DoCommand(wc, false, m.X, m.Y, true);
+        if (wheelCmd is GameCommand.ZoomIn or GameCommand.ZoomOut)
         {
-            float dy = wheel / 120f;
+            float dy = (wheelCmd == GameCommand.ZoomIn ? 1 : -1) * MathF.Abs((m.ScrollWheelValue - _mPrev.ScrollWheelValue) / 120f);
             if (_map)
             {
                 SN.Vector2 before = ScreenToMap(m.X, m.Y);
@@ -170,9 +180,14 @@ public sealed partial class OpenFDGame
 
         bool inside = m.X >= 0 && m.Y >= 0 && m.X < _winW && m.Y < _winH;
         bool shift = k.IsKeyDown(Keys.LeftShift) || k.IsKeyDown(Keys.RightShift) || k.IsKeyDown(Keys.LeftControl) || k.IsKeyDown(Keys.RightControl);   // Maj ou Ctrl + clic : ajouter à la sélection
+        // boutons de « Choisir » (gauche par défaut : clic, cadre) et « Actions » (droit : ordre, ou glisser la vue) ; le
+        // bouton du milieu tourne la vue (s'il ne sert pas à l'un d'eux) ; les autres commandes de la souris, plus bas
+        InputBinding.MouseButton selB = MouseOf(GameCommand.Select), actB = MouseOf(GameCommand.Action);
+        InputBinding.MouseButton rotB = selB == InputBinding.MouseButton.Middle || actB == InputBinding.MouseButton.Middle ? InputBinding.MouseButton.None : InputBinding.MouseButton.Middle;
+        List<GameCommand> mouseHits = inside ? MouseHits(m) : new List<GameCommand>();
         // boutons : appui / relâchement
-        bool pressL = inside && m.LeftButton == ButtonState.Pressed && _mPrev.LeftButton == ButtonState.Released;
-        bool pressR = inside && m.RightButton == ButtonState.Pressed && _mPrev.RightButton == ButtonState.Released;
+        bool pressL = inside && MouseDown(m, selB) && !MouseDown(_mPrev, selB);
+        bool pressR = inside && MouseDown(m, actB) && !MouseDown(_mPrev, actB);
         // mini-carte : prend les clics faits sur elle
         // débogage (F5) : ce clic téléporte les unités choisies (en cercle autour du point, chacune sur une case libre)
         if (pressL && _debugTeleport)
@@ -249,9 +264,18 @@ public sealed partial class OpenFDGame
             pressL = false;   // icône « faire descendre » du véhicule choisi
         if (pressR && MiniPress(m.X, m.Y, true))
             pressR = false;
+        // autres commandes de la souris ; un double clic du bouton de « Choisir » ou d'« Actions » (poser un corps…) : pas
+        // sur l'interface (mini-carte, barre des unités…), qui a déjà pris ce clic
+        foreach (GameCommand c in mouseHits)
+        {
+            InputBinding.MouseButton mb = _binds.Get(c, 1).Button;
+            if ((mb == selB && !pressL) || (mb == actB && !pressR))
+                continue;
+            DoCommand(c, false, m.X, m.Y, true);
+        }
         if (_dragMini)
         {
-            if (m.LeftButton == ButtonState.Released)
+            if (!MouseDown(m, selB))
                 _dragMini = false;
             else if (MiniToWorld(m.X, m.Y) is { } mw)
                 MiniLook(mw);
@@ -270,7 +294,7 @@ public sealed partial class OpenFDGame
             _downY = _my = m.Y;
             _moved = false;
         }
-        if (inside && m.MiddleButton == ButtonState.Pressed && _mPrev.MiddleButton == ButtonState.Released)
+        if (inside && MouseDown(m, rotB) && !MouseDown(_mPrev, rotB))
         {
             _dragM = true;
             _downX = _mx = m.X;
@@ -287,21 +311,18 @@ public sealed partial class OpenFDGame
             if (_moved && !_dragL)
                 Drag(dx / _scale, dyy / _scale);
         }
-        if (_dragM && m.MiddleButton == ButtonState.Released)
+        if (_dragM && !MouseDown(m, rotB))
             _dragM = false;
-        if (_dragL && m.LeftButton == ButtonState.Released)
+        if (_dragL && !MouseDown(m, selB))
         {
             // (clic de visée du bombardier d'eau : pris par AirTargetInput)
             if (_moved)
                 SelectBox(_downX, _downY, m.X, m.Y, shift);
             else if (!AirTargetInput(new KeyboardStateLike(false), true, false, m.X, m.Y))
-            {
-                DoubleClickPutDown(m.X, m.Y);
                 Select(m.X, m.Y, shift);
-            }
             _dragL = false;
         }
-        if (_dragR && m.RightButton == ButtonState.Released)
+        if (_dragR && !MouseDown(m, actB))
         {
             // (clic droit pendant la visée du bombardier : annule la visée, pas d'ordre)
             if (!_moved && !AirTargetInput(new KeyboardStateLike(false), false, true, m.X, m.Y))
@@ -310,12 +331,6 @@ public sealed partial class OpenFDGame
         }
         _kPrev = k;
         _mPrev = m;
-    }
-
-    private static bool CtrlDown()
-    {
-        KeyboardState k = Keyboard.GetState();
-        return k.IsKeyDown(Keys.LeftControl) || k.IsKeyDown(Keys.RightControl);
     }
 
     // lettres : reçues comme caractères tapés, donc justes quel que soit le clavier (AZERTY, QWERTY…)
@@ -328,66 +343,23 @@ public sealed partial class OpenFDGame
         }
         if (NetText(ch))
             return;
-        // S : couper / remettre tout le son, aussi pendant les scènes du jeu
-        if (IsActive && _session != null && char.ToLowerInvariant(ch) == 's' && _fps == null)
+        // les autres lettres (mini-carte, objectifs, vue FPS, son…) sont des touches redéfinissables (KeyHits) ; restent
+        // celles du débogage (Ctrl + D) : Maj + F la fumée, T les toits, O les objets
+        if (!IsActive || _session == null || _cineOn || !_debugAi)
+            return;
+        switch (ch)
         {
-            ToggleMute();
-            return;
-        }
-        if (!IsActive || _session == null || _cineOn)
-            return;
-        // Maj + F : fumée (débogage) ; F : vue FPS
-        if (ch == 'F' && _debugAi)
-        {
-            _smokeOn = !_smokeOn;
-            return;
-        }
-        if (char.ToLowerInvariant(ch) == 'f')
-        {
-            ToggleFps();
-            return;
-        }
-        // vue FPS : les lettres de déplacement (Z Q S D, W A S D) ne servent qu'à avancer
-        if (_fps != null && "zqsdwa".Contains(char.ToLowerInvariant(ch)))
-            return;
-        switch (char.ToLowerInvariant(ch))
-        {
-            // toits, objets : seulement en débogage (Ctrl + D)
-            case 't' when _debugAi:
+            case 'F':
+                _smokeOn = !_smokeOn;
+                break;
+            case 't':
+            case 'T':
                 _roofs = !_roofs;
                 break;
-            case 'o' when _debugAi:
+            case 'o':
+            case 'O':
                 _objects = !_objects;
                 break;
-            case 'm':
-                _miniHidden = !_miniHidden;   // montrer / cacher la mini-carte
-                break;
-            case 'i':
-                ToggleObjectives();           // comme le bouton « i » au-dessus de la mini-carte
-                break;
-            case 'v':
-                _windSockHidden = !_windSockHidden;   // montrer / cacher la manche à air
-                break;
-            case 'p':
-                _settings.Preview = !_settings.Preview;   // montrer / cacher la caméra aperçu (comme dans les options)
-                _settings.Save();
-                break;
-            case 'h':
-                _help = !_help;
-                break;
-            // D : mode défense des unités choisies (elles n'arrosent que les feux à leur portée, sans bouger d'elles-mêmes) ;
-            // A : comportement normal (pas avec Ctrl : Ctrl + A choisit tout le monde, Ctrl + D le débogage)
-            case 'd' when !CtrlDown():
-            case 'a' when !CtrlDown():
-            {
-                bool on = char.ToLowerInvariant(ch) == 'd';
-                List<Unit> chosen = _sel.Where(u => !u.Destroyed && (u.Nozzle != null || !u.IsVehicle)).ToList();
-                foreach (Unit u in chosen.Where(u => u.Defensive != on))
-                    DoDefense(u, on);
-                if (chosen.Count > 0)
-                    Log(on ? $"Mode défense : {chosen.Count} unité(s)" : $"Comportement normal : {chosen.Count} unité(s)");
-                break;
-            }
         }
     }
 
@@ -458,19 +430,34 @@ public sealed partial class OpenFDGame
     // largeur (pixels de la fenêtre) du bord qui fait défiler la caméra (option EdgeScroll)
     private const int EdgeBand = 2;
 
+    /// <summary>Clavier et souris (touches tenues) : combien la commande est demandée à cette image (0 ou 1).</summary>
+    private float HeldAmount(GameCommand c, KeyboardState k) => MathF.Min(1, KeyAmount(c, k) + MouseAmount(c, PointerState()));
+
     private void HandleArrows(KeyboardState k, float dt)
     {
-        float x = (k.IsKeyDown(Keys.Right) ? 1 : 0) - (k.IsKeyDown(Keys.Left) ? 1 : 0);
-        if (_replay != null && !(k.IsKeyDown(Keys.LeftControl) || k.IsKeyDown(Keys.RightControl)))
-            x = 0;   // replay : les flèches gauche et droite reculent ou avancent de 30 s (Ctrl + flèche tourne toujours la vue)
-        // Ctrl + flèche droite : la caméra tourne autour du point visé dans le sens des aiguilles d'une montre ; Ctrl + gauche : en sens inverse
-        if (k.IsKeyDown(Keys.LeftControl) || k.IsKeyDown(Keys.RightControl))
-        {
-            if (!_map)
-                _yaw -= x * 1.4f * dt;
+        float x = HeldAmount(GameCommand.CamRight, k) - HeldAmount(GameCommand.CamLeft, k);
+        // replay : les flèches gauche et droite reculent ou avancent de 30 s ; elles ne déplacent donc pas la vue
+        if (_replay != null && (k.IsKeyDown(Keys.Left) || k.IsKeyDown(Keys.Right)) && (ModsOf(k) & InputBinding.Mods.Ctrl) == 0)
             x = 0;
+        // tourner la caméra autour du point visé (par défaut Ctrl + flèches) : à droite, dans le sens des aiguilles d'une
+        // montre ; en haut : elle se relève (regarde plus loin), en bas : elle plonge
+        float rx = HeldAmount(GameCommand.RotRight, k) - HeldAmount(GameCommand.RotLeft, k);
+        float ry = HeldAmount(GameCommand.RotUp, k) - HeldAmount(GameCommand.RotDown, k);
+        if (!_map)
+        {
+            _yaw -= rx * 1.4f * dt;
+            _pitch = Math.Clamp(_pitch - ry * 1.1f * dt, 0.08f, 1.5f);
         }
-        float y = (k.IsKeyDown(Keys.Up) ? 1 : 0) - (k.IsKeyDown(Keys.Down) ? 1 : 0);
+        // zoom tenu (une touche du clavier, un bouton de la souris : la molette, elle, va cran par cran)
+        float zoom = HeldAmount(GameCommand.ZoomOut, k) - HeldAmount(GameCommand.ZoomIn, k);
+        if (zoom != 0)
+        {
+            if (_map)
+                _mapScale *= MathF.Exp(-zoom * 1.6f * dt);
+            else
+                _dist = Math.Clamp(_dist * MathF.Exp(zoom * 1.6f * dt), 300, 60000);
+        }
+        float y = HeldAmount(GameCommand.CamForward, k) - HeldAmount(GameCommand.CamBack, k);
         // option « déplacer la caméra par la souris aux limites de l'écran » : la souris tout au bord de la fenêtre agit
         // comme la flèche de ce côté (en haut : en avant ; en bas : en arrière), même avec Ctrl enfoncé
         if (_settings.EdgeScroll && IsActive && !_dragL && !_dragM && !_dragR && !_padActive)
@@ -507,7 +494,7 @@ public sealed partial class OpenFDGame
     /// </summary>
     private void HandleHeight(KeyboardState k, float dt)
     {
-        float up = (k.IsKeyDown(Keys.PageUp) ? 1 : 0) - (k.IsKeyDown(Keys.PageDown) ? 1 : 0);
+        float up = HeldAmount(GameCommand.CamUp, k) - HeldAmount(GameCommand.CamDown, k);
         if (up == 0 || _map)
             return;
         if (k.IsKeyDown(Keys.LeftShift) || k.IsKeyDown(Keys.RightShift))
@@ -686,30 +673,6 @@ public sealed partial class OpenFDGame
             return new SN.Vector2(o.X + d.X * hi, o.Y + d.Y * hi);
         }
         return null;
-    }
-
-    // double-clic (deux clics sur la même unité en moins de 0,4 s) sur une unité qui porte un civil : elle le pose au sol
-    private Unit? _lastClickUnit;
-    private DateTime _lastClickTime;
-
-    private void DoubleClickPutDown(double x, double y)
-    {
-        Unit? u = UnitAt(x, y);
-        DateTime now = DateTime.UtcNow;
-        bool twice = u != null && u == _lastClickUnit && (now - _lastClickTime).TotalSeconds < 0.4;
-        _lastClickUnit = twice ? null : u;
-        _lastClickTime = now;
-        if (twice && u!.IsCarrying && !u.Unconscious)
-        {
-            DoPutDown(u);
-            Log($"{UnitLabel(u)} : {u.Status}");
-        }
-        else if (twice && u!.Hose != null && !u.Unconscious)
-        {
-            // option des tuyaux : il pose sa lance et son tuyau à terre, là où il est
-            DoDropHose(u);
-            Log($"{UnitLabel(u)} : {u.Status}");
-        }
     }
 
     private void Select(double x, double y, bool add)

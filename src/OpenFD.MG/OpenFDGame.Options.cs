@@ -12,7 +12,7 @@ namespace OpenFD.MG;
 public sealed partial class OpenFDGame
 {
     /// <summary>Numéro de la livraison (openfdN) : mention du menu principal et titre de l'éditeur.</summary>
-    internal const string BuildNumber = "417";
+    internal const string BuildNumber = "420";
 
     private Settings _settings = new();
     private int _screen;          // 0 menu principal, 1 choix de la mission, 2 options, 3 pause, 4 sauvegardes, 9 choix du jeu
@@ -555,6 +555,11 @@ public sealed partial class OpenFDGame
             LoadScreenInput(k, m);
             return;
         }
+        if (_screen == 10)
+        {
+            KeysScreenInput(k, m);
+            return;
+        }
         // pause : « Recommencer », « Abandonner » ou « Quitter le jeu » attend sa confirmation ; écran principal : « Quitter »
         if ((_screen == 3 || _screen == 0) && _pauseAsk != null)
         {
@@ -939,6 +944,8 @@ public sealed partial class OpenFDGame
                     _settings.EdgeScroll = !_settings.EdgeScroll;
                     Changed();
                 }),
+                // clavier, souris, manette : la touche de chaque commande (OpenFDGame.KeysScreen.cs)
+                new(O("KeysButton"), null, true, _ => OpenKeysScreen()),
             },
             _ => new()
             {
@@ -1100,6 +1107,11 @@ public sealed partial class OpenFDGame
         if (_screen == 4)
         {
             RenderLoadScreen();
+            return;
+        }
+        if (_screen == 10)
+        {
+            RenderKeysScreen();
             return;
         }
         GraphicsDevice gd = GraphicsDevice;

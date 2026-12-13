@@ -21,4 +21,5 @@ public sealed class SavedGame
     public string? Gameplay { get; set; }   // sauvegarde et replay : réglages de jeu de la partie (GameplaySettings en JSON ; en réseau, ceux du serveur) ; absent dans les anciens fichiers : ceux du joueur
     public int Players { get; set; }   // replay d'une partie en réseau : nombre de joueurs (0 : partie seul)
     public bool? Night { get; set; }   // sauvegarde et replay : mission jouée de nuit (choix « Nuit ») ; absent dans les anciens fichiers : le choix actuel
+    public string? Build { get; set; }   // sauvegarde et replay : numéro de build d'OpenFD qui l'a écrit (test et débogage) ; absent dans les anciens fichiers
 }

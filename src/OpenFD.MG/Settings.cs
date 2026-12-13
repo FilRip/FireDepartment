@@ -47,6 +47,11 @@ public sealed class Settings
     public string LastMission { get; set; } = "";   // dernière mission jouée : page affichée en ouvrant la campagne
     public string LastDifficulty { get; set; } = "";   // sa difficulté (EASY, NORMAL, HARD) : choisie d'office dans les menus
     public bool Reflections { get; set; } = true;   // reflets des vitres et carrosseries (réglage caché : seulement dans le fichier)
+    /// <summary>
+    /// Touches redéfinies (écran « Redéfinir les touches », KeyBindings) : nom de la commande → clavier, souris, manette
+    /// (« Ctrl+Left », « Left x2 », « B long »… ; vide : aucune). Absent : les touches par défaut.
+    /// </summary>
+    public Dictionary<string, string[]>? Controls { get; set; }
 
     /// <summary>Dossier « Save » du jeu (à côté de Data) : OpenFD_options.json y est enregistré.</summary>
     public static string SaveDir = "";

@@ -284,9 +284,11 @@ public sealed partial class OpenFDGame
 
     /// <summary>
     /// Une action du cercle : son icône (curseur du jeu), l'ordre (clic droit, avec ou sans Ctrl, à ce point de la
-    /// fenêtre) ou l'unité à choisir ; ou une action à part (Do, avec son texte Label : poser le civil, le tuyau).
+    /// fenêtre) ou l'unité à choisir ; ou une action à part (Do, avec son texte Label : poser le civil, le tuyau) ;
+    /// Img remplace l'icône du curseur (le bouclier du mode défense), On l'entoure de vert (déjà activé).
     /// </summary>
-    private sealed record RadialItem(Cur Icon, bool Ctrl, float X, float Y, Unit? Choose, Action? Do = null, string? Label = null);
+    private sealed record RadialItem(Cur Icon, bool Ctrl, float X, float Y, Unit? Choose, Action? Do = null, string? Label = null,
+        Texture2D? Img = null, bool On = false);
 
     private (float cx, float cy, List<RadialItem> items, double opened)? _radial;
 
@@ -319,7 +321,11 @@ public sealed partial class OpenFDGame
         // sur un pompier : d'abord ses ordres à lui (aller à l'ambulance, poser le civil, poser le tuyau : FiremanItems),
         // comme le double clic à la souris
         if (UnitAt(x, y) is { IsVehicle: false } man)
+        {
             items.InsertRange(0, FiremanItems(new[] { man }, x, y));
+            if (!man.Unconscious && !man.Destroyed)
+                items.Insert(0, DefenseItem(man, x, y));
+        }
         if (items.Count == 0)
             return;   // rien à faire autour du doigt
         (float cx, float cy) = Fb(x, y);
@@ -377,6 +383,21 @@ public sealed partial class OpenFDGame
             items.Add(new RadialItem(ctrl, true, x, y, null));
         items.Add(new RadialItem(Cur.Unit, false, x, y, v));   // ou choisir ce véhicule
         _radial = (cx, cy, items, _touchClock);
+    }
+
+    /// <summary>
+    /// Mode défense de ce pompier (appui long sur lui) : le bouclier ; déjà en défense, l'icône est cerclée de vert et
+    /// la toucher le remet en attaque (comportement normal).
+    /// </summary>
+    private RadialItem DefenseItem(Unit man, float x, float y)
+    {
+        bool on = man.Defensive;
+        string label = on ? O("TouchDefenseOn") : O("TouchDefense");
+        return new RadialItem(Cur.Unit, false, x, y, null, () =>
+        {
+            DoDefense(man, !man.Defensive);
+            Log(man.Defensive ? $"Mode défense : {UnitLabel(man)}" : $"Comportement normal : {UnitLabel(man)}");
+        }, label, DefenseShield(), on);
     }
 
     /// <summary>Icônes du cercle : centres (écran) et rayon d'une icône.</summary>
@@ -460,8 +481,15 @@ public sealed partial class OpenFDGame
             bool picked = _padActive && i == _padPick;
             float ix = r.cx + (x - r.cx) * grow, iy = r.cy + (y - r.cy) * grow, rr = picked ? iconR * 1.2f : iconR;
             _ui.Rect(ix - rr, iy - rr, rr * 2, rr * 2, new SN.Vector4(0.08f, 0.08f, 0.1f, 0.88f));
-            _ui.Frame(ix - rr, iy - rr, rr * 2, rr * 2, picked ? new SN.Vector4(1f, 0.9f, 0.2f, 1) : new SN.Vector4(1f, 0.48f, 0.18f, 1), MathF.Max(1, (picked ? 3 : 2) * _scale));
-            if (_cursorImg.TryGetValue(item.Icon, out Texture2D? tex))
+            SN.Vector4 frame = picked ? new SN.Vector4(1f, 0.9f, 0.2f, 1) : item.On ? new SN.Vector4(0.3f, 0.9f, 0.35f, 1) : new SN.Vector4(1f, 0.48f, 0.18f, 1);
+            _ui.Frame(ix - rr, iy - rr, rr * 2, rr * 2, frame, MathF.Max(1, (picked || item.On ? 3 : 2) * _scale));
+            if (item.Img is { } img)
+            {
+                // image à part (bouclier) : dans le carré de l'icône, proportions gardées
+                float k = rr * 1.5f / MathF.Max(img.Width, img.Height), iw = img.Width * k, ih = img.Height * k;
+                _ui.Image(img, ix - iw / 2, iy - ih / 2, iw, ih, SN.Vector4.One);
+            }
+            else if (_cursorImg.TryGetValue(item.Icon, out Texture2D? tex))
                 _ui.Image(tex, ix - rr * 0.75f, iy - rr * 0.75f, rr * 1.5f, rr * 1.5f, SN.Vector4.One);
             string label = item.Label ?? Hud(RadialKey(item.Icon));
             float lw = _ui.Measure(label);

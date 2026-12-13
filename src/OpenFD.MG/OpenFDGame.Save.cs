@@ -364,6 +364,7 @@ public sealed partial class OpenFDGame
             // réglages de jeu de la partie : rechargée (ici ou chez un ami), elle se rejoue avec les mêmes règles
             Gameplay = _netGame && _net != null && !string.IsNullOrEmpty(_net.Settings) ? _net.Settings : _activeGameplay,
             Night = _night,   // rechargée de nuit si elle était jouée de nuit
+            Build = BuildNumber,   // build d'OpenFD qui l'a écrite (test et débogage)
         };
         try
         {
@@ -405,6 +406,7 @@ public sealed partial class OpenFDGame
     {
         _inGame = false;
         _audio?.PauseAll(false);
+        Console.WriteLine($"Sauvegarde chargée : {g.Mission}, écrite par la build {g.Build ?? "?"} (jeu : build {BuildNumber})");
         _loadNat = g.Nationality;   // les unités de la partie sauvegardée, même si l'option a changé depuis
         // réglages de jeu de la partie sauvegardée (mort, tuyaux, endurance…), même si les options du joueur (ou d'un ami
         // qui recharge la sauvegarde) sont autres : mis avant la mission, ils restent jusqu'à la partie suivante (ReplayStop)
@@ -475,19 +477,31 @@ public sealed partial class OpenFDGame
     }
 
     // ---- touches rapides : F5 sauvegarde, F9 recharge la dernière sauvegarde ----
-    private bool QuickSaveKeys(KeyboardState k)
+    /// <summary>Sauvegarde rapide (F5 par défaut, touche redéfinissable).</summary>
+    private void QuickSave()
     {
-        if (Pressed(k, Keys.F5) && !_ended && _replay == null && SaveGame() != null)
+        if (!_ended && _replay == null && SaveGame() != null)
         {
             Log(L("&Save", "Sauver") + " : OK");
             BottomNote(Hud("GameSaved"));   // une fois la sauvegarde écrite
         }
-        if (Pressed(k, Keys.F9) && !_netGame && Saves().FirstOrDefault() is { game: { } last })
-        {
-            LoadGame(last);
-            return true;
-        }
-        return false;
+    }
+
+    /// <summary>Chargement de la dernière sauvegarde (F9 par défaut, touche redéfinissable) ; rend vrai s'il a eu lieu.</summary>
+    private bool QuickLoad()
+    {
+        if (_netGame || Saves().FirstOrDefault() is not { game: { } last })
+            return false;
+        LoadGame(last);
+        return true;
+    }
+
+    /// <summary>Sauvegarde et chargement rapides du clavier ; rend vrai si une partie vient d'être chargée.</summary>
+    private bool QuickSaveKeys(List<GameCommand> keyHits)
+    {
+        if (keyHits.Contains(GameCommand.QuickSave))
+            QuickSave();
+        return keyHits.Contains(GameCommand.QuickLoad) && QuickLoad();
     }
 
     // ---- écran 4 : liste des sauvegardes ----

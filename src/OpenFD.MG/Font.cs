@@ -17,7 +17,7 @@ public sealed class Font
     private static readonly Dictionary<char, string> Subst = new()
     {
         ['–'] = "-", ['—'] = "-", ['‒'] = "-", ['−'] = "-", ['…'] = "...", ['←'] = "<", ['→'] = ">", ['↑'] = "^", ['↓'] = "v",
-        ['‘'] = "'", ['’'] = "'", ['“'] = "\"", ['”'] = "\"", ['«'] = "\"", ['»'] = "\"", ['\u00a0'] = " ", ['\u202f'] = " ", ['✔'] = "OK", ['✓'] = "OK",
+        ['‘'] = "'", ['’'] = "'", ['“'] = "\"", ['”'] = "\"", ['„'] = "\"", ['«'] = "\"", ['»'] = "\"", ['\u00a0'] = " ", ['\u202f'] = " ", ['✔'] = "OK", ['✓'] = "OK",
     };
 
     /// <summary>Le texte tel que la police peut l'écrire (caractères absents remplacés, ou retirés).</summary>

@@ -68,10 +68,6 @@ public sealed partial class OpenFDGame
     private bool _padKbd;                       // clavier visuel ouvert (pseudo, adresse IP)
     private int _padKbRow = 1, _padKbCol;       // touche visée
     private bool _padKbShift;                   // majuscules
-    private double _padYAt;
-    private bool _padYDone;
-    private double _padBAt;
-    private bool _padBArmed;                    // B appuyé en jeu : relâché avant 1 seconde, il vide le choix
     private Cur _padCur = Cur.Normal;           // ce que ferait A sous le sélecteur (icône à côté de lui)
 
     private bool PadOn => (_settings.Gamepad || Environment.GetEnvironmentVariable("FD3_MANETTE") != null) && !EditorMode;
@@ -107,6 +103,7 @@ public sealed partial class OpenFDGame
         _sysBack = _sysBackPending;
         _sysBackPending = false;
         ReadPad();
+        PadInputFrame();   // appuis simples et longs, pour les commandes redéfinissables (OpenFDGame.Bindings.cs)
         SystemBack();
         if (!PadOn)
         {
@@ -164,7 +161,7 @@ public sealed partial class OpenFDGame
                 if (PadHit(PadB.A))
                     _padKeys.Add(Keys.Enter);
                 if (PadHit(PadB.X))
-                    _padKeys.Add(_screen == 4 ? Keys.Delete : Keys.N);   // sauvegardes, replays : effacer ; sinon normal / nuit
+                    _padKeys.Add(_screen is 4 or 10 ? Keys.Delete : Keys.N);   // sauvegardes, replays, touches : effacer ; sinon normal / nuit
                 if (PadHit(PadB.LB))
                     _padKeys.Add(Keys.PageUp);
                 if (PadHit(PadB.RB))
@@ -577,6 +574,7 @@ public sealed partial class OpenFDGame
             return true;   // ces boutons ont déjà servi à cette image (Start qui vient de passer le briefing…)
         _dragL = _dragR = _dragM = _dragMini = false;
         float cx = _winW / 2f, cy = _winH / 2f;   // le sélecteur (fenêtre)
+        // Start : la pause, toujours (en plus de la touche choisie pour « Pause », qui passe par les commandes plus bas)
         if (PadHit(PadB.Start) && _replay == null)
         {
             CloseRadial();
@@ -618,54 +616,21 @@ public sealed partial class OpenFDGame
                 AirTargetInput(new KeyboardStateLike(true), false, false, cx, cy);
             return true;
         }
-        if (PadHit(PadB.A))
-            PadA(cx, cy);
-        // B relâché vite : plus aucune unité choisie ; tenu 1 seconde : poser le civil ou le tuyau (PadPutDownRadial)
-        if (PadHit(PadB.B))
+        // commandes à un coup (touches redéfinissables, OpenFDGame.Bindings.cs ; par défaut : A choisir ou donner l'ordre,
+        // B relâché vite plus aucune unité choisie, B tenu 1 seconde poser le civil ou le tuyau, X recharger / soigner,
+        // Y les pompiers à pied, Y tenu toutes les unités, LB / RB unité précédente / suivante, clic du stick gauche la vue
+        // du début, Back les objectifs)
+        foreach (GameCommand c in KeyBindings.All)
         {
-            _padBAt = _padClock;
-            _padBArmed = true;
+            if (KeyBindings.Held(c) || !KeyBindings.InView(c, false) || !PadCmdHit(c))
+                continue;
+            DoCommand(c, true, cx, cy);
+            if (_radial != null || _padObj >= 0 || _menu)
+                return true;   // le cercle des ordres, la liste des objectifs ou un menu vient de s'ouvrir
         }
-        if (_padBArmed && PadHeld(PadB.B) && _padClock - _padBAt >= 1)
-        {
-            _padBArmed = false;
-            PadPutDownRadial(cx, cy);
-        }
-        if (_padBArmed && PadReleased(PadB.B))
-        {
-            _padBArmed = false;
-            _sel.Clear();
-        }
-        if (PadHit(PadB.X))
-            PadRefill();
-        // Y : les pompiers à pied ; tenu 1 seconde : toutes les unités
-        if (PadHit(PadB.Y))
-        {
-            _padYAt = _padClock;
-            _padYDone = false;
-        }
-        if (PadHeld(PadB.Y) && !_padYDone && _padClock - _padYAt >= 1)
-        {
-            PadSelectAll(true);
-            _padYDone = true;
-        }
-        if (PadReleased(PadB.Y) && !_padYDone)
-        {
-            PadSelectAll(false);
-            _padYDone = true;
-        }
-        if (PadHit(PadB.LB) || PadHit(PadB.RB))
-            PadNextUnit(PadHit(PadB.RB));
-        if (PadHit(PadB.L3) || PadHit(PadB.R3))
-            PadHomeView();
-        if (PadHit(PadB.Back) && Host is { } h && h.Objectives.Count > 0)
-        {
-            _showObjectives = true;
-            _padObj = 0;
-            PadObjectiveLook();
-        }
-        // haut / bas de la croix : le cadre rouge sur les casernes, en partant de celle du bas
-        if ((PadHit(PadB.Up) || PadHit(PadB.Down)) && SelectionPanelRect() != null && PanelRows().Count > 0)
+        // haut / bas de la croix (s'ils ne servent pas à une commande) : le cadre rouge sur les casernes, en partant de celle du bas
+        bool teamKeys = (PadHit(PadB.Up) && !PadBound(InputBinding.PadInput.DUp)) || (PadHit(PadB.Down) && !PadBound(InputBinding.PadInput.DDown));
+        if (teamKeys && SelectionPanelRect() != null && PanelRows().Count > 0)
             _padTeam = 0;
         return true;
     }
@@ -780,31 +745,69 @@ public sealed partial class OpenFDGame
     /// <summary>Stick gauche : déplacer la vue ; stick droit : la tourner et l'incliner ; LT / RT : zoom arrière / avant.</summary>
     private void PadCamera(float dt)
     {
-        SN.Vector2 l = _padL;
+        // touches redéfinissables (par défaut : stick gauche déplacer, stick droit tourner, LT / RT zoom arrière / avant)
+        SN.Vector2 l = new SN.Vector2(PadAmount(GameCommand.CamRight) - PadAmount(GameCommand.CamLeft), PadAmount(GameCommand.CamForward) - PadAmount(GameCommand.CamBack));
+        float zoom = PadAmount(GameCommand.ZoomOut) - PadAmount(GameCommand.ZoomIn);
         if (_map)
         {
-            if (l.Length() > 0.15f)
+            if (l.Length() > 0.01f)
                 _mapCenter += l * (600 * _scale / _mapScale) * dt;
+            if (MathF.Abs(zoom) > 0.05f)
+                _mapScale *= MathF.Exp(-zoom * 1.6f * dt);
             return;
         }
-        if (l.Length() > 0.15f)
+        if (l.Length() > 0.01f)
         {
             StopFollow();   // la vue change de place : le suivi caméra s'arrête
             SN.Vector3 back = new SN.Vector3(MathF.Cos(_yaw), MathF.Sin(_yaw), 0);
             SN.Vector3 right = new SN.Vector3(-back.Y, back.X, 0);
             _target += (right * l.X - back * l.Y) * (_dist * 0.8f) * dt;
         }
-        if (MathF.Abs(_padR.X) > 0.15f)
-            _yaw -= _padR.X * 1.8f * dt * (_settings.InvertX ? -1 : 1);
-        if (MathF.Abs(_padR.Y) > 0.15f)
-            _pitch = Math.Clamp(_pitch - _padR.Y * 1.1f * dt * (_settings.InvertY ? -1 : 1), 0.08f, 1.5f);
-        float zoom = _padLT - _padRT;
+        float rx = PadAmount(GameCommand.RotRight) - PadAmount(GameCommand.RotLeft), ry = PadAmount(GameCommand.RotUp) - PadAmount(GameCommand.RotDown);
+        if (MathF.Abs(rx) > 0.01f)
+            _yaw -= rx * 1.8f * dt * (_settings.InvertX ? -1 : 1);
+        if (MathF.Abs(ry) > 0.01f)
+            _pitch = Math.Clamp(_pitch - ry * 1.1f * dt * (_settings.InvertY ? -1 : 1), 0.08f, 1.5f);
+        float up = PadAmount(GameCommand.CamUp) - PadAmount(GameCommand.CamDown);
+        if (MathF.Abs(up) > 0.01f)
+        {
+            float eyeZ = _target.Z + _dist * MathF.Sin(_pitch);
+            float ground = MathF.Max(0, GroundAt(_target.X, _target.Y));
+            float speed = MathF.Max(200, 0.5f * (eyeZ - ground));
+            _target.Z += Math.Clamp(eyeZ + up * speed * dt, ground + 100, 60000) - eyeZ;
+        }
         if (MathF.Abs(zoom) > 0.05f)
             _dist = Math.Clamp(_dist * MathF.Exp(zoom * 1.6f * dt), 300, 60000);
     }
 
-    /// <summary>A, au sélecteur : choisir l'unité, les ordres d'un véhicule, ou donner l'ordre (en cercle s'il y en a plusieurs).</summary>
-    private void PadA(float cx, float cy)
+    /// <summary>
+    /// « Choisir » (A), au sélecteur : choisir l'unité ; si « Actions » n'a pas de touche à la manette (orders), A donne
+    /// aussi les ordres : ceux d'un véhicule (des pompiers à pied étant choisis), ou l'ordre là où il vise (PadOrder).
+    /// </summary>
+    private void PadA(float cx, float cy, bool orders)
+    {
+        Unit? who = UnitAt(cx, cy);
+        bool walkers = _sel.Any(u => !u.IsVehicle && !u.Unconscious);
+        if (orders && walkers && who is { IsVehicle: true })
+        {
+            PadOrder(cx, cy);
+            return;
+        }
+        if (who is { Unconscious: false })
+        {
+            if (!_sel.Contains(who))
+                Select(cx, cy, true);   // ajoutée au choix
+            return;
+        }
+        if (orders)
+            PadOrder(cx, cy);
+    }
+
+    /// <summary>
+    /// « Actions », au sélecteur : les ordres d'un véhicule (des pompiers à pied étant choisis), ou l'ordre là où il vise
+    /// (en cercle s'il y en a plusieurs possibles).
+    /// </summary>
+    private void PadOrder(float cx, float cy)
     {
         Unit? who = UnitAt(cx, cy);
         bool walkers = _sel.Any(u => !u.IsVehicle && !u.Unconscious);
@@ -812,12 +815,6 @@ public sealed partial class OpenFDGame
         {
             OpenVehicleRadial(cx, cy, v);
             _padPick = 0;
-            return;
-        }
-        if (who is { Unconscious: false })
-        {
-            if (!_sel.Contains(who))
-                Select(cx, cy, true);   // ajoutée au choix
             return;
         }
         if (_sel.Count == 0)

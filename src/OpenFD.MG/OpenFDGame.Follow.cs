@@ -15,7 +15,6 @@ public sealed partial class OpenFDGame
     private Unit? _follow;          // unité suivie par la vue normale (touche Alt), ou null
     private string? _bottomNote;     // court message en bas au milieu (« Partie sauvegardée »), à la place de « Suivi caméra »
     private long _bottomNoteUntil;   // fin de son affichage (horloge réelle, ms : il reste affiché même en pause)
-    private bool _altAlone;         // Alt enfoncé sans autre touche (Alt + Entrée : plein écran, pas de suivi)
 
     /// <summary>Unité montrée par l'aperçu : la première de la sélection encore en état ; à bord, son véhicule.</summary>
     private Unit? PreviewUnit()
@@ -40,23 +39,12 @@ public sealed partial class OpenFDGame
     /// <summary>Point regardé : l'unité telle qu'elle est affichée (position adoucie entre deux pas de simulation).</summary>
     private SN.Vector3 FollowPoint(Unit u) => PoseOf(u, u.Position, u.Heading).p;
 
-    /// <summary>Touche Alt : démarre ou arrête le suivi de l'unité choisie ; à chaque image, la vue va vers elle.</summary>
+    /// <summary>
+    /// Suivi caméra : la commande « Caméra suivi » (Alt seul par défaut, relâché sans avoir servi à autre chose :
+    /// Alt + Entrée, Alt + Tab…) le démarre ou l'arrête (DoCommand) ; à chaque image, la vue va vers l'unité suivie.
+    /// </summary>
     private void UpdateFollow(KeyboardState k, float dt)
     {
-        // le suivi change quand on relâche Alt, s'il n'a servi à rien d'autre (Alt + Entrée, Alt + Tab…)
-        bool alt = k.IsKeyDown(Keys.LeftAlt) || k.IsKeyDown(Keys.RightAlt);
-        bool altBefore = _kPrev.IsKeyDown(Keys.LeftAlt) || _kPrev.IsKeyDown(Keys.RightAlt);
-        if (alt && !altBefore)
-            _altAlone = true;
-        if (alt && k.GetPressedKeys().Any(key => key != Keys.LeftAlt && key != Keys.RightAlt))
-            _altAlone = false;
-        if (!alt && altBefore && _altAlone && IsActive && !_map && !_cineOn)
-        {
-            _follow = _follow != null ? null : PreviewUnit();
-            _bottomNote = null;   // le suivi caméra prend la place du message
-        }
-        if (!alt)
-            _altAlone = false;
         if (_follow == null)
             return;
         // l'unité monte dans un véhicule : la vue suit le véhicule ; détruite ou retirée de la partie : le suivi s'arrête
@@ -163,7 +151,7 @@ public sealed partial class OpenFDGame
             _bottomNote = null;
         if ((_bottomNote != null || _follow != null || _fps != null) && !_map && !_cineOn)
         {
-            string s = _bottomNote ?? (_fps != null ? Hud(FpsThird && !FpsAnim ? "FpsThirdView" : "FpsView") : O("CameraFollow"));
+            string s = _bottomNote ?? (_fps != null ? FpsViewNote(Hud(FpsThird && !FpsAnim ? "FpsThirdView" : "FpsView")) : O("CameraFollow"));
             float pad = 10 * _scale, tw = _ui.Measure(s) + 2 * pad, th = _ui.LineHeight + pad;
             float tx = (_fbW - tw) / 2, ty = _fbH - th - 150 * _scale;   // au-dessus de la barre des unités
             _ui.Rect(tx, ty, tw, th, new SN.Vector4(0.09f, 0.09f, 0.11f, 0.8f));

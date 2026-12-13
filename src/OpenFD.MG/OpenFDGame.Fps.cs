@@ -33,6 +33,9 @@ public sealed partial class OpenFDGame
     private const float FpsFov = 70f;
     private const float FpsTurnRate = 1.3f;    // véhicule : virage au clavier (radians par seconde)
     private const float FpsRunFactor = 2f;     // Maj : course
+    private const float FpsPadTurn = 2.4f;     // regard à la manette : virage (radians par seconde, stick à fond)
+    private const float FpsPadPitch = 1.6f;    // et hauteur
+    private bool _fpsSprayWas;                 // « arroser » tenu à l'image précédente
 
     /// <summary>Corps qui se déplace : le véhicule où l'unité est montée, ou l'unité elle-même.</summary>
     private Unit? FpsBody => _fps == null ? null : _fps.InVehicle ?? _fps;
@@ -172,9 +175,14 @@ public sealed partial class OpenFDGame
         }
         Mouse.SetPosition(cx, cy);
         _fpsMouseReady = true;
-        // déplacement : Z/W avant, S arrière, Q/A gauche, D droite (touches physiques des deux claviers)
-        float fwd = (k.IsKeyDown(Keys.Z) || k.IsKeyDown(Keys.W) || k.IsKeyDown(Keys.Up) ? 1 : 0) - (k.IsKeyDown(Keys.S) || k.IsKeyDown(Keys.Down) ? 1 : 0);
-        float side = (k.IsKeyDown(Keys.D) || k.IsKeyDown(Keys.Right) ? 1 : 0) - (k.IsKeyDown(Keys.Q) || k.IsKeyDown(Keys.A) || k.IsKeyDown(Keys.Left) ? 1 : 0);
+        // regard à la manette (stick droit par défaut) ou au clavier : touches redéfinissables
+        float lookX = FpsAmount(GameCommand.FpsLookRight, k, m) - FpsAmount(GameCommand.FpsLookLeft, k, m);
+        float lookY = FpsAmount(GameCommand.FpsLookUp, k, m) - FpsAmount(GameCommand.FpsLookDown, k, m);
+        _fpsYaw -= lookX * FpsPadTurn * dt * (_settings.InvertX ? -1 : 1);
+        _fpsPitch = Math.Clamp(_fpsPitch + lookY * FpsPadPitch * dt * (_settings.InvertY ? -1 : 1), -1.35f, 1.35f);
+        // déplacement (touches redéfinissables : Z Q S D sur un clavier français, W A S D sinon, stick gauche)
+        float fwd = FpsAmount(GameCommand.FpsForward, k, m) - FpsAmount(GameCommand.FpsBack, k, m);
+        float side = FpsAmount(GameCommand.FpsRight, k, m) - FpsAmount(GameCommand.FpsLeft, k, m);
         float step = _paused ? 0 : dt * _speed;
         bool moved = false;
         SN.Vector3 bodyFrom = body.Position;
@@ -194,10 +202,12 @@ public sealed partial class OpenFDGame
         {
             SN.Vector2 f = new SN.Vector2(MathF.Cos(_fpsYaw), MathF.Sin(_fpsYaw));
             SN.Vector2 r = new SN.Vector2(MathF.Sin(_fpsYaw), -MathF.Cos(_fpsYaw));
+            // stick à demi poussé : il marche moins vite
+            float push = MathF.Min(1, MathF.Sqrt(fwd * fwd + side * side));
             SN.Vector2 dir = SN.Vector2.Normalize(f * fwd + r * side);
             // Maj : il court (vitesse × 2), sauf s'il porte un civil
             bool run = (k.IsKeyDown(Keys.LeftShift) || k.IsKeyDown(Keys.RightShift)) && !u.IsCarrying;
-            float speed = u.Speed * (u.Carry == CarryPhase.Walking ? UnitManager.CarrySpeed : 1f) * (run ? FpsRunFactor : 1f);
+            float speed = u.Speed * (u.Carry == CarryPhase.Walking ? UnitManager.CarrySpeed : 1f) * (run ? FpsRunFactor : 1f) * push;
             moved = _session.Units.ManualStep(u, dir * speed * step);
             if (moved)
                 u.Heading = MathF.Atan2(dir.Y, dir.X);
@@ -210,34 +220,42 @@ public sealed partial class OpenFDGame
             u.ManualMove = false;
         _target = body.Position;   // ombres, sons, toits : autour de l'unité
         FpsCamera(dt);
-        FpsSpray(m);
-        // clic droit : poser le civil porté, sinon agir sur ce qui est visé au centre de l'écran
-        bool pressR = m.RightButton == ButtonState.Pressed && _mPrev.RightButton == ButtonState.Released;
-        if (pressR)
+        bool spray = FpsAmount(GameCommand.FpsSpray, k, m) > 0.5f;
+        FpsSpray(spray, spray && !_fpsSprayWas);
+        _fpsSprayWas = spray;
+        // « FPS : action » à la souris (clic droit par défaut) ; au clavier et à la manette : DoCommand
+        if (MouseHits(m, true).Contains(GameCommand.FpsAction))
+            FpsAct();
+    }
+
+    /// <summary>
+    /// « FPS : action » : poser le civil porté ; à bord, descendre du véhicule ; sinon agir sur ce qui est visé au centre
+    /// de l'écran.
+    /// </summary>
+    private void FpsAct()
+    {
+        if (_fps is not { } u)
+            return;
+        if (u.IsCarrying && u.Carry == CarryPhase.Walking)
         {
-            if (u.IsCarrying && u.Carry == CarryPhase.Walking)
-            {
-                DoPutDown(u);
-                Log($"{UnitLabel(u)} : {u.Status}");
-            }
-            else if (u.InVehicle is { } car)
-                DoUnload(car);   // à bord : clic droit pour descendre du véhicule
-            else
-                CommandWithFeedback(cx, cy);
+            DoPutDown(u);
+            Log($"{UnitLabel(u)} : {u.Status}");
         }
+        else if (u.InVehicle is { } car)
+            DoUnload(car);
+        else
+            CommandWithFeedback(_winW / 2, _winH / 2);
     }
 
     /// <summary>
     /// Clic gauche maintenu : la lance arrose le feu visé ; sans feu dans le viseur, l'eau part devant soi. Dans un camion à
     /// lance conduit par le joueur, c'est la lance du camion qui arrose, vers où regarde la caméra (dans l'angle de la lance).
     /// </summary>
-    private void FpsSpray(MouseState m)
+    private void FpsSpray(bool held, bool pressed)
     {
         Unit u = _fps!;
         Unit shooter = FpsBody!;
         bool truck = shooter.IsVehicle;
-        bool held = m.LeftButton == ButtonState.Pressed;
-        bool pressed = held && _mPrev.LeftButton == ButtonState.Released;
         _fpsJetEnd = null;
         bool able = truck ? shooter.Nozzle != null && !shooter.Moving && !shooter.Destroyed
             : !_map && !FpsAnim && u.Nozzle != null && !u.IsCarrying && u.Opening == null && u.UseTarget == null && !u.Moving;

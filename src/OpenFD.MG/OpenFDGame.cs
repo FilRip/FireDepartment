@@ -168,6 +168,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         GraphicsDevice gd = GraphicsDevice;
         Tex.Init(gd);
         Ui.InitHard(gd);
+        BindingIcons.Init(gd);   // icônes de l'écran « Redéfinir les touches »
         _ui = new Ui(gd) { Scale = _scale };
         UseGameFont(null);   // police du jeu (Data\Fonte\font18.fnt)
         _lit = new BasicEffect(gd) { TextureEnabled = true, LightingEnabled = true, FogEnabled = true };
@@ -210,6 +211,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
             _music = new MusicPlayer(_files.DataDir);
         LoadCursors();
         _settings = Settings.Load(_files.DataDir);
+        LoadBindings();   // touches redéfinies (OpenFDGame.Bindings.cs)
         ApplySettings();
         RefreshScale();   // taille du HUD des options
         // difficulté de la dernière mission jouée (options) : celle choisie d'office dans les menus
@@ -3430,6 +3432,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         RenderPadHud();        // manette : le sélecteur au centre, l'objectif visé
         RenderNetHud();
         RenderReplayBar();
+        RenderHelpPanel();     // aide (touche H) : par-dessus tout
     }
 
     private void RenderHudCore()
@@ -3502,12 +3505,6 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
             foreach (string dh in DebugHelp)
                 lines.Add((Hud(dh), (_debugExtinguish && dh == "DebugF4") || (_debugTeleport && dh == "DebugF5") || (_debugSave && dh == "DebugF6") ? accent : muted));
         }
-        if (_help)
-        {
-            lines.Add(("", txt));
-            for (int i = 1; i <= 7; i++)
-                lines.Add((Hud("HelpKeys" + i), muted));
-        }
         if (_shadowMap != null && Environment.GetEnvironmentVariable("FD3_VOIR_OMBRES") != null)
             _ui.Image(_shadowMap, _fbW - 410, 10, 400, 400, SN.Vector4.One);
         if (SelectionRect() is { } sr)
@@ -3515,6 +3512,15 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
             _ui.Rect(sr.x, sr.y, sr.w, sr.h, new SN.Vector4(0.3f, 0.75f, 1f, 0.15f));
             _ui.Frame(sr.x, sr.y, sr.w, sr.h, new SN.Vector4(0.45f, 0.85f, 1f, 0.9f), MathF.Max(1, _scale));
         }
+        // barre de vie des portes et fenêtres entamées : sous les cadres de l'interface
+        if (!_map)
+            foreach (Opening o in _session.Units.Openings.Where(o => o.State != OpeningState.Broken && o.Life < o.MaxLife))
+                if (Project(o.Center + new SN.Vector3(0, 0, 160)) is { } bp && bp.X > 0 && bp.Y > 0 && bp.X < _fbW && bp.Y < _fbH)
+                {
+                    float bw = 60 * _scale, k = Math.Clamp(o.Life / o.MaxLife, 0, 1);
+                    _ui.Rect(bp.X - bw / 2 - 2 * _scale, bp.Y - 2 * _scale, bw + 4 * _scale, 10 * _scale, new SN.Vector4(0, 0, 0, 0.7f));
+                    _ui.Rect(bp.X - bw / 2, bp.Y, bw * k, 6 * _scale, new SN.Vector4(1 - k, 0.3f + 0.6f * k, 0.2f, 1));
+                }
         float m = 12 * _scale, pad = 14 * _scale;
         float lh = _ui.LineHeight + 4 * _scale, w = lines.Max(l => _ui.Measure(l.s)) + 2 * pad, h = lines.Count * lh + 20 * _scale;
         // option « Afficher la batterie » : sa charge sur la ligne de la mission, calée à droite du cadre
@@ -3525,6 +3531,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         if (PauseButtonShown || MuteIconShown)
             px0 -= PauseButtonRect().w + m;   // mode tactile : l'icône « pause » prend le coin ; son coupé : le haut-parleur barré
         _ui.Rect(px0, m, w, h, panel);
+        _helpAt = (px0 + w, m + h + 8 * _scale);   // aide (touche H) : juste dessous, à droite (RenderHelpPanel)
         float y = m + 10 * _scale;
         if (battery != null)
             _ui.Text(px0 + w - pad - _ui.Measure(battery), y, battery, Battery.Percent() <= 20 ? new SN.Vector4(1f, 0.35f, 0.3f, 1) : txt);
@@ -3533,15 +3540,6 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
             _ui.Text(px0 + pad, y, s, c);
             y += lh;
         }
-        // barre de vie des portes et fenêtres entamées
-        if (!_map)
-            foreach (Opening o in _session.Units.Openings.Where(o => o.State != OpeningState.Broken && o.Life < o.MaxLife))
-                if (Project(o.Center + new SN.Vector3(0, 0, 160)) is { } bp && bp.X > 0 && bp.Y > 0 && bp.X < _fbW && bp.Y < _fbH)
-                {
-                    float bw = 60 * _scale, k = Math.Clamp(o.Life / o.MaxLife, 0, 1);
-                    _ui.Rect(bp.X - bw / 2 - 2 * _scale, bp.Y - 2 * _scale, bw + 4 * _scale, 10 * _scale, new SN.Vector4(0, 0, 0, 0.7f));
-                    _ui.Rect(bp.X - bw / 2, bp.Y, bw * k, 6 * _scale, new SN.Vector4(1 - k, 0.3f + 0.6f * k, 0.2f, 1));
-                }
         if (_log.Count > 0 && _debugAi)   // journal (feux, arrivées, explosions…) : seulement avec les infos de débogage (touche D)
         {
             // journal : en haut, au centre de l'écran
