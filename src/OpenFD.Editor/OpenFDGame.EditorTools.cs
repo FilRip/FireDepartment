@@ -1,6 +1,8 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
+
 using OpenFD.Formats;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
@@ -34,12 +36,12 @@ public sealed partial class OpenFDGame
         if (!_edLeftOpen || !_edLoaded)
             return;
         float s = _scale, x = 0, y = EdMenuH, w = EdLeftW, h = _fbH - y, pad = 6 * s, rowH = _ui.LineHeight + 6 * s, sb = EdScrollW;
-        List<EditorObject> list = _edObjects.OrderBy(o => o.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        List<EditorObject> list = [.. _edObjects.OrderBy(o => o.Name, StringComparer.OrdinalIgnoreCase)];
         _ui.Begin();
         _ui.Rect(x, y, w, h, EdPanel);
         _ui.Frame(x + 1, y + 1, w - 2, h - 2, EdLine, MathF.Max(1, s));
         string filter = EdFilterOf("gauche.filtre", _edLeftFilter);
-        list = list.Where(o => EdNameMatches(o.Name, filter)).ToList();
+        list = [.. list.Where(o => EdNameMatches(o.Name, filter))];
         _ui.Text(x + pad, y + pad, EdFit(Tr("LeftTitle", "Objets de la carte ({0})", list.Count), w - 2 * pad), EdAccent);
         float fh = _ui.LineHeight + 10 * s;
         EdFilterField("gauche.filtre", x + pad, y + pad + rowH, w - 2 * pad, fh, _edLeftFilter, v => _edLeftFilter = v);
@@ -150,7 +152,7 @@ public sealed partial class OpenFDGame
         float dz = EdCtrl ? (EdKeyRepeat(Keys.PageUp) ? 1 : 0) - (EdKeyRepeat(Keys.PageDown) ? 1 : 0) : 0;
         if (d == SN.Vector2.Zero && dz == 0)
             return;
-        SN.Vector2 from = new SN.Vector2(e.Position.X, e.Position.Y), to = from + d * step;
+        SN.Vector2 from = new(e.Position.X, e.Position.Y), to = from + d * step;
         float above = e.Position.Z - EdGroundZ(from);
         e.Position = new SN.Vector3(to, EdGroundZ(to) + above + dz * step);
         EdPlace(e);
@@ -247,7 +249,7 @@ public sealed partial class OpenFDGame
         int i = g.Index(cx, cy);
         string id = $"case.{cx}.{cy}.";
         // type de sol : comme un clic dans la vue grille (marcher, mur = croix rouge, porte = trait)
-        string[] kinds = { Tr("GridFloor", "sol"), Tr("GridWall", "mur"), Tr("GridDoor", "porte") };
+        string[] kinds = [Tr("GridFloor", "sol"), Tr("GridWall", "mur"), Tr("GridDoor", "porte")];
         int kind = (int)CellState(g, i);
         EdPropChoice(Tr("GridCellType", "Type de sol"), kinds[kind], () => (kinds.ToList(), kind), k =>
         {
@@ -275,7 +277,7 @@ public sealed partial class OpenFDGame
         if (!_edGridView || _edCell is not { } c || _session.Grid is not { } g || !g.Inside(c.x, c.y))
             return;
         float cx0 = c.x * Grid.CellSize, cy0 = c.y * Grid.CellSize, cz = g.GroundHeight[g.Index(c.x, c.y)] + 5;
-        Color yellow = new Color(255, 210, 40);
+        Color yellow = new(255, 210, 40);
         EdLine3(new(cx0, cy0, cz), new(cx0 + Grid.CellSize, cy0, cz), yellow);
         EdLine3(new(cx0 + Grid.CellSize, cy0, cz), new(cx0 + Grid.CellSize, cy0 + Grid.CellSize, cz), yellow);
         EdLine3(new(cx0 + Grid.CellSize, cy0 + Grid.CellSize, cz), new(cx0, cy0 + Grid.CellSize, cz), yellow);

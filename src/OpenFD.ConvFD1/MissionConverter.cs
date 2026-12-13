@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Text;
+
 using OpenFD.Formats;
 using OpenFD.MG;
 
@@ -23,13 +24,13 @@ public sealed partial class MissionConverter
     public required string Mission { get; init; }
     /// <summary>Nom de la mission convertie (dossiers et fichiers du moteur).</summary>
     public required string Name { get; init; }
-    public List<string> Report { get; } = new();
+    public List<string> Report { get; } = [];
 
     /// <summary>
     /// Classes FD1 qui ne sont pas du décor : personnages (remplacés par des unités et des civils du moteur), véhicules des
     /// pompiers (« Tanker », « MMaster » : remplacés par les véhicules de l'équipe de départ), fanions des points de passage.
     /// </summary>
-    private static readonly HashSet<string> NotScenery = new(StringComparer.OrdinalIgnoreCase) { "ActeurUnit", "Tanker", "MMaster", "WayPoint", "FireFighter", "Aerial", "WaterTower" };
+    private static readonly HashSet<string> NotScenery = [with(StringComparer.OrdinalIgnoreCase), "ActeurUnit", "Tanker", "MMaster", "WayPoint", "FireFighter", "Aerial", "WaterTower"];
 
     /// <summary>Véhicules des pompiers FD1 (classe) → véhicule du moteur.</summary>
     private static readonly Dictionary<string, string> Vehicles = new(StringComparer.OrdinalIgnoreCase)
@@ -253,10 +254,10 @@ public sealed partial class MissionConverter
     /// </summary>
     private static (List<Fd3Mesh> roof, List<Fd3Mesh> feet) SplitRoofFeet(List<Fd3Mesh> meshes, Matrix4x4 w)
     {
-        List<Fd3Mesh> feet = new List<Fd3Mesh>();
-        List<Fd3Mesh> roof = new List<Fd3Mesh>();
+        List<Fd3Mesh> feet = [];
+        List<Fd3Mesh> roof = [];
         float WorldZ(Fd3Mesh m, int v) => Vector3.Transform(new Vector3(m.Positions[3 * v], m.Positions[3 * v + 1], m.Positions[3 * v + 2]), w).Z;
-        List<float> all = meshes.SelectMany(m => Enumerable.Range(0, m.VertexCount).Select(v => WorldZ(m, v))).ToList();
+        List<float> all = [.. meshes.SelectMany(m => Enumerable.Range(0, m.VertexCount).Select(v => WorldZ(m, v)))];
         if (all.Count == 0)
             return (meshes, feet);
         float bottom = all.Min();
@@ -271,8 +272,8 @@ public sealed partial class MissionConverter
             return (meshes, feet);
         foreach (Fd3Mesh m in meshes)
         {
-            Fd3Mesh top = new Fd3Mesh { Name = m.Name, Positions = m.Positions, Normals = m.Normals, Uv = m.Uv };
-            Fd3Mesh low = new Fd3Mesh { Name = m.Name + "_pieds", Positions = m.Positions, Normals = m.Normals, Uv = m.Uv };
+            Fd3Mesh top = new() { Name = m.Name, Positions = m.Positions, Normals = m.Normals, Uv = m.Uv };
+            Fd3Mesh low = new() { Name = m.Name + "_pieds", Positions = m.Positions, Normals = m.Normals, Uv = m.Uv };
             foreach ((string mat, int start, int count) in m.Groups)
             {
                 int t0 = top.Indices.Count, l0 = low.Indices.Count;
@@ -297,8 +298,8 @@ public sealed partial class MissionConverter
     /// </summary>
     private static Fd3Mesh Compact(Fd3Mesh m)
     {
-        Fd3Mesh c = new Fd3Mesh { Name = m.Name, Groups = m.Groups };
-        Dictionary<int, int> map = new Dictionary<int, int>();
+        Fd3Mesh c = new() { Name = m.Name, Groups = m.Groups };
+        Dictionary<int, int> map = [];
         foreach (ushort i in m.Indices)
         {
             if (!map.TryGetValue(i, out int j))
@@ -321,7 +322,7 @@ public sealed partial class MissionConverter
     /// Le moteur ne relève que les murs (faces du sol à plus de 2,3 m) ; les étagères FD1 sont faites de cartons empilés,
     /// aucune face ne va du sol au plafond : on ferme leurs cases dans la grille (zone 0), comme la grille d'une mission du jeu.
     /// </summary>
-    private readonly HashSet<(int x, int y)> _blockedQuarters = new HashSet<(int, int)>();
+    private readonly HashSet<(int x, int y)> _blockedQuarters = [];
 
     /// <summary>
     /// Plus grand objet (m², rectangle englobant au sol) pris comme obstacle : au-delà, c'est un bâtiment (ses murs : le
@@ -382,10 +383,10 @@ public sealed partial class MissionConverter
     };
 
     /// <summary>Emprises au sol des zones hors jeu (cm : min, max).</summary>
-    private readonly List<(Vector2 min, Vector2 max)> _noPlay = new List<(Vector2, Vector2)>();
+    private readonly List<(Vector2 min, Vector2 max)> _noPlay = [];
 
     /// <summary>Classes FD1 qui ne ferment pas le passage : mécanismes (portes, boutons, bombes : on doit pouvoir y aller).</summary>
-    private static readonly HashSet<string> NotObstacle = new(StringComparer.OrdinalIgnoreCase) { "Mechanisme" };
+    private static readonly HashSet<string> NotObstacle = [with(StringComparer.OrdinalIgnoreCase), "Mechanisme"];
 
     /// <summary>Relève les carrés de 25 cm couverts par un objet entre 30 cm et 1,7 m au-dessus de son pied.</summary>
     private void AddObstacle(List<Fd3Mesh> meshes, Matrix4x4 w, Vector3 lo, Vector3 hi, string fd1Class, float floor = 0, bool barrier = false)
@@ -396,7 +397,7 @@ public sealed partial class MissionConverter
         const float Q = 25;
         float low = lo.Z + 30;
         float high = lo.Z + 170;
-        HashSet<(int x, int y)> mine = new HashSet<(int, int)>();
+        HashSet<(int x, int y)> mine = [];
         foreach (Fd3Mesh m in meshes)
             for (int t = 0; t + 2 < m.Indices.Count; t += 3)
             {
@@ -430,7 +431,7 @@ public sealed partial class MissionConverter
     }
 
     /// <summary>Poteaux des barrières (Barriers), au sol.</summary>
-    private readonly List<Vector2> _barrierPosts = new List<Vector2>();
+    private readonly List<Vector2> _barrierPosts = [];
 
     /// <summary>
     /// Barrières : de poteau en poteau voisin (moins de 7 m, dans l'ordre des x), un mur à travers lequel on ne passe pas.
@@ -440,7 +441,7 @@ public sealed partial class MissionConverter
     private void BarrierWalls()
     {
         const float Q = 25;
-        List<Vector2> posts = _barrierPosts.OrderBy(p => p.X).ToList();
+        List<Vector2> posts = [.. _barrierPosts.OrderBy(p => p.X)];
         for (int i = 0; i + 1 < posts.Count; i++)
         {
             Vector2 a = posts[i];
@@ -460,7 +461,7 @@ public sealed partial class MissionConverter
     }
 
     /// <summary>Carrés de 25 cm traversés par un mur de bâtiment à hauteur d'homme (AddWalls).</summary>
-    private readonly HashSet<(int x, int y)> _wallQuarters = new HashSet<(int, int)>();
+    private readonly HashSet<(int x, int y)> _wallQuarters = [];
 
     /// <summary>
     /// Murs des bâtiments, même en plusieurs morceaux : sous une fenêtre FD1 (non cassable), le mur est un muret, une vitre et
@@ -504,7 +505,7 @@ public sealed partial class MissionConverter
     }
 
     /// <summary>Cases ajoutées entre deux parties d'un même objet (CloseGaps).</summary>
-    private readonly HashSet<(int x, int y)> _gapCells = new HashSet<(int, int)>();
+    private readonly HashSet<(int x, int y)> _gapCells = [];
 
     /// <summary>
     /// Étagère tombée (rangées de cartons couchées) : une case libre entre deux cases de l'objet, sur une même ligne, est
@@ -513,20 +514,20 @@ public sealed partial class MissionConverter
     private void CloseGaps(HashSet<(int x, int y)> quarters)
     {
         int per = (int)(Grid.CellSize / 25);
-        HashSet<(int x, int y)> cells = quarters.GroupBy(q => (Math.DivRem(q.x, per, out _), Math.DivRem(q.y, per, out _)))
-            .Where(g => g.Count() > per * per / 2).Select(g => g.Key).ToHashSet();
+        HashSet<(int x, int y)> cells = [.. quarters.GroupBy(q => (Math.DivRem(q.x, per, out _), Math.DivRem(q.y, per, out _)))
+            .Where(g => g.Count() > per * per / 2).Select(g => g.Key)];
         foreach ((int x, int y) in cells.ToList())
             foreach ((int dx, int dy) in new[] { (1, 0), (0, 1) })
                 if (!cells.Contains((x + dx, y + dy)) && cells.Contains((x + 2 * dx, y + 2 * dy)))
                     _gapCells.Add((x + dx, y + dy));
     }
 
-    private static Vector3 Vertex(Fd3Mesh m, int i) => new Vector3(m.Positions[3 * i], m.Positions[3 * i + 1], m.Positions[3 * i + 2]);
+    private static Vector3 Vertex(Fd3Mesh m, int i) => new(m.Positions[3 * i], m.Positions[3 * i + 1], m.Positions[3 * i + 2]);
 
     /// <summary>Cases de la grille fermées par les obstacles : l'objet en couvre plus de la moitié (8 carrés sur 16).</summary>
     private int BlockObstacles(Grid g)
     {
-        Dictionary<int, int> cover = new Dictionary<int, int>();
+        Dictionary<int, int> cover = [];
         int per = (int)(Grid.CellSize / 25);
         foreach ((int x, int y) in _blockedQuarters)
         {
@@ -545,7 +546,7 @@ public sealed partial class MissionConverter
                 n++;
             }
         // murs : une case traversée en deux carrés au moins (un mur est mince : une rangée de carrés)
-        Dictionary<int, int> wall = new Dictionary<int, int>();
+        Dictionary<int, int> wall = [];
         foreach ((int x, int y) in _wallQuarters)
         {
             int cx = Math.DivRem(x, per, out _);
@@ -564,7 +565,7 @@ public sealed partial class MissionConverter
             for (int cy = (int)(min.Y / Grid.CellSize); cy <= (int)(max.Y / Grid.CellSize); cy++)
                 for (int cx = (int)(min.X / Grid.CellSize); cx <= (int)(max.X / Grid.CellSize); cx++)
                 {
-                    Vector2 c = new Vector2((cx + 0.5f) * Grid.CellSize, (cy + 0.5f) * Grid.CellSize);
+                    Vector2 c = new((cx + 0.5f) * Grid.CellSize, (cy + 0.5f) * Grid.CellSize);
                     if (g.Inside(cx, cy) && c.X >= min.X && c.X <= max.X && c.Y >= min.Y && c.Y <= max.Y && g.ZoneA[g.Index(cx, cy)] != 0)
                     {
                         g.ZoneA[g.Index(cx, cy)] = 0;
@@ -592,22 +593,22 @@ public sealed partial class MissionConverter
         ReadCinematics(misDir);
         Report.Add($"{level.Objects.Count} objets dans {Path.GetFileName(xfl)}");
 
-        ModelConverter models = new ModelConverter(Fd1, Path.GetFileName(misDir));
+        ModelConverter models = new(Fd1, Path.GetFileName(misDir));
         // unités faites d'objets FD1 (Villa : la pompe de la piscine, l'Excalibur) : leurs textures avec celles du décor
         PrepareUnitModels(level, models);
-        Dictionary<string, List<Fd3Mesh>> cache = new Dictionary<string, List<Fd3Mesh>>(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, List<Fd3Mesh>> cache = [with(StringComparer.OrdinalIgnoreCase)];
         string gfx = CasePath.Combine(Data, "Gfx", "Mission", Name);
         Directory.CreateDirectory(Path.Combine(gfx, "Shaders"));
-        List<(string node, Matrix4x4 world)> nodes = new List<(string, Matrix4x4)>();
-        HashSet<string> materials = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        Vector3 lo = new Vector3(float.MaxValue);
-        Vector3 hi = new Vector3(float.MinValue);
+        List<(string node, Matrix4x4 world)> nodes = [];
+        HashSet<string> materials = [with(StringComparer.OrdinalIgnoreCase)];
+        Vector3 lo = new(float.MaxValue);
+        Vector3 hi = new(float.MinValue);
         int count = 0;
         // pièces du niveau : modèles nommés dans les zones de son « SMAP_&lt;zone&gt;_&lt;modèle&gt;_&lt;n&gt; » (une par pièce)
-        List<string> smaps = level.Strings.Select(x => x.text).Where(t => t.StartsWith("SMAP_", StringComparison.Ordinal)).ToList();
+        List<string> smaps = [.. level.Strings.Select(x => x.text).Where(t => t.StartsWith("SMAP_", StringComparison.Ordinal))];
         bool IsRoomModel(string model) => !model.StartsWith("SOL", StringComparison.OrdinalIgnoreCase)
             && smaps.Any(t => t.Contains("_" + model + "_", StringComparison.OrdinalIgnoreCase));
-        List<(string name, Vector3 min, Vector3 max)> rooms = new List<(string, Vector3, Vector3)>();
+        List<(string name, Vector3 min, Vector3 max)> rooms = [];
         foreach (Fd1Object o in level.Objects.Where(o => !NotScenery.Contains(o.Class) && VehicleOf(o) == null))
         {
             // couvercles des petites pièces (« PIECES_TOP ») : un toit par pièce
@@ -617,7 +618,7 @@ public sealed partial class MissionConverter
                 meshes = models.Convert(o.Model, "fd1_" + ModelConverter.Safe(o.Model).ToLowerInvariant());
                 LiftSurfaces(o.Model, meshes);
                 if (lids)
-                    meshes = meshes.SelectMany(ModelConverter.Islands).ToList();
+                    meshes = [.. meshes.SelectMany(ModelConverter.Islands)];
                 cache[o.Model] = meshes;
             }
             if (meshes.Count == 0)
@@ -645,7 +646,7 @@ public sealed partial class MissionConverter
                     ow.M41 *= WorldToCm;
                     ow.M42 *= WorldToCm;
                     ow.M43 *= WorldToCm;
-                    List<Vector3> op = meshes.SelectMany(m => Enumerable.Range(0, m.VertexCount).Select(i => Vector3.Transform(Vertex(m, i), ow))).ToList();
+                    List<Vector3> op = [.. meshes.SelectMany(m => Enumerable.Range(0, m.VertexCount).Select(i => Vector3.Transform(Vertex(m, i), ow)))];
                     AddObstacle(meshes, ow, new Vector3(op.Min(p => p.X), op.Min(p => p.Y), op.Min(p => p.Z)), new Vector3(op.Max(p => p.X), op.Max(p => p.Y), op.Max(p => p.Z)), o.Class);
                 }
                 continue;
@@ -729,9 +730,9 @@ public sealed partial class MissionConverter
             // cache noir FD1 d'une pièce pas encore découverte (« PIECE_01_CACHE ») : couvercle « …_MASK » du moteur
             bool mask = o.Model.Contains("CACHE", StringComparison.OrdinalIgnoreCase);
             bool room = IsRoomModel(o.Model);
-            Vector3 rlo = new Vector3(float.MaxValue);
-            Vector3 rhi = new Vector3(float.MinValue);
-            List<float> heights = new List<float>();
+            Vector3 rlo = new(float.MaxValue);
+            Vector3 rhi = new(float.MinValue);
+            List<float> heights = [];
             // toit qui descend jusqu'au sol (Forest : la toiture de la colonie et ses poteaux, murs de pignon) : le moteur ne
             // l'enlève que quand un pompier est dessous, plus bas que lui ; ce qui touche le sol devient une pièce à part
             bool split = roof && !lids && RoofFeetModels.TryGetValue(Mission, out string[]? feetModels) && feetModels.Contains(o.Model, StringComparer.OrdinalIgnoreCase);
@@ -740,7 +741,7 @@ public sealed partial class MissionConverter
             {
                 bool feet = standing.Contains(m);
                 string node = $"{m.Name}_{count}" + (mask ? "_ROOM_MASK" : roof && !feet ? "_ROOF" : "");
-                Fd3Mesh copy = new Fd3Mesh { Name = node, Positions = m.Positions, Normals = m.Normals, Uv = m.Uv, Indices = m.Indices, Groups = m.Groups };
+                Fd3Mesh copy = new() { Name = node, Positions = m.Positions, Normals = m.Normals, Uv = m.Uv, Indices = m.Indices, Groups = m.Groups };
                 File.WriteAllBytes(Path.Combine(gfx, node + ".mesh"), Fd3Writer.MeshFile(copy));
                 File.WriteAllBytes(Path.Combine(gfx, node + ".meshdata"), Fd3Writer.MeshData(copy));
                 nodes.Add((node, w));
@@ -751,7 +752,7 @@ public sealed partial class MissionConverter
                 if (roof && !lids && !feet && instance != null)
                 {
                     if (!_roofNodes.TryGetValue(instance, out List<string>? roofNodes))
-                        _roofNodes[instance] = roofNodes = new List<string>();
+                        _roofNodes[instance] = roofNodes = [];
                     roofNodes.Add(node);
                 }
                 foreach ((string mat, int _, int _) in m.Groups)
@@ -808,9 +809,9 @@ public sealed partial class MissionConverter
             {
                 // dalles absentes de FD1 : la texture d'une voisine, 1 cm sous le sol (les planchers des bâtiments, au niveau
                 // du sol, passent devant)
-                List<(int x, int y, string texture)> fillTiles = fills
+                List<(int x, int y, string texture)> fillTiles = [.. fills
                     .Select(f => (f.x, f.y, level.GroundTiles.FirstOrDefault(t => t.x == f.fromX && t.y == f.fromY).texture))
-                    .Where(f => f.texture != null).ToList();
+                    .Where(f => f.texture != null)];
                 Fd3Mesh fill = models.Ground(fillTiles, "FGD_" + Name + "_fill", -1);
                 File.WriteAllBytes(Path.Combine(gfx, fill.Name + ".mesh"), Fd3Writer.MeshFile(fill));
                 File.WriteAllBytes(Path.Combine(gfx, fill.Name + ".meshdata"), Fd3Writer.MeshData(fill));
@@ -836,22 +837,21 @@ public sealed partial class MissionConverter
     /// </summary>
     private List<(string name, Vector2 at)> WriteStations(Fd1Level level, ref string mis)
     {
-        List<(string name, Vector2 at)> points = new List<(string, Vector2)>();
-        string[] laterClasses = ReinforcementVehicles.TryGetValue(Mission, out string[]? lc) ? lc : Array.Empty<string>();
+        List<(string name, Vector2 at)> points = [];
+        string[] laterClasses = ReinforcementVehicles.TryGetValue(Mission, out string[]? lc) ? lc : [];
         // véhicules et pompiers FD1 des équipes (sans ceux posés à part : l'hélicoptère de la Banque et son équipe)
         bool Apart(Fd1Object o) => LevelUnitOf(o) != null || (ExcludedUnits.TryGetValue(Mission, out string[]? ex) && ex.Contains(InstanceName(o) ?? "", StringComparer.OrdinalIgnoreCase));
-        List<Fd1Object> allTrucks = level.Objects.Where(o => VehicleOf(o) != null && !Apart(o)).ToList();
+        List<Fd1Object> allTrucks = [.. level.Objects.Where(o => VehicleOf(o) != null && !Apart(o))];
         bool Later(Fd1Object o) => laterClasses.Contains(o.Class, StringComparer.OrdinalIgnoreCase) || IsReinforcementInstance(o);
-        List<Fd1Object> trucks = allTrucks.Where(o => !Later(o))
-            .OrderBy(o => o.Class.Equals("MMaster", StringComparison.OrdinalIgnoreCase) ? 1 : 0).ToList();
-        List<Fd1Object> laterTrucks = allTrucks.Where(Later).ToList();
-        List<Fd1Object> men = level.Objects.Where(o => o.Class.Equals("ActeurUnit", StringComparison.OrdinalIgnoreCase) && Firemen.ContainsKey(o.Name) && !Apart(o)).ToList();
-        List<string> first = trucks.Select(t => VehicleOf(t)!).ToList();
+        List<Fd1Object> trucks = [.. allTrucks.Where(o => !Later(o)).OrderBy(o => o.Class.Equals("MMaster", StringComparison.OrdinalIgnoreCase) ? 1 : 0)];
+        List<Fd1Object> laterTrucks = [.. allTrucks.Where(Later)];
+        List<Fd1Object> men = [.. level.Objects.Where(o => o.Class.Equals("ActeurUnit", StringComparison.OrdinalIgnoreCase) && Firemen.ContainsKey(o.Name) && !Apart(o))];
+        List<string> first = [.. trucks.Select(t => VehicleOf(t)!)];
         // pompiers d'abord, spécialistes ensuite (comme la barre des unités de FD1)
         bool ForcedStart(Fd1Object m) => StartInstances.TryGetValue(Mission, out string[]? si) && InstanceName(m) is { } sn && si.Contains(sn, StringComparer.OrdinalIgnoreCase);
         bool LaterMan(Fd1Object m) => (Firemen[m.Name].reinforcement && !ForcedStart(m)) || IsReinforcementInstance(m);
         first.AddRange(men.Where(m => !LaterMan(m)).Select(FiremanUnit).OrderBy(u => u.EndsWith("_sp_us", StringComparison.OrdinalIgnoreCase) ? 0 : 1));
-        List<Fd1Object> later = men.Where(LaterMan).ToList();
+        List<Fd1Object> later = [.. men.Where(LaterMan)];
         string dir = CasePath.Combine(Data, "Design", "FireStation");
         Directory.CreateDirectory(dir);
         Vector2 entry = Entries.TryGetValue(Mission, out Vector2 e) ? e : Vector2.Zero;
@@ -868,10 +868,10 @@ public sealed partial class MissionConverter
             }
             Report.Add($"équipe de départ : {first.Count} unités ({trucks.Count} véhicules)");
         }
-        string[] extra = ExtraReinforcementVehicles.TryGetValue(Mission, out string[]? xv) ? xv : Array.Empty<string>();
+        string[] extra = ExtraReinforcementVehicles.TryGetValue(Mission, out string[]? xv) ? xv : [];
         if (later.Count > 0 || laterTrucks.Count > 0)
         {
-            List<string> units = laterTrucks.Select(t => VehicleOf(t)!).Concat(extra).Concat(later.Select(FiremanUnit)).ToList();
+            List<string> units = [.. laterTrucks.Select(t => VehicleOf(t)!), .. extra, .. later.Select(FiremanUnit)];
             File.WriteAllBytes(Path.Combine(dir, Name + "_2.cfg"), Encoding.Latin1.GetBytes(Station("&E10", units)));
             mis = IniText.Set(mis, "FIRESTATION", "REINFORCEMENT1", Name + "_2");
             mis = IniText.Set(mis, "FIRESTATION", "REINFORCEMENT1SPAWNPOINT", "2");
@@ -916,7 +916,7 @@ public sealed partial class MissionConverter
     /// <summary>Fichier de caserne : nom de code de l'équipe et ses unités (véhicules d'abord).</summary>
     private static string Station(string code, List<string> units)
     {
-        StringBuilder sb = new StringBuilder();
+        StringBuilder sb = new();
         // base_classic.cfg (et non classic_pumper.cfg, dont les UNIT03 à UNIT05 s'ajouteraient à une petite équipe)
         sb.Append("[#INCLUDE]\r\nFILE0 = \"base_classic.cfg\"\r\n\r\n[FIRESTATION]\r\nNAME = &Station_Pumper\r\nICON = ICON_FIRESTATION_URBAN_PUMPER\r\n");
         sb.Append($"CODENAME = {code}\r\n");
@@ -940,7 +940,7 @@ public sealed partial class MissionConverter
             float area = (mx.X - mn.X) * (mx.Y - mn.Y) / 10000f;
             if (mx.Z - mn.Z < 250 || area < 4 || area > 400)
                 continue;
-            Fd3Mesh lid = new Fd3Mesh { Name = $"fd1_lid_{ModelConverter.Safe(name).ToLowerInvariant()}_{n}_ROOF" };
+            Fd3Mesh lid = new() { Name = $"fd1_lid_{ModelConverter.Safe(name).ToLowerInvariant()}_{n}_ROOF" };
             float z = mx.Z + 2;
             foreach ((float x, float y) in new[] { (mn.X, mn.Y), (mx.X, mn.Y), (mx.X, mx.Y), (mn.X, mx.Y) })
             {
@@ -1153,8 +1153,8 @@ public sealed partial class MissionConverter
     /// <summary>Un foyer de chaque classe utile (FireClass), pris dans les missions du jeu (bloc d'état complet).</summary>
     private Dictionary<string, LevelObject> FireTemplates()
     {
-        Dictionary<string, LevelObject> res = new Dictionary<string, LevelObject>(StringComparer.OrdinalIgnoreCase);
-        string[] wanted = { FireClass("torche"), FireClass("x_light"), FireClass("") };
+        Dictionary<string, LevelObject> res = [with(StringComparer.OrdinalIgnoreCase)];
+        string[] wanted = [FireClass("torche"), FireClass("x_light"), FireClass("")];
         foreach (string lv in Fd3.List("Design\\Mission\\").Where(p => p.EndsWith(".level", StringComparison.OrdinalIgnoreCase)))
         {
             if (wanted.All(res.ContainsKey))
@@ -1180,7 +1180,7 @@ public sealed partial class MissionConverter
         int w = (int)MathF.Ceiling(width / Grid.CellSize);
         int h = (int)MathF.Ceiling(height / Grid.CellSize);
         (Level level, string mis) = ModelMission();
-        List<LevelObject> all = level.Objects.ToList();
+        List<LevelObject> all = [.. level.Objects];
         LevelObject sun = all.First(IsSun);
         LevelObject? waypoint = all.FirstOrDefault(o => o.Kind == EntityKind.Waypoint && o.HasTransform && o.ClassName.Equals("cam_startpos", StringComparison.OrdinalIgnoreCase))
             ?? all.FirstOrDefault(o => o.Kind == EntityKind.Waypoint && o.HasTransform);
@@ -1227,7 +1227,7 @@ public sealed partial class MissionConverter
         {
             // caméra de départ : sur le point d'arrivée de l'équipe, sinon au centre du niveau
             Vector2 look = points.Where(p => p.name == "locend1_1").Select(p => p.at).DefaultIfEmpty(new Vector2(cx, cy)).First();
-            Vector3 eye = new Vector3(look.X, look.Y - 2500, 2500);
+            Vector3 eye = new(look.X, look.Y - 2500, 2500);
             Vector3 f = Vector3.Normalize(new Vector3(look.X, look.Y, 0) - eye);
             float rz = MathF.Asin(Math.Clamp(f.X, -1, 1));
             float rx = MathF.Atan2(-f.Z, -f.Y);

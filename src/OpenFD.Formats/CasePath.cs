@@ -14,7 +14,7 @@ public static class CasePath
     /// Filtre « *.scp », « *.ini »… sans tenir compte des majuscules (sous Linux, « *.scp » ne trouverait pas « X.SCP ») ;
     /// fichiers cachés et système compris, comme Directory.EnumerateFiles(dossier, filtre).
     /// </summary>
-    public static readonly EnumerationOptions NoCase = new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive, AttributesToSkip = 0, IgnoreInaccessible = false };
+    public static readonly EnumerationOptions NoCase = new() { MatchCasing = MatchCasing.CaseInsensitive, AttributesToSkip = 0, IgnoreInaccessible = false };
 
     /// <summary>Comme Path.Combine, puis Resolve : « Combine(dossierDuJeu, "Data", "design.pak") ».</summary>
     public static string Combine(params string[] parts) => Resolve(Path.Combine(parts));

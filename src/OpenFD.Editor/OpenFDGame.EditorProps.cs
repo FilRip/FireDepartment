@@ -1,7 +1,10 @@
 using System.Globalization;
+
 using Microsoft.Xna.Framework;
+
 using OpenFD.Fire;
 using OpenFD.Formats;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
@@ -16,7 +19,7 @@ public sealed partial class OpenFDGame
     private byte[]? _edGrid;              // fichier .grid d'origine (sa fin est gardée à la sauvegarde)
     private bool _edPacked;               // sauvegarde en archives .pak / .bank
 
-    private static readonly string[] Nationalities = { "us", "fr", "gb", "gr", "ua" };
+    private static readonly string[] Nationalities = ["us", "fr", "gb", "gr", "ua"];
     private static string NationalityName(int i) => i switch
     {
         0 => Tr("NatUS", "États-Unis"),
@@ -410,14 +413,14 @@ public sealed partial class OpenFDGame
                 EdUnitProps(e);
                 break;
             case EditorItemKind.Civilian:
-            {
-                byte st = LevelEdit.ComponentByte(e.Source, 0xA02A, 39) ?? 1;
-                string[] names = { Tr("CivConscious", "Conscient (choqué)"), Tr("CivFainted", "Évanoui"), Tr("CivDead", "Mort") };
-                byte[] codes = { 1, 3, 4 };
-                int cur = Array.IndexOf(codes, st);
-                EdPropChoice(Tr("CivState", "État au départ"), cur >= 0 ? names[cur] : $"({st})", () => (names.ToList(), cur), i => EdUpdate(e, LevelEdit.WithComponentByte(e.Source, 0xA02A, 39, codes[i])));
-                break;
-            }
+                {
+                    byte st = LevelEdit.ComponentByte(e.Source, 0xA02A, 39) ?? 1;
+                    string[] names = [Tr("CivConscious", "Conscient (choqué)"), Tr("CivFainted", "Évanoui"), Tr("CivDead", "Mort")];
+                    byte[] codes = [1, 3, 4];
+                    int cur = Array.IndexOf(codes, st);
+                    EdPropChoice(Tr("CivState", "État au départ"), cur >= 0 ? names[cur] : $"({st})", () => (names.ToList(), cur), i => EdUpdate(e, LevelEdit.WithComponentByte(e.Source, 0xA02A, 39, codes[i])));
+                    break;
+                }
             case EditorItemKind.Zone:
                 EdZoneProps(e, id);
                 break;
@@ -476,7 +479,7 @@ public sealed partial class OpenFDGame
             EdPlace(e);
         }, "0.#");
         EdPropText(Tr("FireMax", "Intensité maximale"), max.ToString("0.#", CultureInfo.InvariantCulture));
-        List<(string ClassPath, string Name, char Type)> classes = _edCatalog?.FireClasses ?? new();
+        List<(string ClassPath, string Name, char Type)> classes = _edCatalog?.FireClasses ?? [];
         int cur = classes.FindIndex(c => c.ClassPath.Equals(e.Source.ClassPath, StringComparison.OrdinalIgnoreCase));
         EdPropChoice(Tr("FireType", "Type de feu"), $"{e.Source.ClassName} ({e.FireClass?.FireType ?? '?'})",
             () => (classes.Select(c => Tr("FireTypeItem", "{0}  -  type {1} ({2})", c.Name, c.Type, FireTypeName(c.Type))).ToList(), cur),
@@ -548,7 +551,7 @@ public sealed partial class OpenFDGame
         System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(cls, "_(us|fr|gb|gr|ua)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         string root = m.Success ? cls[..m.Index] : cls;
         int cur = m.Success ? Array.IndexOf(Nationalities, m.Groups[1].Value.ToLowerInvariant()) : -1;
-        List<int> have = new List<int>();
+        List<int> have = [];
         for (int i = 0; i < Nationalities.Length; i++)
             if (EdClass(root + "_" + Nationalities[i]) != null)
                 have.Add(i);
@@ -591,7 +594,7 @@ public sealed partial class OpenFDGame
         EdPropCheck(Tr("ZoneActive", "Active au départ"), t.enabled, v => EdUpdate(e, LevelEdit.WithTrigger(e.Source, t.onEnter, t.onLeave, v, t.size)));
         EdPropVector(id + "taille", Tr("ZoneSize", "Taille (cm)"), t.size, v =>
         {
-            SN.Vector3 size = new SN.Vector3(MathF.Max(50, v.X), MathF.Max(50, v.Y), MathF.Max(50, v.Z));
+            SN.Vector3 size = new(MathF.Max(50, v.X), MathF.Max(50, v.Y), MathF.Max(50, v.Z));
             EdUpdate(e, LevelEdit.WithTrigger(e.Source, t.onEnter, t.onLeave, t.enabled, size));
             EdPlace(e);
         });
@@ -612,7 +615,7 @@ public sealed partial class OpenFDGame
     {
         EdPropField("m.court", Tr("ShortName", "Nom court (fichiers)"), _edName, v =>
         {
-            string n = new string(v.Trim().Where(ch => char.IsLetterOrDigit(ch) || ch is '_' or '-').ToArray());
+            string n = new([.. v.Trim().Where(ch => char.IsLetterOrDigit(ch) || ch is '_' or '-')]);
             if (n.Length > 0)
                 _edName = n;
         });
@@ -644,8 +647,8 @@ public sealed partial class OpenFDGame
         EdPropNote(Tr("SaveNote", "Le niveau, la grille et le .mis vont toujours dans Data\\Design\\Mission\\<nom>."));
     }
 
-    private List<string> EdTeams() => _files.List("Design\\Firestation\\").Where(p => p.EndsWith(".cfg", StringComparison.OrdinalIgnoreCase))
-        .Select(p => Path.GetFileNameWithoutExtension(p.Replace('\\', '/'))).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList();
+    private List<string> EdTeams() => [.. _files.List("Design\\Firestation\\").Where(p => p.EndsWith(".cfg", StringComparison.OrdinalIgnoreCase))
+        .Select(p => Path.GetFileNameWithoutExtension(p.Replace('\\', '/'))).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x, StringComparer.OrdinalIgnoreCase)];
 
     private void EdMisField(string id, string label, string section, string key)
     {

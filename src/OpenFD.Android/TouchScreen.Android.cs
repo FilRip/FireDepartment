@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+
 using Microsoft.Xna.Framework.Input.Touch;
 
 namespace OpenFD.MG;
@@ -31,7 +32,7 @@ public static class TouchScreen
     /// <summary>Doigts posés, déplacés et levés depuis l'image précédente (appelé une fois par image).</summary>
     public static List<Event> Drain()
     {
-        List<Event> list = new List<Event>();
+        List<Event> list = [];
         try
         {
             TouchCollection touches = TouchPanel.GetState();

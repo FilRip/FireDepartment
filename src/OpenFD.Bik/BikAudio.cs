@@ -10,11 +10,11 @@ internal sealed class BikAudio
 {
     private const int MaxChannels = 2;
     private static readonly ushort[] CriticalFreqs =
-    {
+    [
         100, 200, 300, 400, 510, 630, 770, 920, 1080, 1270, 1480, 1720, 2000, 2320, 2700, 3150, 3700, 4400, 5300, 6400,
         7700, 9500, 12000, 15500, 24500,
-    };
-    private static readonly byte[] RleLengths = { 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 32, 64 };
+    ];
+    private static readonly byte[] RleLengths = [2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 32, 64];
 
     private readonly int _frameLen, _overlapLen;
     private readonly float _root;
@@ -26,7 +26,7 @@ internal sealed class BikAudio
     private readonly float[][] _out;
     private readonly BikDct _dct;
     private bool _first = true;
-    private readonly BikBits _gb = new BikBits();
+    private readonly BikBits _gb = new();
 
     public int Channels { get; }
     public int SampleRate { get; }

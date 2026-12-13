@@ -1,8 +1,9 @@
-using Android.App;
 using Android.Content;
 using Android.Database;
 using Android.Provider;
+
 using OpenFD.MG;
+
 using Uri = Android.Net.Uri;
 
 namespace OpenFD.Droid;
@@ -25,7 +26,7 @@ public partial class MainActivity
 
     private void OpenImportPicker()
     {
-        Intent pick = new Intent(Intent.ActionOpenDocumentTree);
+        Intent pick = new(Intent.ActionOpenDocumentTree);
         StartActivityForResult(pick, PickImport);
     }
 
@@ -34,15 +35,15 @@ public partial class MainActivity
 
     private List<DocEntry> Children(Uri tree, string docId)
     {
-        List<DocEntry> list = new List<DocEntry>();
+        List<DocEntry> list = [];
         Uri children = DocumentsContract.BuildChildDocumentsUriUsingTree(tree, docId)!;
         string[] columns =
-        {
+        [
             DocumentsContract.Document.ColumnDocumentId,
             DocumentsContract.Document.ColumnDisplayName,
             DocumentsContract.Document.ColumnMimeType,
             DocumentsContract.Document.ColumnSize,
-        };
+        ];
         using ICursor? c = ContentResolver!.Query(children, columns, null, null, null);
         if (c == null)
             return list;
@@ -105,7 +106,7 @@ public partial class MainActivity
             {
                 // les jeux du dossier choisi : lui-même, ou ses sous-dossiers (les deux jeux)
                 string rootId = DocumentsContract.GetTreeDocumentId(tree)!;
-                List<(string Name, string Id)> games = new List<(string Name, string Id)>();
+                List<(string Name, string Id)> games = [];
                 if (IsGameDoc(tree, rootId))
                     games.Add((RootName(tree, rootId), rootId));
                 else
@@ -123,10 +124,10 @@ public partial class MainActivity
                     return;
                 }
                 // la liste des fichiers, puis la place
-                List<(string Game, List<(string Rel, string Id, long Size)> Files)> plan = new List<(string Game, List<(string Rel, string Id, long Size)> Files)>();
+                List<(string Game, List<(string Rel, string Id, long Size)> Files)> plan = [];
                 foreach ((string name, string id) in games)
                 {
-                    List<(string Rel, string Id, long Size)> files = new List<(string Rel, string Id, long Size)>();
+                    List<(string Rel, string Id, long Size)> files = [];
                     Collect(tree, id, "", files);
                     plan.Add((name, files));
                 }
@@ -212,7 +213,7 @@ public partial class MainActivity
     private string RootName(Uri tree, string rootId)
     {
         using ICursor? c = ContentResolver!.Query(DocumentsContract.BuildDocumentUriUsingTree(tree, rootId)!,
-            new[] { DocumentsContract.Document.ColumnDisplayName }, null, null, null);
+            [DocumentsContract.Document.ColumnDisplayName], null, null, null);
         string? name = c != null && c.MoveToFirst() ? c.GetString(0) : null;
         return string.IsNullOrWhiteSpace(name) ? "Jeu" : name;
     }
@@ -221,7 +222,7 @@ public partial class MainActivity
     {
         try
         {
-            return Directory.Exists(dir) ? Directory.GetDirectories(dir) : Array.Empty<string>();
+            return Directory.Exists(dir) ? Directory.GetDirectories(dir) : [];
         }
         catch
         {

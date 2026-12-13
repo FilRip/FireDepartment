@@ -19,7 +19,7 @@ public sealed class NetTransport : IDisposable
     private readonly Socket _socket;
     private readonly Thread _thread;
     private readonly ConcurrentQueue<(IPEndPoint from, byte[] data)> _inbox = new();
-    private readonly Dictionary<IPEndPoint, Connection> _links = new();
+    private readonly Dictionary<IPEndPoint, Connection> _links = [];
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private volatile bool _closed;
 
@@ -39,7 +39,7 @@ public sealed class NetTransport : IDisposable
         if (OperatingSystem.IsWindows())
             try
             {
-                _socket.IOControl(-1744830452, new byte[] { 0, 0, 0, 0 }, null);
+                _socket.IOControl(-1744830452, [0, 0, 0, 0], null);
             }
             catch
             {
@@ -160,7 +160,7 @@ public sealed class NetTransport : IDisposable
             return null;
         try
         {
-            using BinaryReader r = new BinaryReader(new MemoryStream(p, Header, p.Length - Header), System.Text.Encoding.UTF8);
+            using BinaryReader r = new(new MemoryStream(p, Header, p.Length - Header), System.Text.Encoding.UTF8);
             int version = r.ReadInt32();
             if (version != NetProtocol.Version)
                 return null;
@@ -187,8 +187,8 @@ public sealed class NetTransport : IDisposable
     /// </summary>
     public (List<(Connection from, byte[] message)> received, List<Connection> lost) Poll()
     {
-        List<(Connection, byte[])> received = new List<(Connection, byte[])>();
-        List<Connection> lost = new List<Connection>();
+        List<(Connection, byte[])> received = [];
+        List<Connection> lost = [];
         double now = Now;
         while (_inbox.TryDequeue(out (IPEndPoint from, byte[] data) item))
         {

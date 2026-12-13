@@ -22,13 +22,13 @@ public sealed partial class MissionConverter
     /// groupe de foyers, sa boîte (cm : x min, x max, y min, y max), les fenêtres qui l'aèrent, la victime qu'elle cache.
     /// </summary>
     private static readonly (int room, int group, float x0, float x1, float y0, float y1, string[] windows, string victim)[] EcoleRooms =
-    {
+    [
         (5, 7, 11997, 13555, 6959, 7989, new[] { "porte0" }, ""),
         (6, 8, 12048, 13585, 7959, 8959, new[] { "porte7", "porte8", "porte9" }, ""),
         (4, 10, 13548, 15055, 7958, 8959, new[] { "porte6" }, ""),
         (3, 9, 13522, 15060, 6959, 7959, new[] { "porte1" }, "civil1"),
         (1, 11, 15017, 16056, 6959, 8959, new[] { "porte2", "porte3", "porte4", "porte5" }, "civil0"),
-    };
+    ];
 
     /// <summary>Groupes de l'Ecole sans numéro FD1 : la chaufferie, l'étage administratif, l'école, la salle du flash-over.</summary>
     private const int EcoleBoiler = 15;
@@ -45,34 +45,34 @@ public sealed partial class MissionConverter
     /// Le feu du chantier au départ (cm) : « au pied même de la grue » (ECO_GRUE01) et jusqu'au baraquement de l'ouvrier, à
     /// moins de 6 m de cette ligne (FD1 : une traînée de foyers à travers le chantier).
     /// </summary>
-    private static readonly Vector2 EcoleCraneFoot = new Vector2(19700, 10200);
-    private static readonly Vector2 EcoleSiteLineEnd = new Vector2(20000, 13300);
+    private static readonly Vector2 EcoleCraneFoot = new(19700, 10200);
+    private static readonly Vector2 EcoleSiteLineEnd = new(20000, 13300);
 
     /// <summary>Délai (s) entre l'ouvrier sauvé (son baraquement éteint) et l'acte 2.</summary>
     private const int EcoleAct2Delay = 15;
 
     /// <summary>Le baraquement de l'ouvrier (cm) : ses foyers, à moins de 9 m, sont électriques.</summary>
-    private static readonly Vector2 EcoleHutCenter = new Vector2(19900, 13900);
+    private static readonly Vector2 EcoleHutCenter = new(19900, 13900);
 
     /// <summary>La flèche de la grue tombée sur l'étage de l'école (cm : x min, x max, y min, y max) : ses abords prennent à l'acte 3.</summary>
     private static readonly (float x0, float x1, float y0, float y1) EcoleCraneImpact = (9700, 12300, 12900, 14300);
 
     /// <summary>Délais de la dioxine (s après le début de l'acte 2, FD1 : progres2 à progres5) : les pièces 6, 4, 3 et 1.</summary>
-    private static readonly (int delay, int room)[] EcoleProgression = { (40, 6), (140, 4), (300, 3), (360, 1) };
+    private static readonly (int delay, int room)[] EcoleProgression = [(40, 6), (140, 4), (300, 3), (360, 1)];
 
     /// <summary>Victimes de chaque acte.</summary>
-    private static readonly string[] EcoleAct2Victims = { "civil0", "civil1" };
-    private static readonly string[] EcoleAct3Victims = { "civil10", "civil11", "civil12" };
+    private static readonly string[] EcoleAct2Victims = ["civil0", "civil1"];
+    private static readonly string[] EcoleAct3Victims = ["civil10", "civil11", "civil12"];
 
     /// <summary>Groupes de l'Ecole qui attendent le script.</summary>
-    private static readonly int[] EcoleWaitingGroups = { 7, 8, 9, 10, 11, EcoleAdmin, EcoleSchool, EcoleCraneElec, EcoleFlashover, EcoleCollapse };
+    private static readonly int[] EcoleWaitingGroups = [7, 8, 9, 10, 11, EcoleAdmin, EcoleSchool, EcoleCraneElec, EcoleFlashover, EcoleCollapse];
 
     /// <summary>Groupe de ce foyer de l'Ecole (−1 : aucun) ; les pièces du bâtiment administratif d'abord.</summary>
     private int EcoleGroupOf(Vector3 at, string type)
     {
         if (!Mission.Equals("ecole", StringComparison.OrdinalIgnoreCase))
             return -1;
-        Vector2 p = new Vector2(at.X, at.Y);
+        Vector2 p = new(at.X, at.Y);
         if (at.Z >= 800)
         {
             foreach ((int _, int group, float x0, float x1, float y0, float y1, string[] _, string _) in EcoleRooms)
@@ -117,7 +117,7 @@ public sealed partial class MissionConverter
     /// <summary>Ce foyer prend-il quand le script allume son groupe (A_n) ?</summary>
     private static bool EcoleIgnites(int g, Vector3 at, string type)
     {
-        Vector2 p = new Vector2(at.X, at.Y);
+        Vector2 p = new(at.X, at.Y);
         if (g is EcoleSchool or EcoleCraneElec)
             return Ignites(type) && In(p, EcoleCraneImpact.x0, EcoleCraneImpact.x1, EcoleCraneImpact.y0, EcoleCraneImpact.y1);
         if (g == EcoleFlashover)
@@ -132,7 +132,7 @@ public sealed partial class MissionConverter
     private (string functions, string start, string main) EcoleScript(Fd1Level fd1)
     {
         string T(string key) => _hasTexts ? TextKey(key) : key;
-        StringBuilder f = new StringBuilder();
+        StringBuilder f = new();
         void L(string line) => f.Append(line).Append("\r\n");
         void Msg(string indent, string key) => L($"{indent}PNL_AddMessage(\"\", \"{T(key)}\", 0.0, 0.0);");
         void Cin(string indent, string name)
@@ -150,8 +150,8 @@ public sealed partial class MissionConverter
             foreach (string n in names)
                 L($"{indent}Montre(\"{n}\");");
         }
-        Dictionary<int, List<string>> all = new Dictionary<int, List<string>>();
-        Dictionary<int, List<string>> ignite = new Dictionary<int, List<string>>();
+        Dictionary<int, List<string>> all = [];
+        Dictionary<int, List<string>> ignite = [];
         for (int i = 0; i < fd1.Fires.Count; i++)
         {
             Vector3 at = fd1.Fires[i].at * WorldToCm;
@@ -161,12 +161,12 @@ public sealed partial class MissionConverter
             if (g < 0)
                 continue;
             if (!all.TryGetValue(g, out List<string>? list))
-                all[g] = list = new List<string>();
+                all[g] = list = [];
             list.Add(h);
             if (!EcoleIgnites(g, at, type))
                 continue;
             if (!ignite.TryGetValue(g, out List<string>? il))
-                ignite[g] = il = new List<string>();
+                ignite[g] = il = [];
             il.Add(h);
         }
         Report.Add($"script : groupes de foyers {string.Join(", ", all.OrderBy(g => g.Key).Select(g => $"{g.Key} ({g.Value.Count}, {(ignite.TryGetValue(g.Key, out List<string>? il) ? il.Count : 0)} allumés par le script)"))}");

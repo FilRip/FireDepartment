@@ -1,8 +1,9 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
-using OpenFD.Formats;
+
 using OpenFD.Game;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
@@ -27,7 +28,7 @@ public sealed partial class OpenFDGame
     private int _edWheel;
     private KeyboardState _edKeys, _edKeysPrev;
     private MouseState _edMousePrev;
-    private readonly Dictionary<Keys, double> _edRepeat = new();
+    private readonly Dictionary<Keys, double> _edRepeat = [];
 
     private static readonly SN.Vector4 EdBack = new(0.13f, 0.13f, 0.15f, 1);
     private static readonly SN.Vector4 EdPanel = new(0.17f, 0.17f, 0.2f, 1);
@@ -205,7 +206,7 @@ public sealed partial class OpenFDGame
                     EdSave();
                     break;
                 case "vue":
-                    float[] c = arg.Split(',').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+                    float[] c = [.. arg.Split(',').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture))];
                     _target = new SN.Vector3(c[0], c[1], c[2]);
                     _yaw = c[3];
                     _pitch = c[4];
@@ -240,12 +241,12 @@ public sealed partial class OpenFDGame
                     _edPropUsed = 100000;   // (la vraie hauteur n'est connue qu'au premier dessin)
                     break;
                 case "case":
-                    int[] cc = arg.Split(',').Select(int.Parse).ToArray();
+                    int[] cc = [.. arg.Split(',').Select(int.Parse)];
                     EdSelect(null);
                     _edCell = (cc[0], cc[1]);
                     break;
                 case "zonea":
-                    int[] za = arg.Split(',').Select(int.Parse).ToArray();
+                    int[] za = [.. arg.Split(',').Select(int.Parse)];
                     if (_session.Grid is { } zg && zg.Inside(za[0], za[1]))
                         zg.ZoneA[zg.Index(za[0], za[1])] = (ushort)za[2];
                     break;
@@ -269,7 +270,7 @@ public sealed partial class OpenFDGame
                     EdAskNewMission();
                     break;
                 case "monter":
-                    int[] mv = arg.Split(',').Select(int.Parse).ToArray();
+                    int[] mv = [.. arg.Split(',').Select(int.Parse)];
                     for (int i = 0; i < Math.Abs(mv[2]); i++)
                         EdStepHeight(mv[0], mv[1], mv[2] > 0 ? HeightStep : -HeightStep);
                     break;
@@ -835,7 +836,7 @@ public sealed partial class OpenFDGame
         public required (float x, float y, float w, float h) Rect;
         public readonly ScrollBar Bar = new();
         public int Current = -1;
-        public HashSet<int> Dim = new();
+        public HashSet<int> Dim = [];
         /// <summary>Coche devant la ligne choisie (Current) au lieu du fond orange.</summary>
         public bool Check;
     }
@@ -940,10 +941,10 @@ public sealed partial class OpenFDGame
     private sealed class EdDialogBox
     {
         public required string Title;
-        public List<string> Lines = new();
+        public List<string> Lines = [];
         public Action<float, float, float>? Body;   // contenu en plus (champs) : x, y, largeur
         public float BodyH;
-        public List<(string label, Action act)> Buttons = new();
+        public List<(string label, Action act)> Buttons = [];
     }
 
     private EdDialogBox? _edDialog;
@@ -952,7 +953,7 @@ public sealed partial class OpenFDGame
     {
         EdCommitFocus();
         _edPopup = null;
-        _edDialog = new EdDialogBox { Title = title, Lines = lines.ToList(), Buttons = buttons.ToList() };
+        _edDialog = new EdDialogBox { Title = title, Lines = [.. lines], Buttons = [.. buttons] };
     }
 
     private void EdDialogKeys()
@@ -977,7 +978,7 @@ public sealed partial class OpenFDGame
         if (_edDialog is not { } d)
             return;
         float s = _scale, lh = _ui.LineHeight + 4 * s, w = MathF.Min(_fbW - 40 * s, 640 * s);
-        List<string> lines = d.Lines.SelectMany(l => Wrap(l, w - 32 * s, _scale)).ToList();
+        List<string> lines = [.. d.Lines.SelectMany(l => Wrap(l, w - 32 * s, _scale))];
         float bh = 34 * s, h = 24 * s + lh + lines.Count * lh + d.BodyH + 18 * s + bh + 16 * s;
         float x = (_fbW - w) / 2, y = MathF.Max(10 * s, (_fbH - h) / 3);
         _ui.Begin();

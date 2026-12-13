@@ -7,20 +7,15 @@ namespace OpenFD.MG;
 /// Écrit une archive .pak / .bank de Fire Department 3 : un zip ordinaire (fichiers compressés « deflate ») dont les
 /// signatures commencent par « QL » au lieu de « PK », noms avec « \ », comme celles du jeu.
 /// </summary>
-public sealed class PakWriter : IDisposable
+public sealed class PakWriter(string path) : IDisposable
 {
     private sealed record Entry(byte[] Name, uint Crc, uint Packed, uint Size, uint Offset, ushort Method);
 
-    private readonly Stream _out;
-    private readonly List<Entry> _entries = new();
-    private readonly HashSet<string> _names = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Stream _out = new FileStream(path, FileMode.Create, FileAccess.Write);
+    private readonly List<Entry> _entries = [];
+    private readonly HashSet<string> _names = [with(StringComparer.OrdinalIgnoreCase)];
     private const ushort Version = 20;
     private const ushort Date1980 = 0x21;   // 1er janvier 1980 (date DOS)
-
-    public PakWriter(string path)
-    {
-        _out = new FileStream(path, FileMode.Create, FileAccess.Write);
-    }
 
     public int Count => _entries.Count;
 
@@ -30,9 +25,9 @@ public sealed class PakWriter : IDisposable
         if (!_names.Add(name))
             return;
         byte[] packed;
-        using (MemoryStream ms = new MemoryStream())
+        using (MemoryStream ms = new())
         {
-            using (DeflateStream z = new DeflateStream(ms, CompressionLevel.Fastest, true))
+            using (DeflateStream z = new(ms, CompressionLevel.Fastest, true))
                 z.Write(data);
             packed = ms.ToArray();
         }
@@ -43,9 +38,9 @@ public sealed class PakWriter : IDisposable
             method = 0;
         }
         byte[] nb = Encoding.Latin1.GetBytes(name.Replace('/', '\\'));
-        Entry e = new Entry(nb, Crc32.Of(data), (uint)packed.Length, (uint)data.Length, (uint)_out.Position, method);
-        using BinaryWriter w = new BinaryWriter(_out, Encoding.Latin1, true);
-        w.Write(new byte[] { (byte)'Q', (byte)'L', 3, 4 });
+        Entry e = new(nb, Crc32.Of(data), (uint)packed.Length, (uint)data.Length, (uint)_out.Position, method);
+        using BinaryWriter w = new(_out, Encoding.Latin1, true);
+        w.Write([(byte)'Q', (byte)'L', 3, 4]);
         w.Write(Version);
         w.Write((ushort)0);
         w.Write(method);
@@ -63,12 +58,12 @@ public sealed class PakWriter : IDisposable
 
     public void Dispose()
     {
-        using (BinaryWriter w = new BinaryWriter(_out, Encoding.Latin1, true))
+        using (BinaryWriter w = new(_out, Encoding.Latin1, true))
         {
             uint start = (uint)_out.Position;
             foreach (Entry e in _entries)
             {
-                w.Write(new byte[] { (byte)'Q', (byte)'L', 1, 2 });
+                w.Write([(byte)'Q', (byte)'L', 1, 2]);
                 w.Write(Version);
                 w.Write(Version);
                 w.Write((ushort)0);
@@ -88,7 +83,7 @@ public sealed class PakWriter : IDisposable
                 w.Write(e.Name);
             }
             uint size = (uint)_out.Position - start;
-            w.Write(new byte[] { (byte)'Q', (byte)'L', 5, 6 });
+            w.Write([(byte)'Q', (byte)'L', 5, 6]);
             w.Write((ushort)0);
             w.Write((ushort)0);
             w.Write((ushort)_entries.Count);

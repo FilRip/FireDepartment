@@ -1,7 +1,9 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
+
 using OpenFD.Game;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
@@ -51,9 +53,9 @@ public sealed partial class OpenFDGame
     private SN.Vector2 _padL, _padR;            // sticks (vers le haut : y positif)
     private float _padLT, _padRT;               // gâchettes, de 0 à 1
     private bool _padActive;                    // la manette a la main (sélecteur affiché, souris ignorée en jeu)
-    private readonly List<Keys> _padKeys = new();   // touches données par la manette à cette image (menus, vidéos)
+    private readonly List<Keys> _padKeys = [];   // touches données par la manette à cette image (menus, vidéos)
     private double _padClock;
-    private readonly Dictionary<Keys, double> _padRepeat = new();
+    private readonly Dictionary<Keys, double> _padRepeat = [];
     private bool _padFireUp, _padFireDown, _padFireLeft, _padFireRight;   // direction à prendre à cette image (avec répétition)
     private int _padMouseX = int.MinValue, _padMouseY;
     private bool _padHidMouse;
@@ -88,9 +90,9 @@ public sealed partial class OpenFDGame
         KeyboardState k = Keyboard.GetState();
         if (_padKeys.Count == 0)
             return k;
-        List<Keys> all = k.GetPressedKeys().ToList();
+        List<Keys> all = [.. k.GetPressedKeys()];
         all.AddRange(_padKeys);
-        return new KeyboardState(all.ToArray());
+        return new KeyboardState([.. all]);
     }
 
     /// <summary>Début de chaque image : l'état de la manette, qui a la main, et les touches qu'elle donne.</summary>
@@ -358,7 +360,7 @@ public sealed partial class OpenFDGame
             if (s.DPad.Right == ButtonState.Pressed)
                 b |= PadB.Right;
             _padNow |= b;
-            SN.Vector2 l = new SN.Vector2(s.ThumbSticks.Left.X, s.ThumbSticks.Left.Y), r = new SN.Vector2(s.ThumbSticks.Right.X, s.ThumbSticks.Right.Y);
+            SN.Vector2 l = new(s.ThumbSticks.Left.X, s.ThumbSticks.Left.Y), r = new(s.ThumbSticks.Right.X, s.ThumbSticks.Right.Y);
             if (l.Length() > _padL.Length())
                 _padL = l;
             if (r.Length() > _padR.Length())
@@ -375,8 +377,8 @@ public sealed partial class OpenFDGame
     {
         float bw = 210 * _scale;
         bool canJoin = _serverIndex >= 0 && _serverIndex < _serverList.Count && !_serverList[_serverIndex].Playing;
-        return new List<((float x, float y, float w, float h) r, bool enabled, Action act)>
-        {
+        return
+        [
             (BottomLeft(bw), true, () =>
             {
                 _textFocus = 0;
@@ -392,7 +394,7 @@ public sealed partial class OpenFDGame
             }),
             (BottomRight(1, bw), canJoin, () => JoinServer(_serverList[_serverIndex].Address)),
             (BottomRight(0, bw), true, HostServer),
-        };
+        ];
     }
 
     /// <summary>Écran multijoueur : gauche / droite visent un bouton, haut / bas un serveur, A appuie, Start : le pseudo.</summary>
@@ -445,9 +447,9 @@ public sealed partial class OpenFDGame
     /// <summary>Touches du clavier visuel, ligne par ligne (la dernière ligne : Maj, Espace, Effacer, Entrée).</summary>
     private string[] PadKbRows() => CurrentLanguage() switch
     {
-        "FRA" => new[] { "1234567890", "azertyuiop", "qsdfghjklm", "wxcvbn-_.@" },
-        "GER" => new[] { "1234567890", "qwertzuiop", "asdfghjkl-", "yxcvbnm_.@" },
-        _ => new[] { "1234567890", "qwertyuiop", "asdfghjkl-", "zxcvbnm_.@" },
+        "FRA" => ["1234567890", "azertyuiop", "qsdfghjklm", "wxcvbn-_.@"],
+        "GER" => ["1234567890", "qwertzuiop", "asdfghjkl-", "yxcvbnm_.@"],
+        _ => ["1234567890", "qwertyuiop", "asdfghjkl-", "zxcvbnm_.@"],
     };
 
     private const int PadKbCols = 10, PadKbSpecials = 4;
@@ -537,7 +539,7 @@ public sealed partial class OpenFDGame
         float x0 = (_fbW - w) / 2, y0 = _fbH - 16 * _scale - h;
         _ui.Rect(x0, y0, w, h, new SN.Vector4(0.07f, 0.07f, 0.09f, 0.97f));
         _ui.Frame(x0, y0, w, h, new SN.Vector4(1f, 0.48f, 0.18f, 1), MathF.Max(1, 2 * _scale));
-        SN.Vector4 txt = new SN.Vector4(0.95f, 0.94f, 0.92f, 1), keyBg = new SN.Vector4(0.16f, 0.16f, 0.19f, 1), pick = new SN.Vector4(0.85f, 0.35f, 0.1f, 1);
+        SN.Vector4 txt = new(0.95f, 0.94f, 0.92f, 1), keyBg = new(0.16f, 0.16f, 0.19f, 1), pick = new(0.85f, 0.35f, 0.1f, 1);
         void Key(float x, float y, float kw, string label, bool on, bool lit)
         {
             _ui.Rect(x, y, kw, key, on ? pick : lit ? new SN.Vector4(0.25f, 0.45f, 0.25f, 1) : keyBg);
@@ -554,7 +556,7 @@ public sealed partial class OpenFDGame
             }
             y += key + gap;
         }
-        string[] specials = { Hud("PadKbShift"), Hud("PadKbSpace"), Hud("PadKbDel"), Hud("PadKbEnter") };
+        string[] specials = [Hud("PadKbShift"), Hud("PadKbSpace"), Hud("PadKbDel"), Hud("PadKbEnter")];
         float sw = (w - 2 * pad - (PadKbSpecials - 1) * gap) / PadKbSpecials;
         for (int i = 0; i < PadKbSpecials; i++)
             Key(x0 + pad + i * (sw + gap), y, sw, specials[i], _padKbRow == rows.Length && _padKbCol == i, i == 0 && _padKbShift);
@@ -656,11 +658,11 @@ public sealed partial class OpenFDGame
     /// </summary>
     private List<RadialItem> FiremanItems(IEnumerable<Unit> who, float x, float y)
     {
-        List<Unit> men = who.Where(u => !u.IsVehicle && !u.Unconscious && !u.OnBoard && !u.Destroyed).ToList();
-        List<Unit> rescuers = men.Where(u => u.IsCarrying || _session.Units.Civilians.Any(c => c.Leader == u && c.State == CivilianState.Conscious)).ToList();
-        List<Unit> carriers = men.Where(u => u.IsCarrying).ToList();
-        List<Unit> hoses = men.Where(u => u.Hose != null).ToList();
-        List<RadialItem> items = new List<RadialItem>();
+        List<Unit> men = [.. who.Where(u => !u.IsVehicle && !u.Unconscious && !u.OnBoard && !u.Destroyed)];
+        List<Unit> rescuers = [.. men.Where(u => u.IsCarrying || _session.Units.Civilians.Any(c => c.Leader == u && c.State == CivilianState.Conscious))];
+        List<Unit> carriers = [.. men.Where(u => u.IsCarrying)];
+        List<Unit> hoses = [.. men.Where(u => u.Hose != null)];
+        List<RadialItem> items = [];
         if (rescuers.Count > 0)
             items.Add(new RadialItem(Cur.Heal, false, x, y, null, () => SendToShelter(rescuers), Hud("PadShelter")));
         if (carriers.Count > 0)
@@ -731,7 +733,7 @@ public sealed partial class OpenFDGame
             DoChooseReinforcement(team);   // le renfort arrive ; le cadre reste
             return;
         }
-        List<Unit> units = rows[_padTeam].units.Where(u => !u.Destroyed && !u.OnBoard && !u.Unconscious).ToList();
+        List<Unit> units = [.. rows[_padTeam].units.Where(u => !u.Destroyed && !u.OnBoard && !u.Unconscious)];
         _padTeam = -1;
         if (units.Count == 0)
             return;
@@ -746,7 +748,7 @@ public sealed partial class OpenFDGame
     private void PadCamera(float dt)
     {
         // touches redéfinissables (par défaut : stick gauche déplacer, stick droit tourner, LT / RT zoom arrière / avant)
-        SN.Vector2 l = new SN.Vector2(PadAmount(GameCommand.CamRight) - PadAmount(GameCommand.CamLeft), PadAmount(GameCommand.CamForward) - PadAmount(GameCommand.CamBack));
+        SN.Vector2 l = new(PadAmount(GameCommand.CamRight) - PadAmount(GameCommand.CamLeft), PadAmount(GameCommand.CamForward) - PadAmount(GameCommand.CamBack));
         float zoom = PadAmount(GameCommand.ZoomOut) - PadAmount(GameCommand.ZoomIn);
         if (_map)
         {
@@ -759,8 +761,8 @@ public sealed partial class OpenFDGame
         if (l.Length() > 0.01f)
         {
             StopFollow();   // la vue change de place : le suivi caméra s'arrête
-            SN.Vector3 back = new SN.Vector3(MathF.Cos(_yaw), MathF.Sin(_yaw), 0);
-            SN.Vector3 right = new SN.Vector3(-back.Y, back.X, 0);
+            SN.Vector3 back = new(MathF.Cos(_yaw), MathF.Sin(_yaw), 0);
+            SN.Vector3 right = new(-back.Y, back.X, 0);
             _target += (right * l.X - back * l.Y) * (_dist * 0.8f) * dt;
         }
         float rx = PadAmount(GameCommand.RotRight) - PadAmount(GameCommand.RotLeft), ry = PadAmount(GameCommand.RotUp) - PadAmount(GameCommand.RotDown);
@@ -881,7 +883,7 @@ public sealed partial class OpenFDGame
     /// </summary>
     private void PadRefill()
     {
-        List<string> notes = new List<string>();
+        List<string> notes = [];
         // véhicules choisis avec des pompiers à bord : ils descendent (comme l'icône à droite de la mini-carte)
         List<Unit> loaded = _sel.Where(v => v.IsVehicle && !v.Destroyed && v.Passengers.Count > 0).ToList();
         if (loaded.Count > 0)
@@ -893,7 +895,7 @@ public sealed partial class OpenFDGame
             notes.Add(down > 0 ? Hud("PadUnload", down) : Hud("PadUnloadStop"));
         }
         List<Unit> walkers = _sel.Where(u => !u.IsVehicle && !u.Unconscious && !u.OnBoard && !u.Destroyed).ToList();
-        List<Unit> trucks = _session.Units.Active.Where(v => v.IsVehicle && !v.Destroyed && !v.IsCivilianCar && v.ResupplyPower > 0).ToList();
+        List<Unit> trucks = [.. _session.Units.Active.Where(v => v.IsVehicle && !v.Destroyed && !v.IsCivilianCar && v.ResupplyPower > 0)];
         int rescue = 0, refill = 0;
         bool dry = false;
         foreach (Unit u in walkers)
@@ -933,7 +935,7 @@ public sealed partial class OpenFDGame
     /// <summary>L'unité va à l'ambulance ou au poste de soins le plus proche ; faux s'il n'y en a pas.</summary>
     private bool PadToShelter(Unit u)
     {
-        SN.Vector2 me = new SN.Vector2(u.Position.X, u.Position.Y);
+        SN.Vector2 me = new(u.Position.X, u.Position.Y);
         Unit? amb = _session.Units.Active.Where(v => v.IsAmbulance && !v.Destroyed).OrderBy(v => SN.Vector3.Distance(v.Position, u.Position)).FirstOrDefault();
         HealPoint? hp = _session.Units.HealPoints.Where(_session.Units.HealPointActive).OrderBy(h => SN.Vector2.Distance(me, new SN.Vector2(h.Position.X, h.Position.Y))).FirstOrDefault();
         float da = amb != null ? SN.Vector3.Distance(amb.Position, u.Position) : float.MaxValue;
@@ -949,12 +951,12 @@ public sealed partial class OpenFDGame
     }
 
     /// <summary>Unités de la barre du bas, dans son ordre, sur le terrain.</summary>
-    private List<Unit> PadUnits() => PanelRows().SelectMany(r => r.units).Where(u => !u.Destroyed && !u.OnBoard && !u.Hidden).ToList();
+    private List<Unit> PadUnits() => [.. PanelRows().SelectMany(r => r.units).Where(u => !u.Destroyed && !u.OnBoard && !u.Hidden)];
 
     /// <summary>Y : tous les pompiers à pied ; avec les véhicules si vehicles.</summary>
     private void PadSelectAll(bool vehicles)
     {
-        List<Unit> pick = PadUnits().Where(u => !u.Unconscious && (vehicles || !u.IsVehicle)).ToList();
+        List<Unit> pick = [.. PadUnits().Where(u => !u.Unconscious && (vehicles || !u.IsVehicle))];
         _sel.Clear();
         foreach (Unit u in pick)
             _sel.Add(u);
@@ -995,8 +997,8 @@ public sealed partial class OpenFDGame
     /// <summary>Objectifs, dans l'ordre du panneau (sinon celui de la mission).</summary>
     private List<MissionHost.Objective> PadObjectiveList()
     {
-        List<MissionHost.Objective> list = _objectiveRows.Select(r => r.o).Distinct().ToList();
-        return list.Count > 0 ? list : Host?.Objectives.ToList() ?? new List<MissionHost.Objective>();
+        List<MissionHost.Objective> list = [.. _objectiveRows.Select(r => r.o).Distinct()];
+        return list.Count > 0 ? list : Host?.Objectives.ToList() ?? [];
     }
 
     /// <summary>Liste des objectifs (Back) : haut / bas pour passer de l'un à l'autre (la caméra y va), Back ou B pour revenir.</summary>
@@ -1083,11 +1085,22 @@ public sealed partial class OpenFDGame
     private int _padTestNext;
     private static readonly Dictionary<string, PadB> PadTestButtons = new()
     {
-        ["A"] = PadB.A, ["B"] = PadB.B, ["X"] = PadB.X, ["Y"] = PadB.Y, ["LB"] = PadB.LB, ["RB"] = PadB.RB,
-        ["BACK"] = PadB.Back, ["START"] = PadB.Start, ["L3"] = PadB.L3, ["R3"] = PadB.R3,
-        ["HAUT"] = PadB.Up, ["BAS"] = PadB.Down, ["GAUCHE"] = PadB.Left, ["DROITE"] = PadB.Right,
+        ["A"] = PadB.A,
+        ["B"] = PadB.B,
+        ["X"] = PadB.X,
+        ["Y"] = PadB.Y,
+        ["LB"] = PadB.LB,
+        ["RB"] = PadB.RB,
+        ["BACK"] = PadB.Back,
+        ["START"] = PadB.Start,
+        ["L3"] = PadB.L3,
+        ["R3"] = PadB.R3,
+        ["HAUT"] = PadB.Up,
+        ["BAS"] = PadB.Down,
+        ["GAUCHE"] = PadB.Left,
+        ["DROITE"] = PadB.Right,
     };
-    private readonly List<(PadB b, SN.Vector2 l, SN.Vector2 r, float lt, float rt, int until)> _padTest = new();
+    private readonly List<(PadB b, SN.Vector2 l, SN.Vector2 r, float lt, float rt, int until)> _padTest = [];
 
     private bool PadTestRead()
     {

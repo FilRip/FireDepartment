@@ -1,6 +1,8 @@
+using Microsoft.Xna.Framework.Input;
+
 using OpenFD.Formats;
 using OpenFD.Game;
-using Microsoft.Xna.Framework.Input;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
@@ -24,7 +26,7 @@ public sealed partial class OpenFDGame
     private string? _subtitle;
     private List<Unit>? _selBeforeCine;
     // panneau des messages des scripts (PNL_AddMessage) : texte et heure de la partie où il est apparu
-    private readonly List<(string text, double at)> _messages = new();
+    private readonly List<(string text, double at)> _messages = [];
     private const int MaxMessages = 6;
     private const double MessageLife = 14;
 
@@ -37,7 +39,7 @@ public sealed partial class OpenFDGame
         double now = _session.Time;
         bool history = _showMessageHistory && MiniVisible;
         float maxW = MathF.Min(640 * _scale, _fbW * 0.45f), pad = 10 * _scale, lh = _ui.LineHeight + 3 * _scale, m = 12 * _scale;
-        List<(string s, float a)> rows = new List<(string s, float a)>();
+        List<(string s, float a)> rows = [];
         foreach ((string text, double at) in _messages)
         {
             float a = history ? 1 : (float)Math.Clamp((MessageLife - (now - at)) / 1.5, 0, 1);   // fondu pendant la dernière seconde et demie
@@ -179,7 +181,7 @@ public sealed partial class OpenFDGame
         if (!_cineOn && was && _selBeforeCine != null)
         {
             // les unités toujours là et en état (ni évanouies, ni à bord, ni cachées par le script)
-            HashSet<Unit> active = _session.Units.Active.ToHashSet();
+            HashSet<Unit> active = [.. _session.Units.Active];
             foreach (Unit u in _selBeforeCine.Where(u => active.Contains(u) && !u.Unconscious && !u.Destroyed))
                 _sel.Add(u);
             _selBeforeCine = null;
@@ -299,7 +301,7 @@ public sealed partial class OpenFDGame
     private void RenderCinema()
     {
         float bar = _fbH * 0.11f * _cineBars;
-        SN.Vector4 black = new SN.Vector4(0, 0, 0, 1);
+        SN.Vector4 black = new(0, 0, 0, 1);
         _ui.Begin();
         if (bar > 0.5f)
         {
@@ -336,7 +338,7 @@ public sealed partial class OpenFDGame
     // coupe le texte en lignes d'au plus maxW pixels
     private List<string> Wrap(string text, float maxW, float scale)
     {
-        List<string> res = new List<string>();
+        List<string> res = [];
         foreach (string para in text.Split('\n'))
         {
             string line = "";

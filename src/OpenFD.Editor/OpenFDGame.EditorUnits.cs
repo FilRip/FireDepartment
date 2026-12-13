@@ -1,5 +1,4 @@
 using OpenFD.Formats;
-using OpenFD.Game;
 
 namespace OpenFD.MG;
 
@@ -10,7 +9,7 @@ public sealed partial class OpenFDGame
 {
     /// <summary>Outil : clé de la classe, clé du texte, texte français, action du jeu, pièces du modèle (noms en majuscules).</summary>
     private static readonly (string key, string text, string french, string action, string[] parts)[] Tools =
-    {
+    [
         ("CanAttackFire", "ToolNozzle", "Lance", "ATTACKFIRE", new[] { "LAUNCHFIRE" }),
         ("CanBreak", "ToolAxe", "Hache", "BREAK", new[] { "_AXE" }),
         ("CanExtricate", "ToolSaw", "Désincarcérateur (scie)", "EXTRICATE", new[] { "DES_SCIE" }),
@@ -18,13 +17,13 @@ public sealed partial class OpenFDGame
         ("CanHeal", "ToolMedic", "Trousse de soins", "HEAL", new[] { "MEDIC_TROUSS" }),
         ("CanRepair", "ToolRepair", "Trousse à outils", "REPAIR", new[] { "ING_TROUSS" }),
         ("CanDetoxify", "ToolDetox", "Détecteur (décontamination)", "DETOXIFY", new[] { "BIO_DETEC" }),
-    };
+    ];
 
     /// <summary>Outils de la classe (vrai : le pompier l'a).</summary>
     private bool[] EdToolsOf(string classPath)
     {
         ClassFile? c = EdClass(classPath);
-        return Tools.Select(t => c != null && c.GetBool("CAPACITIES_ACTIONS", t.key, t.key == "CanAttackFire")).ToArray();
+        return [.. Tools.Select(t => c != null && c.GetBool("CAPACITIES_ACTIONS", t.key, t.key == "CanAttackFire"))];
     }
 
     /// <summary>Pièces du modèle à cacher : les outils que la classe n'a pas, la grosse lance (sauf « canon »), les éclairs.</summary>
@@ -37,7 +36,7 @@ public sealed partial class OpenFDGame
             return null;
         bool[] have = EdToolsOf(classPath);
         bool canon = classPath.Contains("canon", StringComparison.OrdinalIgnoreCase);
-        HashSet<int> hidden = new HashSet<int>();
+        HashSet<int> hidden = [];
         for (int i = 0; i < names.Count; i++)
         {
             string n = names[i];
@@ -94,7 +93,7 @@ public sealed partial class OpenFDGame
     private string EdToolClassText(string baseClass, bool[] have)
     {
         ClassFile? c = EdClass(baseClass);
-        List<string> actions = new List<string>();
+        List<string> actions = [];
         for (int i = 1; i <= 9; i++)
             if (c?.Get("CAPACITIES_ACTIONS", $"Action{i}")?.Trim('"', ' ').ToUpperInvariant() is { Length: > 0 } a && a != "NONE")
                 actions.Add(a);
@@ -105,7 +104,7 @@ public sealed partial class OpenFDGame
             else if (!actions.Contains(Tools[t].action))
                 actions.Add(Tools[t].action);
         }
-        System.Text.StringBuilder sb = new System.Text.StringBuilder();
+        System.Text.StringBuilder sb = new();
         string leaf = baseClass[(baseClass.LastIndexOf('\\') + 1)..];
         sb.Append("; classe faite par l'éditeur de missions d'OpenFD : ").Append(leaf).Append(" avec d'autres outils\r\n");
         sb.Append("[#INCLUDE]\r\nFILE0 = \"").Append(leaf).Append(".class\"\r\n\r\n[CAPACITIES_ACTIONS]\r\n");

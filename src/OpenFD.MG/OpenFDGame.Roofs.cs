@@ -1,7 +1,9 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+
 using OpenFD.Fire;
 using OpenFD.Game;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
@@ -12,9 +14,11 @@ namespace OpenFD.MG;
 // (London : « Bank_fasad », « Bank_fasad_ROOF », « Bank_ROOM… », « roof_bank_glass » forment la banque).
 public sealed partial class OpenFDGame
 {
-    private sealed class Building { public SN.Vector2 Min, Max;
+    private sealed class Building
+    {
+        public SN.Vector2 Min, Max;
         public float MinZ = float.MaxValue;
-        public readonly List<string> Nodes = new();
+        public readonly List<string> Nodes = [];
         public bool Open;
         public bool HasRooms;
         /// <summary>
@@ -23,9 +27,10 @@ public sealed partial class OpenFDGame
         /// dessous, sous terre (SurfaceOpen) ; pas quand il marche dessus.
         /// </summary>
         public bool Underground;
-        public bool SurfaceOpen; }
-    private readonly List<Building> _buildings = new();
-    private readonly Dictionary<string, int> _nodeBuilding = new(StringComparer.OrdinalIgnoreCase);
+        public bool SurfaceOpen;
+    }
+    private readonly List<Building> _buildings = [];
+    private readonly Dictionary<string, int> _nodeBuilding = [with(StringComparer.OrdinalIgnoreCase)];
     private int _curBuilding = -1;
     private float _roofCheck;
 
@@ -51,8 +56,8 @@ public sealed partial class OpenFDGame
     // toit (en plus de partir avec son propre bâtiment). Emprise : cases de la grille sous le haut du toit.
     private const int LinkBase = 100000;
     private int[] _coverOf = Array.Empty<int>();      // case → bâtiment du toit nommé au-dessus (−1 : aucun)
-    private readonly List<(int own, int cover)> _roofLinks = new();
-    private readonly Dictionary<(int own, int cover), int> _roofLinkIds = new();
+    private readonly List<(int own, int cover)> _roofLinks = [];
+    private readonly Dictionary<(int own, int cover), int> _roofLinkIds = [];
 
     /// <summary>Emprise des toits nommés : cases dont le centre est sous un triangle du toit situé au-dessus de la hauteur d'étage.</summary>
     private void FindRoofCovers(string mission, IReadOnlyList<SceneAssets.Node> scenery)
@@ -160,13 +165,13 @@ public sealed partial class OpenFDGame
                     if (c >= 0 && c < n)
                         _openingAt[c] = k;
         _roomOf = Enumerable.Repeat(-1, n).ToArray();
-        List<List<int>> comps = new List<List<int>>();
+        List<List<int>> comps = [];
         Queue<int> q = new Queue<int>();
         for (int s0 = 0; s0 < n; s0++)
         {
             if (_roomOf[s0] != -1 || _session.Units.IsBlocked(s0) || _openingAt[s0] >= 0 || g.ZoneA[s0] == 0)
                 continue;
-            List<int> comp = new List<int>();
+            List<int> comp = [];
             int id = comps.Count;
             _roomOf[s0] = id;
             q.Enqueue(s0);
@@ -312,7 +317,7 @@ public sealed partial class OpenFDGame
         return false;
     }
 
-    private readonly HashSet<uint> _revealedWindows = new();
+    private readonly HashSet<uint> _revealedWindows = [];
 
     /// <summary>
     /// Fenêtre cassée : on découvre ce qu'il y a derrière (Mriya, House_02 : la pièce à backdraft s'attaque de dehors) —
@@ -365,12 +370,12 @@ public sealed partial class OpenFDGame
         public float MaxZ = float.MinValue;
         /// <summary>Ses triangles vus de dessus (x, y), trois points par triangle.</summary>
         public SN.Vector2[] Flat = Array.Empty<SN.Vector2>();
-        public readonly List<int> Rooms = new();
+        public readonly List<int> Rooms = [];
         public bool Shown = true;
         /// <summary>Objet posé qui porte ce couvercle (0 : décor de la mission).</summary>
         public uint Owner;
     }
-    private readonly List<RoomLid> _lids = new();
+    private readonly List<RoomLid> _lids = [];
     private BasicEffect? _lidFx;
 
     /// <summary>Charge les couvercles noirs et repère les pièces que chacun recouvre (cases dont le centre est sous lui).</summary>
@@ -420,7 +425,7 @@ public sealed partial class OpenFDGame
         // pièces dont au moins un tiers des cases est sous le couvercle (vu de dessus)
         if (g != null && _roomOf.Length == g.Width * g.Height)
         {
-            Dictionary<int, int> under = new Dictionary<int, int>(), total = new Dictionary<int, int>();
+            Dictionary<int, int> under = [], total = [];
             for (int c = 0; c < _roomOf.Length; c++)
             {
                 int r = _roomOf[c];
@@ -452,7 +457,7 @@ public sealed partial class OpenFDGame
     /// </summary>
     private void LoadPlacedLids(string mission, IEnumerable<SceneAssets.Placed> placed)
     {
-        Dictionary<string, uint> ids = new Dictionary<string, uint>(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, uint> ids = [with(StringComparer.OrdinalIgnoreCase)];
         foreach (Formats.LevelObject o in _session.Level.Objects)
             ids.TryAdd(o.Name, o.Id);
         int before = _lids.Count;
@@ -530,7 +535,7 @@ public sealed partial class OpenFDGame
     }
 
     /// <summary>Noms des toits « …_ROOF » du décor de la mission (pour NamedRoof).</summary>
-    private readonly HashSet<string> _roofNames = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _roofNames = [with(StringComparer.OrdinalIgnoreCase)];
 
     private void FindBuildings(string mission, IReadOnlyList<SceneAssets.Node> scenery)
     {
@@ -540,9 +545,9 @@ public sealed partial class OpenFDGame
                 _roofNames.Add(n.Mesh);
         _buildings.Clear();
         _nodeBuilding.Clear();
-        List<(string name, SN.Vector2 min, SN.Vector2 max)> boxes = new List<(string name, SN.Vector2 min, SN.Vector2 max)>();
-        Dictionary<string, float> zmin = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
-        Dictionary<string, float> zmax = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
+        List<(string name, SN.Vector2 min, SN.Vector2 max)> boxes = [];
+        Dictionary<string, float> zmin = [with(StringComparer.OrdinalIgnoreCase)];
+        Dictionary<string, float> zmax = [with(StringComparer.OrdinalIgnoreCase)];
         foreach (SceneAssets.Node n in scenery)
         {
             if (System.Text.RegularExpressions.Regex.IsMatch(n.Mesh, @"^(FGD_|GROUND|Tile_ground)", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
@@ -601,7 +606,7 @@ public sealed partial class OpenFDGame
             if (r >= 0)
                 parent[Find(i)] = Find(r);
         }
-        Dictionary<int, int> ids = new Dictionary<int, int>();
+        Dictionary<int, int> ids = [];
         for (int i = 0; i < boxes.Count; i++)
         {
             int r = Find(i);

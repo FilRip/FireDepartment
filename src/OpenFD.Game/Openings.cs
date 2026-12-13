@@ -1,12 +1,12 @@
 ﻿using System.Numerics;
-using OpenFD.Fire;
+
 using OpenFD.Formats;
 
 namespace OpenFD.Game;
 
 public sealed partial class UnitManager
 {
-    public List<Opening> Openings { get; } = new();
+    public List<Opening> Openings { get; } = [];
     public IEnumerable<Opening> Doors => Openings;
     /// <summary>Réglé pour qu'une porte ordinaire (HitDamageCoef 10,73, 100 points de vie) tombe en 3 coups.</summary>
     public const float BlowFactor = 3.11f, BlowSeconds = 1.2f, UseSeconds = 1.0f, ActionReach = 260f;
@@ -65,12 +65,12 @@ public sealed partial class UnitManager
     /// (ENT_SetVisibility) : absents du jeu d'origine (Institute : « remains29 », débris d'une autre carte). Ni chargés,
     /// ni dessinés.
     /// </summary>
-    public HashSet<string> HiddenOpenings { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public HashSet<string> HiddenOpenings { get; } = [with(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>Numéros des objets que les scripts de la mission montrent ou cachent (ENT_SetVisibility).</summary>
     private HashSet<uint> ScriptVisibilityIds()
     {
-        HashSet<uint> ids = new HashSet<uint>();
+        HashSet<uint> ids = [];
         string dir = CasePath.Combine(_files.DataDir, "Script", "Mission", _s.Mission);
         if (!Directory.Exists(dir))
             return ids;
@@ -106,14 +106,20 @@ public sealed partial class UnitManager
             // un portail du script doit avoir des battants que son animation « open » fait bouger (pas le tonneau de Mriya)
             if (type is not ("DOOR" or "WINDOW") && !AnimMovesModel(assets, stateOpen!, model))
                 continue;
-            Opening d = new Opening
+            Opening d = new()
             {
-                Id = o.Id, Name = o.Name, IsWindow = type == "WINDOW", Model = model, World = o.Matrix,
+                Id = o.Id,
+                Name = o.Name,
+                IsWindow = type == "WINDOW",
+                Model = model,
+                World = o.Matrix,
                 Breakable = c.GetBool("CAPACITIES_ACTIONS", "CouldBeBreak") && c.GetBool("DAMAGE", "UseDamage", true),
                 Usable = type == "DOOR" && c.GetBool("CAPACITIES_ACTIONS", "CouldBeUse"),
                 ScriptGate = type != "DOOR" && type != "WINDOW",
-                MaxLife = c.GetFloat("DAMAGE", "MaxLifePoints", 100), HitCoef = c.GetFloat("DAMAGE", "HitDamageCoef", 1),
-                Demolish = c.GetBool("CAPACITIES_ACTIONS", "CouldBeDemolish"), HitSpeed = c.GetFloat("DAMAGE", "HitDamageSpeed", 20),
+                MaxLife = c.GetFloat("DAMAGE", "MaxLifePoints", 100),
+                HitCoef = c.GetFloat("DAMAGE", "HitDamageCoef", 1),
+                Demolish = c.GetBool("CAPACITIES_ACTIONS", "CouldBeDemolish"),
+                HitSpeed = c.GetFloat("DAMAGE", "HitDamageSpeed", 20),
             };
             d.Life = c.GetFloat("DAMAGE", "LifePoints", d.MaxLife);
             d.SoundLabel = c.Get("SOUND", "Label")?.Trim('"', ' ');
@@ -199,7 +205,7 @@ public sealed partial class UnitManager
                         d.OnGround = d.Position.Z < ground + 200;
                         if (d.OnGround && !d.IsWindow)
                         {
-                            Dictionary<int, int> zeroCover = new Dictionary<int, int>();
+                            Dictionary<int, int> zeroCover = [];
                             foreach (Vector2 p in pts)
                             {
                                 (int cx, int cy) = g.CellOf(Vector3.Transform(new Vector3(p, 0), o.Matrix));
@@ -243,11 +249,11 @@ public sealed partial class UnitManager
                                 }
                             // bâti : boîte du modèle (repère de l'objet : les battants coulissent le long de X), hors du passage
                             // (pas pour un rideau : il est posé dans le mur du bâtiment, qui ferme déjà les côtés)
-                            List<Vector2> all = slides && !shutter ? PathFind.Footprint(assets, model, 0, 1000) : new();
+                            List<Vector2> all = slides && !shutter ? PathFind.Footprint(assets, model, 0, 1000) : [];
                             if (slides && all.Count > 0 && Matrix4x4.Invert(o.Matrix, out Matrix4x4 inv) && d.Cells.Count > 0)
                             {
                                 float bx0 = all.Min(q => q.X), bx1 = all.Max(q => q.X), by0 = all.Min(q => q.Y), by1 = all.Max(q => q.Y);
-                                List<Vector3> loc = d.Cells.Where(i => !d.OpenBlocked.Contains(i)).DefaultIfEmpty(d.Cells.First()).Select(i => Vector3.Transform(new Vector3(((i % g.Width) + 0.5f) * Grid.CellSize, ((i / g.Width) + 0.5f) * Grid.CellSize, d.Position.Z), inv)).ToList();
+                                List<Vector3> loc = [.. d.Cells.Where(i => !d.OpenBlocked.Contains(i)).DefaultIfEmpty(d.Cells.First()).Select(i => Vector3.Transform(new Vector3(((i % g.Width) + 0.5f) * Grid.CellSize, ((i / g.Width) + 0.5f) * Grid.CellSize, d.Position.Z), inv))];
                                 float px0 = loc.Min(q => q.X), px1 = loc.Max(q => q.X);
                                 (int ax, int ay) = g.CellOf(new Vector3(d.BoxMin, 0));
                                 (int bx, int by) = g.CellOf(new Vector3(d.BoxMax, 0));
@@ -357,7 +363,7 @@ public sealed partial class UnitManager
     /// </summary>
     private void LoadObstacles(Level level, SceneAssets assets)
     {
-        List<Vector3> axes = level.Objects.Where(o => o.Kind == EntityKind.Placeable && o.ClassPath.EndsWith("axe_symbol", StringComparison.OrdinalIgnoreCase)).Select(o => o.Position).ToList();
+        List<Vector3> axes = [.. level.Objects.Where(o => o.Kind == EntityKind.Placeable && o.ClassPath.EndsWith("axe_symbol", StringComparison.OrdinalIgnoreCase)).Select(o => o.Position)];
         if (axes.Count == 0)
             return;
         HashSet<(uint id, string cap)> enabledLater = ScriptEnabledLater();
@@ -408,12 +414,23 @@ public sealed partial class UnitManager
     {
         string? m = c.Get("DISPLAY", "Model")?.Trim('"', ' ');
         string? model = string.IsNullOrEmpty(m) ? null : SceneAssets.GfxPath("Placeable", m);
-        Opening d = new Opening
+        Opening d = new()
         {
-            Id = o.Id, Name = o.Name, IsWindow = false, Model = model, World = o.Matrix, IsObstacle = true,
-            Breakable = true, Usable = false, MaxLife = c.GetFloat("DAMAGE", "MaxLifePoints", 100), HitCoef = c.GetFloat("DAMAGE", "HitDamageCoef", 1),
-            Life = life, State = OpeningState.Closed, OnGround = true,
-            Demolish = c.GetBool("CAPACITIES_ACTIONS", "CouldBeDemolish"), HitSpeed = c.GetFloat("DAMAGE", "HitDamageSpeed", 20),
+            Id = o.Id,
+            Name = o.Name,
+            IsWindow = false,
+            Model = model,
+            World = o.Matrix,
+            IsObstacle = true,
+            Breakable = true,
+            Usable = false,
+            MaxLife = c.GetFloat("DAMAGE", "MaxLifePoints", 100),
+            HitCoef = c.GetFloat("DAMAGE", "HitDamageCoef", 1),
+            Life = life,
+            State = OpeningState.Closed,
+            OnGround = true,
+            Demolish = c.GetBool("CAPACITIES_ACTIONS", "CouldBeDemolish"),
+            HitSpeed = c.GetFloat("DAMAGE", "HitDamageSpeed", 20),
         };
         d.Center = d.Position;
         if (_s.Grid is { } g)
@@ -471,7 +488,7 @@ public sealed partial class UnitManager
     }
 
     // débris pour bulldozer cachés au départ : ils ferment le passage quand le script les montre (UpdateDemolishVisibility)
-    private readonly HashSet<uint> _demolishHidden = new();
+    private readonly HashSet<uint> _demolishHidden = [];
 
     /// <summary>Débris pour bulldozer encore caché (le script ne l'a pas montré) : ni dessiné, ni visé.</summary>
     public bool WaitsForScript(Opening d) => _demolishHidden.Contains(d.Id);
@@ -582,11 +599,10 @@ public sealed partial class UnitManager
     /// </summary>
     private void LoadExtricable(Level level, SceneAssets assets)
     {
-        List<Vector3> saws = level.Objects.Where(o => o.Kind == EntityKind.Placeable && o.HasTransform && o.ClassPath.EndsWith("saw_symbol", StringComparison.OrdinalIgnoreCase))
-            .Select(o => o.Position).ToList();
+        List<Vector3> saws = [.. level.Objects.Where(o => o.Kind == EntityKind.Placeable && o.HasTransform && o.ClassPath.EndsWith("saw_symbol", StringComparison.OrdinalIgnoreCase)).Select(o => o.Position)];
         if (saws.Count == 0)
             return;
-        List<(LevelObject o, ClassFile c)> found = new List<(LevelObject o, ClassFile c)>();
+        List<(LevelObject o, ClassFile c)> found = [];
         foreach (LevelObject o in level.Objects.Where(o => o.Kind == EntityKind.Placeable && o.HasTransform))
         {
             if (o.ClassPath.EndsWith("saw_symbol", StringComparison.OrdinalIgnoreCase))
@@ -612,7 +628,7 @@ public sealed partial class UnitManager
         }
         // chaque icône de scie désigne l'objet à découper le plus proche (Stadium : un tuyau par icône ; les éboulis de la
         // scène n'ont pas d'icône à eux)
-        Dictionary<uint, Vector3> sawOf = new Dictionary<uint, Vector3>();
+        Dictionary<uint, Vector3> sawOf = [];
         foreach (Vector3 sp in saws)
             if (found.Count > 0)
             {
@@ -650,7 +666,7 @@ public sealed partial class UnitManager
             d.OnDestroy = onDestroy;
             d.FallAnim = d.Model != null && _files.TryRead("Gfx\\" + d.Model + ".anim") != null ? "Gfx\\" + d.Model : null;
             // côté imposé (Fireworks : le portail se découpe de l'intérieur) : seulement si l'icône est à l'écart de l'objet
-            Vector2 c2 = new Vector2(d.Center.X, d.Center.Y);
+            Vector2 c2 = new(d.Center.X, d.Center.Y);
             if (sawOf.TryGetValue(o.Id, out Vector3 saw))
             {
                 d.SawMark = saw;
@@ -681,11 +697,10 @@ public sealed partial class UnitManager
     /// <summary>Portes à mécanisme : les rouages (« mechanism_symbol ») posés à moins de 12 m d'une porte qui s'ouvre à la main.</summary>
     private void AssignLevers(Level level)
     {
-        List<Vector2> marks = level.Objects.Where(o => o.HasTransform && System.Text.RegularExpressions.Regex.IsMatch(o.ClassPath, @"mechanism_symbol(_blue)?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
-            .Select(o => new Vector2(o.Position.X, o.Position.Y)).ToList();
+        List<Vector2> marks = [.. level.Objects.Where(o => o.HasTransform && System.Text.RegularExpressions.Regex.IsMatch(o.ClassPath, @"mechanism_symbol(_blue)?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)).Select(o => new Vector2(o.Position.X, o.Position.Y))];
         foreach (Opening d in Openings.Where(d => d.Usable && !d.IsWindow && d.OpenAnim != null))   // portails animés seulement
         {
-            Vector2 c = new Vector2(d.Center.X, d.Center.Y);
+            Vector2 c = new(d.Center.X, d.Center.Y);
             Vector2? near = marks.Where(m => Vector2.Distance(m, c) < 1200).OrderBy(m => Vector2.Distance(m, c)).Cast<Vector2?>().FirstOrDefault();
             if (near != null)
                 d.Lever = near;
@@ -830,7 +845,7 @@ public sealed partial class UnitManager
     /// <summary>Bulldozer : il se place devant les débris, face à eux, puis les dégage à coups de pelle (WorkOpening).</summary>
     private void DemolishOrder(Unit u, Opening d)
     {
-        Vector2 c = new Vector2(d.Center.X, d.Center.Y), me = new Vector2(u.Position.X, u.Position.Y);
+        Vector2 c = new(d.Center.X, d.Center.Y), me = new(u.Position.X, u.Position.Y);
         Vector2 dir = Vector2.Distance(me, c) > 1 ? Vector2.Normalize(me - c) : Vector2.UnitX;
         // devant les débris, à une demi-longueur d'engin (le pivot est au milieu de l'engin)
         Vector2 spot = Walkable(c + dir * DozerStandOff);
@@ -865,7 +880,7 @@ public sealed partial class UnitManager
     {
         if (d.ExtricateSide is not { } side)
             return false;
-        Vector2 c = new Vector2(d.Center.X, d.Center.Y);
+        Vector2 c = new(d.Center.X, d.Center.Y);
         return Vector2.Dot(p - c, side - c) <= 0;
     }
 
@@ -873,10 +888,10 @@ public sealed partial class UnitManager
     private Vector2 ApproachPoint(Unit u, Opening d)
     {
         _approachFound = false;
-        Vector2 c = new Vector2(d.Center.X, d.Center.Y);
+        Vector2 c = new(d.Center.X, d.Center.Y);
         if (_s.Grid is not { } g)
             return c;
-        Vector2 me = new Vector2(u.Position.X, u.Position.Y);
+        Vector2 me = new(u.Position.X, u.Position.Y);
         (int cx, int cy) = g.CellOf(d.Center);
         Vector2 best = Walkable(c);
         float bestLen = float.MaxValue;
@@ -891,7 +906,7 @@ public sealed partial class UnitManager
                         int x = cx + dx, y = cy + dy;
                         if (!Free(x, y))
                             continue;
-                        Vector2 p = new Vector2((x + 0.5f) * Grid.CellSize, (y + 0.5f) * Grid.CellSize);
+                        Vector2 p = new((x + 0.5f) * Grid.CellSize, (y + 0.5f) * Grid.CellSize);
                         if (ReachDist(p, d) > reach || WrongSide(p, d))
                             continue;
                         List<Vector2> path = FindPath(me, p, out bool partial);
@@ -922,7 +937,7 @@ public sealed partial class UnitManager
                 int x = cx + dx, y = cy + dy;
                 if (!Free(x, y))
                     continue;
-                Vector2 p = new Vector2((x + 0.5f) * Grid.CellSize, (y + 0.5f) * Grid.CellSize);
+                Vector2 p = new((x + 0.5f) * Grid.CellSize, (y + 0.5f) * Grid.CellSize);
                 if (ReachDist(p, d) > ActionReach * 0.9f || WrongSide(p, d))
                     continue;
                 // fenêtre : seulement d'un sol d'où on l'atteint (dans la pièce à l'étage, plutôt que dans la rue en dessous)
@@ -961,7 +976,7 @@ public sealed partial class UnitManager
             u.Status = "attend les ordres";
             return;
         }
-        Vector2 me = new Vector2(u.Position.X, u.Position.Y), c = new Vector2(d.Center.X, d.Center.Y);
+        Vector2 me = new(u.Position.X, u.Position.Y), c = new(d.Center.X, d.Center.Y);
         if (Vector2.Distance(me, c) > DozerStandOff + 400)
         {
             u.Opening = null;
@@ -1042,8 +1057,8 @@ public sealed partial class UnitManager
         if (d.IsObstacle && _s.Grid is { } g && d.Cells.Count > 0)
         {
             // gravats : le pompier s'avance jusqu'à les toucher (il monte sur les premières marches) avant de frapper
-            Vector2 me = new Vector2(u.Position.X, u.Position.Y);
-            List<int> cells = d.State == OpeningState.Broken ? new List<int>() : d.Cells;
+            Vector2 me = new(u.Position.X, u.Position.Y);
+            List<int> cells = d.State == OpeningState.Broken ? [] : d.Cells;
             Vector2 near = cells.Select(i => new Vector2((i % g.Width + 0.5f) * Grid.CellSize, (i / g.Width + 0.5f) * Grid.CellSize))
                 .OrderBy(p => Vector2.DistanceSquared(p, me)).FirstOrDefault();
             if (near != default)

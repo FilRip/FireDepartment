@@ -33,7 +33,7 @@ public sealed class MissionWriter
     public IReadOnlyDictionary<string, byte[]> ExtraFiles { get; init; } = new Dictionary<string, byte[]>();
     /// <summary>Mission créée par l'éditeur (sans décor) : pas de graphismes ni de textures à recopier.</summary>
     public bool NewMission { get; init; }
-    public List<string> Report { get; } = new();
+    public List<string> Report { get; } = [];
 
     private string Data => Files.DataDir;
     private bool SameAsBase => Name.Equals(BaseMission, StringComparison.OrdinalIgnoreCase);
@@ -41,7 +41,7 @@ public sealed class MissionWriter
     /// <summary>Fichiers que <see cref="Write"/> remplacerait (ils existent déjà dans Data).</summary>
     public List<string> ExistingFiles()
     {
-        List<string> files = new List<string>();
+        List<string> files = [];
         string design = CasePath.Combine(Data, "Design", "Mission", Name);
         files.Add(Path.Combine(design, Name + ".level"));
         if (Grid != null)
@@ -52,11 +52,11 @@ public sealed class MissionWriter
             files.Add(Path.Combine(scripts, file));
         if (Directory.Exists(scripts))
             files.AddRange(Directory.EnumerateFiles(scripts, "*.scp", CasePath.NoCase).Where(f => !Scripts.ContainsKey(Path.GetFileName(f))));
-        List<string> res = files.Where(File.Exists).ToList();
+        List<string> res = [.. files.Where(File.Exists)];
         if (!SameAsBase && !NewMission)
         {
             string mdir = CasePath.Combine(Data, "Gfx", "Mission");
-            List<string> gfx = new List<string>();
+            List<string> gfx = [];
             if (Packed)
             {
                 gfx.Add(Path.Combine(mdir, Name + ".pak"));
@@ -71,7 +71,7 @@ public sealed class MissionWriter
                         res.Add(dir + Path.DirectorySeparatorChar);
             }
         }
-        return res.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        return [.. res.Distinct(StringComparer.OrdinalIgnoreCase)];
     }
 
     public void Write()
@@ -137,7 +137,7 @@ public sealed class MissionWriter
             return;
         }
         string prefix = $"Gfx\\Mission\\{dir}\\";
-        List<string> list = Files.List(prefix).ToList();
+        List<string> list = [.. Files.List(prefix)];
         string mdir = CasePath.Combine(Data, "Gfx", "Mission");
         PakWriter? pak = null;
         if (Packed)
@@ -194,20 +194,20 @@ public sealed class MissionWriter
     {
         string mdir = CasePath.Combine(Data, "Gfx", "Mission");
         // textures des objets prises dans les banques d'autres missions (chemin Gfx\Textures\<mission>\<entrée>)
-        List<string> extra = new List<string>();
+        List<string> extra = [];
         foreach (string t in ObjectTextures)
             if (Assets.ResolveTex(BaseMission, t) is { } p && p.Split('\\') is { Length: > 3 } parts
                 && !parts[2].Equals(BaseMission, StringComparison.OrdinalIgnoreCase) && !parts[2].StartsWith('_'))
                 extra.Add(p);
-        extra = extra.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        extra = [.. extra.Distinct(StringComparer.OrdinalIgnoreCase)];
         string? high = BankPath(mdir, "high");
-        foreach (string q in Packed ? new[] { "high", "med", "low" } : new[] { "high" })
+        foreach (string q in Packed ? new[] { "high", "med", "low" } : ["high"])
         {
             string? src = BankPath(mdir, q) ?? high;
-            List<(string name, Func<byte[]> read)> entries = new List<(string name, Func<byte[]> read)>();
+            List<(string name, Func<byte[]> read)> entries = [];
             if (src != null)
             {
-                Pak bank = new Pak(src);
+                Pak bank = new(src);
                 foreach (Pak.Entry e in bank.Entries)
                     entries.Add((e.Name, () => bank.Read(e)));
             }
@@ -225,7 +225,7 @@ public sealed class MissionWriter
             {
                 string path = Path.Combine(mdir, $"{Name}_tex_{q}.bank");
                 Backup(path);
-                using PakWriter w = new PakWriter(path);
+                using PakWriter w = new(path);
                 foreach ((string name, Func<byte[]> read) in entries)
                     w.Add(RenameTexture(name), read());
                 n = w.Count;
@@ -233,7 +233,7 @@ public sealed class MissionWriter
             else
             {
                 string dir = CasePath.Combine(Data, "Gfx", "Textures", Name);
-                HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                HashSet<string> seen = [with(StringComparer.OrdinalIgnoreCase)];
                 foreach ((string name, Func<byte[]> read) in entries)
                 {
                     string leaf = RenameTexture(name);

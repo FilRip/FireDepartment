@@ -1,4 +1,5 @@
 ﻿using System.Numerics;
+
 using OpenFD.Fire;
 using OpenFD.Formats;
 
@@ -10,18 +11,18 @@ namespace OpenFD.Game;
 /// </summary>
 public sealed partial class UnitManager
 {
-    public List<Unit> Units { get; } = new();
-    public List<Civilian> Civilians { get; } = new();
+    public List<Unit> Units { get; } = [];
+    public List<Civilian> Civilians { get; } = [];
     public int Rescued => Civilians.Count(c => c.State == CivilianState.Rescued);
     public const float HealSeconds = 5f, ReachDistance = 160f, VehicleReach = 450f;
-    public List<string> Log { get; } = new();
+    public List<string> Log { get; } = [];
     private readonly Session _s;
     private readonly GameFiles _files;
-    private readonly Dictionary<string, ClassFile> _cache = new(StringComparer.OrdinalIgnoreCase);
-    private readonly List<(float eta, string cfg, int spawn)> _pending = new();
+    private readonly Dictionary<string, ClassFile> _cache = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly List<(float eta, string cfg, int spawn)> _pending = [];
     private int _nextId = 0x40000000;   // loin des numéros des objets de la carte (5 000 000…), que les scripts manipulent aussi
-    private readonly HashSet<HotPoint> _reported = new();
-    private readonly Dictionary<string, Vector2> _waypoints = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<HotPoint> _reported = [];
+    private readonly Dictionary<string, Vector2> _waypoints = [with(StringComparer.OrdinalIgnoreCase)];
 
     // vitesses : les classes donnent des km/h pour les piétons et des m/s pour les véhicules ; 1 unité = 1 cm
     // pompiers : RunSpeed 10 → 450 unités/s, accordé à l'animation de course (foulée mesurée : 500 à 550 unités/s)
@@ -88,8 +89,8 @@ public sealed partial class UnitManager
         // classic_*.cfg) dans ces emplacements, sinon le joueur n'aurait personne
         bool noTeam = string.IsNullOrEmpty(initial) && Enumerable.Range(1, 9).All(i => string.IsNullOrEmpty(mission.Get(F, $"Reinforcement{i}")?.Trim('"', ' ')));
         List<string> generic = noTeam
-            ? new[] { "classic_pumper", "classic_aerial", "classic_tanker" }.Where(t => CrewSize(t) > 0).ToList()
-            : new List<string>();
+            ? [.. new[] { "classic_pumper", "classic_aerial", "classic_tanker" }.Where(t => CrewSize(t) > 0)]
+            : [];
         int genericUsed = 0;
         for (int i = 1; i <= 9; i++)
         {
@@ -135,7 +136,10 @@ public sealed partial class UnitManager
             int state = o.GetComponent(0xA02A) is { } comp && comp.Size > 39 ? o.ComponentBytes(comp)[39] : 1;
             Civilians.Add(new Civilian
             {
-                Id = o.Id, Name = o.Name, Model = SceneAssets.GfxPath("Unit\\Civilian", model), Position = o.Position,
+                Id = o.Id,
+                Name = o.Name,
+                Model = SceneAssets.GfxPath("Unit\\Civilian", model),
+                Position = o.Position,
                 ClassPath = "Design\\" + o.ClassPath["design\\".Length..] + ".class",
                 Heading = o.Rotation.Z,
                 State = state == 3 ? CivilianState.Unconscious : state == 4 ? CivilianState.Dead : CivilianState.Conscious,
@@ -193,8 +197,7 @@ public sealed partial class UnitManager
             u.Status = u.InjuredTimer > 0 ? "blessé, au sol" : "attend les ordres";
         }
         // diagnostic : un pompier qui tombe d'un coup de plus de 2 m (sans échelle ni escalier) est noté dans le journal
-        List<(Unit u, Vector3 p, LadderPhase step, string status)> before = Units.Where(u => !u.IsVehicle && !u.OnBoard && u.Stairs == null)
-            .Select(u => (u, u.Position, u.LadderStep, u.Status)).ToList();
+        List<(Unit u, Vector3 p, LadderPhase step, string status)> before = [.. Units.Where(u => !u.IsVehicle && !u.OnBoard && u.Stairs == null).Select(u => (u, u.Position, u.LadderStep, u.Status))];
         UpdateHealth(dt);
         UpdateDeath(dt);   // voir Death.cs
         UpdateLadders(dt);
@@ -256,7 +259,7 @@ public sealed partial class UnitManager
     }
 
     /// <summary>Équipes de la mission dans l'ordre (départ, puis renforts) : leur nom de code (« H7 », « H8 »).</summary>
-    public List<string> Teams { get; } = new();
+    public List<string> Teams { get; } = [];
 
     /// <summary>Nom de code d'une équipe de la caserne ([FIRESTATION] CodeName), sinon le nom du fichier.</summary>
     /// <summary>
@@ -283,9 +286,9 @@ public sealed partial class UnitManager
             return;
         }
         List<(string cls, string? agent)> slots = StationSlots(cfg);
-        List<string> list = slots.Select(x => x.cls).ToList();
-        List<string> vehicles = list.Where(x => x.StartsWith("Firevehicle", StringComparison.OrdinalIgnoreCase)).ToList();
-        List<(string cls, string? agent)> crew = slots.Where(x => !x.cls.StartsWith("Firevehicle", StringComparison.OrdinalIgnoreCase)).ToList();
+        List<string> list = [.. slots.Select(x => x.cls)];
+        List<string> vehicles = [.. list.Where(x => x.StartsWith("Firevehicle", StringComparison.OrdinalIgnoreCase))];
+        List<(string cls, string? agent)> crew = [.. slots.Where(x => !x.cls.StartsWith("Firevehicle", StringComparison.OrdinalIgnoreCase))];
         Unit? lead = null;
         int k = 1;
         foreach (string v in vehicles)
@@ -305,11 +308,11 @@ public sealed partial class UnitManager
         string team = TeamCode(cfgName);
         if (!Teams.Contains(team))
             Teams.Add(team);
-        List<Unit> trucks = Units.Where(u => u.IsVehicle && u.Id >= (lead?.Id ?? int.MaxValue)).ToList();
+        List<Unit> trucks = [.. Units.Where(u => u.IsVehicle && u.Id >= (lead?.Id ?? int.MaxValue))];
         if (trucks.Count > 0)
         {
             // l'équipage monte dans les véhicules (répartis à tour de rôle, les camions d'abord) et descend à l'arrivée
-            List<Unit> order = trucks.OrderBy(t => t.IsAmbulance ? 1 : 0).ToList();
+            List<Unit> order = [.. trucks.OrderBy(t => t.IsAmbulance ? 1 : 0)];
             // agent de l'équipage : celui choisi dans la caserne (UNITnnAGENT), sinon celui du premier camion de l'équipe
             // pour les pompiers à l'eau (TMI : l'autopompe à mousse de départ, tous les pompiers arrivent à la mousse)
             string? teamAgent = order.FirstOrDefault(t => !t.IsAmbulance) is { } main ? SupplyAgentOf(main) : null;
@@ -349,7 +352,7 @@ public sealed partial class UnitManager
     /// </summary>
     public static List<(string cls, string? agent)> StationSlots(ClassFile cfg)
     {
-        List<(string cls, string? agent)> res = new List<(string cls, string? agent)>();
+        List<(string cls, string? agent)> res = [];
         for (int i = 1; i <= 20; i++)
         {
             string? cls = cfg.Get("FIRESTATION", $"UNIT{i:00}")?.Trim('"', ' ');
@@ -382,12 +385,12 @@ public sealed partial class UnitManager
     /// </summary>
     private List<Vector2> FootSpots(Vector2 basePos, int count)
     {
-        List<Vector2> res = new List<Vector2>();
+        List<Vector2> res = [];
         if (_s.Grid is not { } g || count == 0)
             return res;
         float baseZ = Ground(basePos);
-        HashSet<int> used = new HashSet<int>(Units.Where(u => !u.IsVehicle && !u.OnBoard)
-            .Select(u => g.CellOf(u.Position)).Where(c => g.Inside(c.cx, c.cy)).Select(c => g.Index(c.cx, c.cy)));
+        HashSet<int> used = [.. Units.Where(u => !u.IsVehicle && !u.OnBoard)
+            .Select(u => g.CellOf(u.Position)).Where(c => g.Inside(c.cx, c.cy)).Select(c => g.Index(c.cx, c.cy))];
         for (float r = 150; r <= 900 && res.Count < count; r += 100)
             for (int k = 0; k < 16 && res.Count < count; k++)
             {
@@ -396,7 +399,7 @@ public sealed partial class UnitManager
                 (int cx, int cy) = g.CellOf(new Vector3(p, 0));
                 if (!g.Inside(cx, cy) || !FreeCell(cx, cy) || !used.Add(g.Index(cx, cy)))
                     continue;
-                Vector2 at = new Vector2((cx + 0.5f) * Grid.CellSize, (cy + 0.5f) * Grid.CellSize);
+                Vector2 at = new((cx + 0.5f) * Grid.CellSize, (cy + 0.5f) * Grid.CellSize);
                 if (MathF.Abs(Ground(at) - baseZ) > 100)
                     continue;
                 Paths.FindPath(basePos, at, out bool partial);
@@ -415,7 +418,7 @@ public sealed partial class UnitManager
         if (v.Crew.Count == 0 || v.Moving || _s.Grid == null)
             return;
         List<Vector2> spots = DropSpots(v, v.Crew.Count);
-        Vector2 me = new Vector2(v.Position.X, v.Position.Y);
+        Vector2 me = new(v.Position.X, v.Position.Y);
         int n = 0;
         for (int c = 0; c < v.Crew.Count; c++)
         {
@@ -445,21 +448,21 @@ public sealed partial class UnitManager
     /// </summary>
     private List<Vector2> DropSpots(Unit v, int count)
     {
-        List<Vector2> res = new List<Vector2>();
+        List<Vector2> res = [];
         if (_s.Grid is not { } g)
             return res;
         UpdateVehicleObstacles();
-        Vector2 me = new Vector2(v.Position.X, v.Position.Y);
-        Vector2 fwd = new Vector2(MathF.Cos(v.Heading), MathF.Sin(v.Heading));
-        List<Vector2> taken = Units.Where(u => !u.IsVehicle && !u.OnBoard).Select(u => new Vector2(u.Position.X, u.Position.Y)).ToList();
+        Vector2 me = new(v.Position.X, v.Position.Y);
+        Vector2 fwd = new(MathF.Cos(v.Heading), MathF.Sin(v.Heading));
+        List<Vector2> taken = [.. Units.Where(u => !u.IsVehicle && !u.OnBoard).Select(u => new Vector2(u.Position.X, u.Position.Y))];
         int saved = Paths.SelfId;
         Paths.SelfId = -1;
-        List<(Vector2 p, float score)> spots = new List<(Vector2 p, float score)>();
+        List<(Vector2 p, float score)> spots = [];
         for (float r = 250; r <= 1400 && spots.Count < 40 + count; r += 100)
             for (int k = 0; k < 24; k++)
             {
                 float a = k * MathF.PI / 12;
-                Vector2 dir = new Vector2(MathF.Cos(a), MathF.Sin(a));
+                Vector2 dir = new(MathF.Cos(a), MathF.Sin(a));
                 Vector2 p = me + dir * r;
                 (int cx, int cy) = g.CellOf(new Vector3(p, 0));
                 if (!FreeCell(cx, cy))
@@ -532,9 +535,13 @@ public sealed partial class UnitManager
             return null;
         model = SpecialLook(classRel, vehicle, c) ?? model;
         string gfx = SceneAssets.GfxPath(vehicle ? "Unit\\FireVehicle" : "Unit\\Fireman", model);
-        Unit u = new Unit
+        Unit u = new()
         {
-            Id = id ?? _nextId++, Name = classRel[(classRel.LastIndexOf('\\') + 1)..], ClassPath = classRel, Model = gfx, IsVehicle = vehicle,
+            Id = id ?? _nextId++,
+            Name = classRel[(classRel.LastIndexOf('\\') + 1)..],
+            ClassPath = classRel,
+            Model = gfx,
+            IsVehicle = vehicle,
             Position = new Vector3(pos, Ground(pos)),
             Speed = vehicle ? c.GetFloat("MOVING", "ForwardSpeed", 15) * VehicleSpeedFactor : c.GetFloat("MOVING", "RunSpeed", 10) * FiremanSpeedFactor,
         };
@@ -680,7 +687,7 @@ public sealed partial class UnitManager
 
     // véhicules garés (camions, ambulance) : obstacles mobiles, recalculés quand un véhicule s'arrête ou repart
     private string _vehSignature = "";
-    private readonly Dictionary<string, (Vector2 min, Vector2 max)?> _vehBoxes = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (Vector2 min, Vector2 max)?> _vehBoxes = [with(StringComparer.OrdinalIgnoreCase)];
     private const float VehicleMargin = 40f;
 
     private (Vector2 min, Vector2 max)? ModelBox(string path)
@@ -725,7 +732,7 @@ public sealed partial class UnitManager
     {
         if (_s.Grid is not { } g)
             return;
-        List<Unit> parked = Units.Where(v => v.IsVehicle && !v.Moving).ToList();
+        List<Unit> parked = [.. Units.Where(v => v.IsVehicle && !v.Moving)];
         string sig = string.Join(";", parked.Select(v => $"{v.Id}:{(int)v.Position.X / 50}:{(int)v.Position.Y / 50}:{(int)(v.Heading * 20)}"));
         if (sig == _vehSignature)
             return;
@@ -741,12 +748,12 @@ public sealed partial class UnitManager
             // même orientation que l'affichage : les modèles regardent vers −Y
             Matrix4x4 world = Matrix4x4.CreateRotationZ(v.Heading + MathF.PI / 2) * Matrix4x4.CreateTranslation(v.Position.X, v.Position.Y, 0);
             Matrix4x4.Invert(world, out Matrix4x4 inv);
-            List<Vector2> corners = new[] { b.min, new Vector2(b.max.X, b.min.Y), new Vector2(b.min.X, b.max.Y), b.max }
+            List<Vector2> corners = [.. new[] { b.min, new Vector2(b.max.X, b.min.Y), new Vector2(b.min.X, b.max.Y), b.max }
                 .Select(p =>
                 {
                     Vector3 w = Vector3.Transform(new Vector3(p, 0), world);
                     return new Vector2(w.X, w.Y);
-                }).ToList();
+                })];
             (int x0, int y0) = g.CellOf(new Vector3(corners.Min(p => p.X), corners.Min(p => p.Y), 0));
             (int x1, int y1) = g.CellOf(new Vector3(corners.Max(p => p.X), corners.Max(p => p.Y), 0));
             for (int cx = x0; cx <= x1; cx++)
@@ -762,8 +769,7 @@ public sealed partial class UnitManager
         // les piétons en chemin recalculent leur trajet s'il traverse un véhicule qui vient de se garer
         foreach (Unit u in Units.Where(u => !u.IsVehicle && u.Moving))
         {
-            List<Vector2> pts = new List<Vector2> { new(u.Position.X, u.Position.Y) };
-            pts.AddRange(u.Path);
+            List<Vector2> pts = [new(u.Position.X, u.Position.Y), .. u.Path];
             // scout en route vers le grappin : le trait par-dessus le mur n'est pas à refaire, il est remis au bout
             Vector2? climb = PendingClimb(u);
             if (climb != null)
@@ -878,7 +884,7 @@ public sealed partial class UnitManager
     }
 
     /// <summary>Sons à jouer (étiquette de la base de sons du jeu, position 3D ou null pour un son d'interface).</summary>
-    public List<(string label, Vector3? pos)> Sounds { get; } = new();
+    public List<(string label, Vector3? pos)> Sounds { get; } = [];
 
     /// <summary>Clic droit avec un véhicule choisi : il roule jusqu'au point (ou au plus près), en contournant les obstacles.</summary>
     public bool Drive(Unit v, Vector2 dest)
@@ -949,8 +955,8 @@ public sealed partial class UnitManager
             u.Status = "porte quelqu'un : ne peut pas arroser";
             return;
         }
-        Vector2 me = new Vector2(u.Position.X, u.Position.Y);
-        Vector2 f = new Vector2(h.Position.X, h.Position.Y);
+        Vector2 me = new(u.Position.X, u.Position.Y);
+        Vector2 f = new(h.Position.X, h.Position.Y);
         float range = MathF.Max(150, u.Nozzle.RangeMax * 0.8f), d = Vector2.Distance(me, f);
         float want = range * 0.9f + ExtraStandoff;
         // feu tout proche : il ne recule que jusqu'à une partie de cette distance (AttackBackOff, réglage du jeu)
@@ -971,7 +977,7 @@ public sealed partial class UnitManager
         dir = new(dir.X * MathF.Cos(spread) - dir.Y * MathF.Sin(spread), dir.X * MathF.Sin(spread) + dir.Y * MathF.Cos(spread));
         // feu à l'intérieur : la place doit voir le feu sans mur entre les deux (sinon il arroserait à travers une
         // cloison, depuis dehors) ; on cherche autour du feu, de plus en plus près, la place libre la plus proche de lui
-        List<Vector2> places = SprayPlaces(h, dir, want, near, me).Take(6).ToList();
+        List<Vector2> places = [.. SprayPlaces(h, dir, want, near, me).Take(6)];
         foreach (Vector2 spot in places)
             if (Order(u, spot, h))
                 return;
@@ -1020,13 +1026,13 @@ public sealed partial class UnitManager
     /// </summary>
     private IEnumerable<Vector2> SprayPlaces(HotPoint h, Vector2 dir, float want, float near, Vector2 me)
     {
-        Vector2 f = new Vector2(h.Position.X, h.Position.Y);
+        Vector2 f = new(h.Position.X, h.Position.Y);
         if (_s.Grid is not { } g)
             yield break;
         float baseA = MathF.Atan2(dir.Y, dir.X);
         foreach (float dist in new[] { want, (want + near) / 2, near, MathF.Max(150, near * 0.6f) })
         {
-            List<(Vector2 p, float score)> found = new List<(Vector2 p, float score)>();
+            List<(Vector2 p, float score)> found = [];
             for (int k = 0; k < 24; k++)
             {
                 float a = baseA + (k % 2 == 0 ? 1 : -1) * ((k + 1) / 2) * MathF.Tau / 24;
@@ -1073,7 +1079,7 @@ public sealed partial class UnitManager
     /// </summary>
     public bool WallBetweenFire(Vector2 a, HotPoint h)
     {
-        Vector2 b = new Vector2(h.Position.X, h.Position.Y);
+        Vector2 b = new(h.Position.X, h.Position.Y);
         bool outdoor = !_s.RoomOf.TryGetValue(h.Id, out string? room) || room == "";
         if (!outdoor || h.Position.Z - Ground(a) < 150 || _s.Grid is not { } g)
             return WallBetween(a, b);
@@ -1091,8 +1097,8 @@ public sealed partial class UnitManager
     {
         if (u.IsVehicle || !vehicle.IsVehicle)
             return;
-        Vector2 me = new Vector2(u.Position.X, u.Position.Y);
-        Vector2 v = new Vector2(vehicle.Position.X, vehicle.Position.Y);
+        Vector2 me = new(u.Position.X, u.Position.Y);
+        Vector2 v = new(vehicle.Position.X, vehicle.Position.Y);
         Vector2 dir = Vector2.Distance(me, v) > 1 ? Vector2.Normalize(me - v) : Vector2.UnitX;
         // long véhicule (ReachExtra) : ce point tombe dans sa carrosserie ; il va au plus près, la montée vérifie la distance
         if (!Order(u, v + dir * (VehicleReach * 0.6f), refuseUnreachable: vehicle.ReachExtra <= 0))
@@ -1131,7 +1137,7 @@ public sealed partial class UnitManager
             return;
         bool boarding = u.Boarding;
         string status = u.Status;
-        Vector2 me = new Vector2(u.Position.X, u.Position.Y);
+        Vector2 me = new(u.Position.X, u.Position.Y);
         Vector2 dir = Vector2.Distance(me, aim) > 1 ? Vector2.Normalize(me - aim) : Vector2.UnitX;
         if (!Order(u, aim + dir * (VehicleReach * 0.6f), refuseUnreachable: v.ReachExtra <= 0))
         {
@@ -1233,7 +1239,7 @@ public sealed partial class UnitManager
         float step = u.Speed * dt * (u.Carry == CarryPhase.Walking ? CarrySpeed : 1f);   // chargé d'un corps : plus lent
         while (step > 0 && u.Path.Count > 0)
         {
-            Vector2 p = new Vector2(u.Position.X, u.Position.Y);
+            Vector2 p = new(u.Position.X, u.Position.Y);
             Vector2 t = u.Path.Peek();
             Vector2 d = t - p;
             float len = d.Length();
@@ -1296,7 +1302,7 @@ public sealed partial class UnitManager
         if (climb != null && u.Path.Count < 2)
             climb = null;
         Vector2 next = u.Path.Peek();
-        Vector2 here = new Vector2(u.Position.X, u.Position.Y);
+        Vector2 here = new(u.Position.X, u.Position.Y);
         bool again = u.RepathStep >= _s.Steps - 1;
         u.RepathStep = _s.Steps;
         u.Path.Clear();
@@ -1539,7 +1545,7 @@ public sealed partial class UnitManager
     public const float ElectricShock = 0.08f;
 
     /// <summary>Unités visibles sur le terrain (pas celles qui sont à bord d'un véhicule).</summary>
-    public List<Unit> Active => Units.Where(u => !u.OnBoard && !u.Hidden).ToList();
+    public List<Unit> Active => [.. Units.Where(u => !u.OnBoard && !u.Hidden)];
 
     private void Fight(Unit u, float dt)
     {

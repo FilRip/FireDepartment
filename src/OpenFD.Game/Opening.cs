@@ -1,6 +1,4 @@
 using System.Numerics;
-using OpenFD.Fire;
-using OpenFD.Formats;
 
 namespace OpenFD.Game;
 
@@ -28,21 +26,21 @@ public sealed class Opening
     public bool Extricate;          // portail à découper : seul le désincarcérateur (CanExtricate) l'ouvre
     public Vector2? ExtricateSide;  // icône de scie : le désincarcérateur travaille de ce côté-là
     /// <summary>Cases de la grille sous la forme du modèle (fenêtre sans case dans la grille : on n'y passe pas).</summary>
-    public readonly HashSet<int> FootCells = new();
+    public readonly HashSet<int> FootCells = [];
     public Vector3? SawMark;        // icône de scie qui désigne cet objet (on peut cliquer dessus)
     public string? OnDestroy;       // fonction du script appelée quand l'obstacle est dégagé (composant A024)
     public float BrokenAt = -1;     // instant (s) où il a été dégagé : départ de l'animation de chute
     public string? FallAnim;        // animation du modèle (Gfx\<modèle>.anim) : les battants s'ouvrent, tombent et restent au sol
     public bool IsObstacle;         // gravats, éboulis… à dégager à la hache (repère « axe_symbol » à côté)
-    public List<int> Cells = new(); // cases de la grille fermées quand la porte est fermée
+    public List<int> Cells = []; // cases de la grille fermées quand la porte est fermée
     public Vector3 Center;          // milieu du battant (point visé et point de passage)
     public string? SoundLabel;      // [SOUND] LABEL : bruit de la vitre qui casse
-    public readonly List<(string action, string script)> Actions = new();   // composant A027 : « Open » / « Close » → fonction du script
+    public readonly List<(string action, string script)> Actions = [];   // composant A027 : « Open » / « Close » → fonction du script
     public Vector2 BoxMin, BoxMax;
     /// <summary>Portail coulissant ouvert : cases qui restent fermées (montants, caisson où rentrent les battants).</summary>
-    public readonly HashSet<int> OpenBlocked = new();
+    public readonly HashSet<int> OpenBlocked = [];
     /// <summary>Portail coulissant : cases sous le bâti, de part et d'autre du passage (caissons des battants) — toujours fermées.</summary>
-    public readonly HashSet<int> FrameCells = new();
+    public readonly HashSet<int> FrameCells = [];
     public string? OpenAnim, CloseAnim;
     /// <summary>
     /// Geste du pompier qui ouvre ou ferme la porte à la main ([LOGICAL_STATE] S02_USER_ANIM « Open », S01_USER_ANIM

@@ -1,6 +1,3 @@
-using System.Globalization;
-using System.Text;
-
 namespace OpenFD.Script;
 
 // Langage des scripts de mission (.scp) : un C simplifié.

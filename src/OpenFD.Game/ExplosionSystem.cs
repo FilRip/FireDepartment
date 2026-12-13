@@ -1,4 +1,5 @@
 using System.Numerics;
+
 using OpenFD.Fire;
 using OpenFD.Formats;
 
@@ -6,18 +7,18 @@ namespace OpenFD.Game;
 
 public sealed class ExplosionSystem
 {
-    public List<ExplosiveItem> Items { get; } = new();
+    public List<ExplosiveItem> Items { get; } = [];
     /// <summary>
     /// Grille de la carte : le souffle d'une explosion ne traverse pas les murs (cases fermées entre l'explosion et le foyer
     /// ou l'objet). Fireworks : l'entrepôt principal garde son feu plusieurs minutes au lieu de l'envoyer dans la rue.
     /// </summary>
     public Grid? Walls;
-    public Dictionary<uint, ExplosiveItem> ById { get; } = new();
+    public Dictionary<uint, ExplosiveItem> ById { get; } = [];
     /// <summary>Explosions survenues (pour l'image et le son) ; le jeu retire celles qu'il a traitées.</summary>
-    public List<Explosion> Happened { get; } = new();
-    public List<string> Log { get; } = new();
+    public List<Explosion> Happened { get; } = [];
+    public List<string> Log { get; } = [];
     /// <summary>Unités et civils touchés par le souffle (position, rayon, force) : à appliquer par le gestionnaire d'unités.</summary>
-    public List<(Vector3 pos, float radius, float power)> Blasts { get; } = new();
+    public List<(Vector3 pos, float radius, float power)> Blasts { get; } = [];
 
     // dégâts du feu : UnitLifeDamage × (intensité / intensité max) × FireDamageCoef × ce facteur, par seconde et par foyer
     public static float FireDamageFactor = float.TryParse(Environment.GetEnvironmentVariable("FD3_DEGATS"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float f) ? f : 6f;
@@ -40,8 +41,8 @@ public sealed class ExplosionSystem
 
     public static ExplosionSystem Load(Level level, GameFiles files, FireWorld fire, IReadOnlySet<uint>? watched = null, IReadOnlySet<uint>? objectives = null)
     {
-        ExplosionSystem sys = new ExplosionSystem { _files = files };
-        Dictionary<string, ClassFile> cache = new Dictionary<string, ClassFile>(StringComparer.OrdinalIgnoreCase);
+        ExplosionSystem sys = new() { _files = files };
+        Dictionary<string, ClassFile> cache = [with(StringComparer.OrdinalIgnoreCase)];
         foreach (LevelObject o in level.Objects.Where(o => o.Kind == EntityKind.Placeable && o.HasTransform))
         {
             ClassFile c;
@@ -59,14 +60,20 @@ public sealed class ExplosionSystem
             bool drivable = c.GetBool("OPENFD", "Drivable");
             if (!can && !watchedOnly && onDestroy == null && !drivable)
                 continue;
-            ExplosiveItem it = new ExplosiveItem
+            ExplosiveItem it = new()
             {
-                Id = o.Id, Name = o.Name, Position = o.Position,
-                MaxLife = c.GetFloat("DAMAGE", "MaxLifePoints", 100), Life = c.GetFloat("DAMAGE", "LifePoints", 100),
+                Id = o.Id,
+                Name = o.Name,
+                Position = o.Position,
+                MaxLife = c.GetFloat("DAMAGE", "MaxLifePoints", 100),
+                Life = c.GetFloat("DAMAGE", "LifePoints", 100),
                 FireDamageCoef = c.GetFloat("DAMAGE", "FireDamageCoef", 1),
-                LpPower = c.GetFloat("EXPLOSION", "LP_Explode_Power", 40), LpRadius = c.GetFloat("EXPLOSION", "LP_Explode_Radius", 400),
-                HpPower = c.GetFloat("EXPLOSION", "HP_Explode_Power", 20), HpRadius = c.GetFloat("EXPLOSION", "HP_Explode_Radius", 800),
-                StaminaPower = c.GetFloat("EXPLOSION", "Stamina_Explode_Power", 20), StaminaRadius = c.GetFloat("EXPLOSION", "Stamina_Explode_Radius", 1100),
+                LpPower = c.GetFloat("EXPLOSION", "LP_Explode_Power", 40),
+                LpRadius = c.GetFloat("EXPLOSION", "LP_Explode_Radius", 400),
+                HpPower = c.GetFloat("EXPLOSION", "HP_Explode_Power", 20),
+                HpRadius = c.GetFloat("EXPLOSION", "HP_Explode_Radius", 800),
+                StaminaPower = c.GetFloat("EXPLOSION", "Stamina_Explode_Power", 20),
+                StaminaRadius = c.GetFloat("EXPLOSION", "Stamina_Explode_Radius", 1100),
                 Sound = c.Get("SOUND_EXPLOSION", "Label")?.Trim('"', ' '),
                 CanExplode = can,
                 OnDestroy = can ? null : onDestroy,
@@ -74,7 +81,7 @@ public sealed class ExplosionSystem
                 Quake = (c.Get("DISPLAY", "Model") ?? "").Trim('"', ' ').EndsWith("invisible_item", StringComparison.OrdinalIgnoreCase),
             };
             int n = c.GetInt("DAMAGE", "NbDamageSteps", 0);
-            it.Thresholds = Enumerable.Range(0, Math.Max(n, 0)).Select(i => c.GetFloat("DAMAGE", $"DamageTresholdStep{i}", 0)).ToArray();
+            it.Thresholds = [.. Enumerable.Range(0, Math.Max(n, 0)).Select(i => c.GetFloat("DAMAGE", $"DamageTresholdStep{i}", 0))];
             // valeurs propres à cet objet dans la carte
             if (o.GetComponent(0xA024) is { } dc && o.ComponentBytes(dc) is ReadOnlySpan<byte> db && db.Length >= 21 && db[4] == 0x0C)
             {
@@ -283,14 +290,20 @@ public sealed class ExplosionSystem
         if (!c.GetBool("EXPLOSION", "CanExplode", false))
             return 0;
         uint id = _nextSpawned++;
-        ExplosiveItem it = new ExplosiveItem
+        ExplosiveItem it = new()
         {
-            Id = id, Name = string.IsNullOrEmpty(name) ? $"{Path.GetFileNameWithoutExtension(classPath)}#{id - 0x70000000}" : name, Position = position,
-            MaxLife = c.GetFloat("DAMAGE", "MaxLifePoints", 100), Life = c.GetFloat("DAMAGE", "LifePoints", 100),
+            Id = id,
+            Name = string.IsNullOrEmpty(name) ? $"{Path.GetFileNameWithoutExtension(classPath)}#{id - 0x70000000}" : name,
+            Position = position,
+            MaxLife = c.GetFloat("DAMAGE", "MaxLifePoints", 100),
+            Life = c.GetFloat("DAMAGE", "LifePoints", 100),
             FireDamageCoef = c.GetFloat("DAMAGE", "FireDamageCoef", 1),
-            LpPower = c.GetFloat("EXPLOSION", "LP_Explode_Power", 40), LpRadius = c.GetFloat("EXPLOSION", "LP_Explode_Radius", 400),
-            HpPower = c.GetFloat("EXPLOSION", "HP_Explode_Power", 20), HpRadius = c.GetFloat("EXPLOSION", "HP_Explode_Radius", 800),
-            StaminaPower = c.GetFloat("EXPLOSION", "Stamina_Explode_Power", 20), StaminaRadius = c.GetFloat("EXPLOSION", "Stamina_Explode_Radius", 1100),
+            LpPower = c.GetFloat("EXPLOSION", "LP_Explode_Power", 40),
+            LpRadius = c.GetFloat("EXPLOSION", "LP_Explode_Radius", 400),
+            HpPower = c.GetFloat("EXPLOSION", "HP_Explode_Power", 20),
+            HpRadius = c.GetFloat("EXPLOSION", "HP_Explode_Radius", 800),
+            StaminaPower = c.GetFloat("EXPLOSION", "Stamina_Explode_Power", 20),
+            StaminaRadius = c.GetFloat("EXPLOSION", "Stamina_Explode_Radius", 1100),
             Sound = c.Get("SOUND_EXPLOSION", "Label")?.Trim('"', ' ') is { Length: > 0 } snd ? snd : null,
             CanExplode = true,
         };

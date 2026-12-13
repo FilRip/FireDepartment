@@ -1,6 +1,4 @@
 using System.Numerics;
-using OpenFD.Formats;
-using OpenFD.Script;
 
 namespace OpenFD.Game;
 
@@ -15,5 +13,5 @@ public sealed class TriggerZone
     public required Vector3 Half { get; init; }
     public Vector3 Position;
     public bool Enabled = true;   // ENT_SetPropertyValueS32(id, "trigger", "ENABLED", 0/1)
-    public readonly HashSet<int> Inside = new();
+    public readonly HashSet<int> Inside = [];
 }

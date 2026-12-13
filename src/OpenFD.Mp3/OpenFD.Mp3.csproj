@@ -8,5 +8,6 @@
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <NoWarn>$(NoWarn);CS1591;CS0618;CS8632</NoWarn>
+    <LangVersion>latest</LangVersion>
   </PropertyGroup>
 </Project>

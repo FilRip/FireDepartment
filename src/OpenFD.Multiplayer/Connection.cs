@@ -1,7 +1,4 @@
-using System.Collections.Concurrent;
-using System.Diagnostics;
 using System.Net;
-using System.Net.Sockets;
 
 namespace OpenFD.Multiplayer;
 
@@ -18,9 +15,9 @@ public sealed class Connection
     public double Ping;   // aller-retour estimé (secondes)
 
     internal uint NextSend, NextRecv;
-    internal readonly SortedDictionary<uint, (byte[] packet, double sent, double first)> Unacked = new();
+    internal readonly SortedDictionary<uint, (byte[] packet, double sent, double first)> Unacked = [];
     internal readonly Queue<byte[]> Waiting = new();   // au-delà de la fenêtre d'envoi
-    internal readonly SortedDictionary<uint, byte[]> Early = new();
+    internal readonly SortedDictionary<uint, byte[]> Early = [];
     internal bool AckPending;
     internal double LastSent;
 

@@ -84,7 +84,7 @@ public static class TouchScreen
     /// <summary>Les événements reçus depuis le dernier appel.</summary>
     public static List<Event> Drain()
     {
-        List<Event> list = new List<Event>();
+        List<Event> list = [];
         while (Queue.TryDequeue(out Event e))
             list.Add(e);
         return list;

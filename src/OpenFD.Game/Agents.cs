@@ -1,4 +1,3 @@
-using System.Numerics;
 using OpenFD.Fire;
 
 namespace OpenFD.Game;

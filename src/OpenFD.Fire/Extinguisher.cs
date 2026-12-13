@@ -15,8 +15,8 @@ public sealed class Extinguisher
     public bool InfiniteReserve;
     public float Stamina = 100f, StaminaMax = 100f, StaminaRegen = 0.5f, ElectricStaminaCoef = 20f;
     /// <summary>Efficacité de chaque agent sur chaque type de feu (FireAgentEfficiency_&lt;AGENT&gt;_TYPE_&lt;X&gt;) : l'agent peut changer en jeu.</summary>
-    public readonly Dictionary<(string agent, char type), float> AgentEfficiency = new();
-    public static readonly string[] Agents = { "WATER", "FOAM", "HALON", "POWDER", "METAL" };
+    public readonly Dictionary<(string agent, char type), float> AgentEfficiency = [];
+    public static readonly string[] Agents = ["WATER", "FOAM", "HALON", "POWDER", "METAL"];
     /// <summary>Mauvais agent pour ce feu : l'efficacité est divisée par 4.</summary>
     public const float WrongAgentFactor = 0.25f;
 
@@ -32,17 +32,22 @@ public sealed class Extinguisher
     public static Extinguisher FromClass(string name, ClassFile c)
     {
         const string A = "CAPACITIES_FIRE_ATTACK", R = "CAPACITIES_RESERVE", P = "CAPACITIES_PROPS";
-        Extinguisher e = new Extinguisher
+        Extinguisher e = new()
         {
             Name = name,
-            Power = c.GetFloat(A, "FireAttackPower", 7), Cost = c.GetFloat(A, "FireAttackCost", 1),
+            Power = c.GetFloat(A, "FireAttackPower", 7),
+            Cost = c.GetFloat(A, "FireAttackCost", 1),
             Splash = c.GetFloat(A, "FireAttackSplash", 150),
-            RangeMin = c.GetFloat(A, "FireAttackRangeMin", 0), RangeMax = c.GetFloat(A, "FireAttackRangeMax", 900),
-            Reserve = c.GetFloat(R, "ReservePoints", 250), ReserveMax = c.GetFloat(R, "ReserveMax", 250),
+            RangeMin = c.GetFloat(A, "FireAttackRangeMin", 0),
+            RangeMax = c.GetFloat(A, "FireAttackRangeMax", 900),
+            Reserve = c.GetFloat(R, "ReservePoints", 250),
+            ReserveMax = c.GetFloat(R, "ReserveMax", 250),
             InfiniteReserve = c.GetBool(R, "InfiniteReserve"),
             Agent = (c.Get(R, "FireAgent") ?? "WATER").Trim().ToUpperInvariant(),
-            Stamina = c.GetFloat(P, "StaminaPoints", 100), StaminaMax = c.GetFloat(P, "StaminaMax", 100),
-            StaminaRegen = c.GetFloat(P, "StaminaRegen", 0.5f), ElectricStaminaCoef = c.GetFloat(P, "ElectricStaminaCoef", 20),
+            Stamina = c.GetFloat(P, "StaminaPoints", 100),
+            StaminaMax = c.GetFloat(P, "StaminaMax", 100),
+            StaminaRegen = c.GetFloat(P, "StaminaRegen", 0.5f),
+            ElectricStaminaCoef = c.GetFloat(P, "ElectricStaminaCoef", 20),
         };
         foreach (string a in Agents)
             foreach (char t in "ABCD")

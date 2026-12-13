@@ -1,8 +1,9 @@
 using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
+
 using OpenFD.Formats;
 using OpenFD.Game;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
@@ -26,11 +27,11 @@ public sealed partial class OpenFDGame
     private int _edGridLast = -1;
     private int _edGridHover = -1;
     // zone A d'origine des cases changées (pour rendre « marcher » avec sa vraie zone)
-    private readonly Dictionary<int, ushort> _edGridOriginal = new();
+    private readonly Dictionary<int, ushort> _edGridOriginal = [];
     // croix posées par chaque objet importé : case, zone avant, zone posée
-    private readonly Dictionary<uint, List<(int cell, ushort before, ushort set)>> _edGridAuto = new();
+    private readonly Dictionary<uint, List<(int cell, ushort before, ushort set)>> _edGridAuto = [];
     // points des murs d'un modèle (repère du modèle), tous les 25 cm, et milieux des trous de porte
-    private readonly Dictionary<string, (List<SN.Vector2> walls, List<SN.Vector2> doors)> _edWallPoints = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (List<SN.Vector2> walls, List<SN.Vector2> doors)> _edWallPoints = [with(StringComparer.OrdinalIgnoreCase)];
 
     private void EdToggleGridView()
     {
@@ -155,7 +156,7 @@ public sealed partial class OpenFDGame
         float half = MathF.Max(8, _dist * 0.9f / C);
         int x0 = Math.Max(0, (int)(_target.X / C - half)), x1 = Math.Min(g.Width - 1, (int)(_target.X / C + half));
         int y0 = Math.Max(0, (int)(_target.Y / C - half)), y1 = Math.Min(g.Height - 1, (int)(_target.Y / C + half));
-        Color red = new Color(235, 40, 30), door = new Color(255, 200, 40), line = new Color(90, 90, 100);
+        Color red = new(235, 40, 30), door = new(255, 200, 40), line = new(90, 90, 100);
         bool lines = _dist < 6000;
         for (int y = y0; y <= y1; y++)
             for (int x = x0; x <= x1; x++)
@@ -182,7 +183,7 @@ public sealed partial class OpenFDGame
         {
             int hx = _edGridHover % g.Width, hy = _edGridHover / g.Width;
             float bx = hx * C, by = hy * C, z = g.GroundHeight[_edGridHover] + 10;
-            Color yellow = new Color(255, 230, 80);
+            Color yellow = new(255, 230, 80);
             EdLine3(new(bx, by, z), new(bx + C, by, z), yellow);
             EdLine3(new(bx + C, by, z), new(bx + C, by + C, z), yellow);
             EdLine3(new(bx + C, by + C, z), new(bx, by + C, z), yellow);
@@ -201,7 +202,7 @@ public sealed partial class OpenFDGame
         if (_edWallPoints.TryGetValue(model, out (List<SN.Vector2> walls, List<SN.Vector2> doors) known))
             return known;
         const float Step = 25, Low = 30, High = 170;
-        HashSet<(int, int)> set = new HashSet<(int, int)>();
+        HashSet<(int, int)> set = [];
         try
         {
             foreach (SceneAssets.Node part in _assets.ModelParts(model))
@@ -239,15 +240,15 @@ public sealed partial class OpenFDGame
         {
             Console.WriteLine($"Grille : murs de {model} : {e.Message}");
         }
-        List<SN.Vector2> pts = set.Select(k => new SN.Vector2((k.Item1 + 0.5f) * Step, (k.Item2 + 0.5f) * Step)).ToList();
+        List<SN.Vector2> pts = [.. set.Select(k => new SN.Vector2((k.Item1 + 0.5f) * Step, (k.Item2 + 0.5f) * Step))];
         // trous de porte : sur une ligne de points (dans un sens ou dans l'autre), un vide de 50 cm à 2 m entre deux bouts
         // de mur qui suivent cette ligne sur 75 cm au moins (un mur perpendiculaire, lui, ne fait qu'un point sur la ligne :
         // l'intérieur d'un couloir n'est pas pris pour une porte) ; on garde le milieu du trou (et ses côtés s'il est large)
-        List<SN.Vector2> doors = new List<SN.Vector2>();
+        List<SN.Vector2> doors = [];
         foreach (bool alongX in new[] { true, false })
             foreach (IGrouping<int, int> row in set.GroupBy(k => alongX ? k.Item2 : k.Item1, k => alongX ? k.Item1 : k.Item2))
             {
-                int[] xs = row.OrderBy(v => v).ToArray();
+                int[] xs = [.. row.OrderBy(v => v)];
                 for (int i = 0; i + 1 < xs.Length; i++)
                 {
                     int gap = xs[i + 1] - xs[i] - 1;
@@ -261,7 +262,7 @@ public sealed partial class OpenFDGame
                     if (left < 3 || right < 3)
                         continue;
                     float a = (xs[i] + 1) * Step, b = xs[i + 1] * Step, mid = (a + b) / 2, line = (row.Key + 0.5f) * Step;
-                    List<float> at = new List<float> { mid };
+                    List<float> at = [mid];
                     if (b - a >= 150)
                     {
                         at.Add(mid - 50);
@@ -297,7 +298,7 @@ public sealed partial class OpenFDGame
         (List<SN.Vector2> pts, List<SN.Vector2> doorPts) = WallPoints(e.Model);
         if (pts.Count == 0)
             return;
-        Dictionary<int, int> count = new Dictionary<int, int>();
+        Dictionary<int, int> count = [];
         foreach (SN.Vector2 p in pts)
         {
             SN.Vector3 w = SN.Vector3.Transform(new SN.Vector3(p, 0), e.Shown);
@@ -305,9 +306,9 @@ public sealed partial class OpenFDGame
             if (g.Inside(cx, cy))
                 count[g.Index(cx, cy)] = count.GetValueOrDefault(g.Index(cx, cy)) + 1;
         }
-        HashSet<int> walls = count.Where(kv => kv.Value >= 2).Select(kv => kv.Key).ToHashSet();
+        HashSet<int> walls = [.. count.Where(kv => kv.Value >= 2).Select(kv => kv.Key)];
         // trous de porte : leur case est une porte, même si un bout de mur y passe (objet pas aligné sur la grille)
-        HashSet<int> doors = new HashSet<int>();
+        HashSet<int> doors = [];
         foreach (SN.Vector2 p in doorPts)
         {
             (int cx, int cy) = g.CellOf(SN.Vector3.Transform(new SN.Vector3(p, 0), e.Shown));
@@ -315,7 +316,7 @@ public sealed partial class OpenFDGame
                 doors.Add(g.Index(cx, cy));
         }
         walls.ExceptWith(doors);
-        List<(int cell, ushort before, ushort set)> marks = new();
+        List<(int cell, ushort before, ushort set)> marks = [];
         foreach (int c in walls)
         {
             if (g.ZoneA[c] == 0)

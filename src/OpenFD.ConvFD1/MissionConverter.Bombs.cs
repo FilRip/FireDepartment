@@ -1,7 +1,7 @@
 using System.Numerics;
 using System.Text;
+
 using OpenFD.Formats;
-using OpenFD.MG;
 
 namespace OpenFD.ConvFD1;
 
@@ -20,7 +20,7 @@ public sealed partial class MissionConverter
         && (o.Class.Equals("Mechanisme", StringComparison.OrdinalIgnoreCase) || o.Class.Equals("conteneurcomposant", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Bombes trouvées dans le niveau FD1 (mécanisme visible, numéro n de « bombe&lt;n&gt;Mec », maillages).</summary>
-    private readonly List<(Fd1Object o, int n, List<Fd3Mesh> meshes)> _bombs = new List<(Fd1Object, int, List<Fd3Mesh>)>();
+    private readonly List<(Fd1Object o, int n, List<Fd3Mesh> meshes)> _bombs = [];
 
     /// <summary>Points de vie, dégâts et portées des explosions (FD1 : [HP] 100, [DAMMAGE] 50).</summary>
     private const float BombLife = 100f;
@@ -121,7 +121,7 @@ public sealed partial class MissionConverter
     /// <summary>Textes (longueur sur 4 octets, texte terminé par 0) du composant qui sont des noms de fonction du script.</summary>
     private static List<(int at, int len)> ActionScripts(byte[] b)
     {
-        List<(int, int)> res = new List<(int, int)>();
+        List<(int, int)> res = [];
         for (int p = 0; p + 4 < b.Length; p++)
         {
             int len = BitConverter.ToInt32(b, p);
@@ -149,7 +149,7 @@ public sealed partial class MissionConverter
             return o;
         byte[] b = o.ComponentBytes(comp).ToArray();
         byte[] name = Encoding.Latin1.GetBytes(function + "\0");
-        using MemoryStream ms = new MemoryStream();
+        using MemoryStream ms = new();
         int from = 0;
         foreach ((int at, int len) in ActionScripts(b))
         {
@@ -188,7 +188,7 @@ public sealed partial class MissionConverter
                     continue;
                 int k = i + 4;
                 e[k] = 1;
-                float[] values = { BombPower, BombBlastRadius, BombPower, BombFireRadius, BombPower, BombStaminaRadius };
+                float[] values = [BombPower, BombBlastRadius, BombPower, BombFireRadius, BombPower, BombStaminaRadius];
                 for (int v = 0; v < values.Length; v++)
                     BitConverter.GetBytes(values[v]).CopyTo(e, k + 1 + 4 * v);
                 o = LevelEdit.WithComponent(o, ec, e);
@@ -229,9 +229,9 @@ public sealed partial class MissionConverter
     /// <summary>Script des bombes : départ (états), boucle (bombe détruite par le feu : elle disparaît) et désamorçage.</summary>
     private (string start, string main, string functions) BombScript()
     {
-        StringBuilder start = new StringBuilder();
-        StringBuilder main = new StringBuilder();
-        StringBuilder functions = new StringBuilder();
+        StringBuilder start = new();
+        StringBuilder main = new();
+        StringBuilder functions = new();
         foreach ((Fd1Object _, int n, List<Fd3Mesh> _) in _bombs)
         {
             // états de FD1 (InitBombes) : 0 en attente, -1 amorcée, 1 désamorcée, 2 explosée

@@ -16,7 +16,7 @@ public sealed class Occupation
     /// <summary>Posée en ce moment : ses cases sont comptées dans PathFind.Occupied.</summary>
     public bool Active;
     /// <summary>Cases fermées à tous.</summary>
-    public List<int> Cells = new();
+    public List<int> Cells = [];
     /// <summary>Cases fermées aux véhicules : les mêmes et une case autour (un véhicule ne passe pas entre deux wagons).</summary>
-    public List<int> VehicleCells = new();
+    public List<int> VehicleCells = [];
 }

@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Text;
+
 using OpenFD.Formats;
 
 namespace OpenFD.ConvFD1;
@@ -18,7 +19,7 @@ public sealed partial class MissionConverter
     private sealed record CineShot(Vector3 Target, Vector3 Eye, float Duration, string? Text);
 
     /// <summary>Cinématiques lues dans le .ccs (nom FD1 → plans).</summary>
-    private readonly Dictionary<string, List<CineShot>> _cinematics = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, List<CineShot>> _cinematics = [with(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>
     /// Cinématiques coupées avant un texte, par mission (Entrepot, « PASSAGES » : la suite montre le chariot élévateur, que
@@ -30,13 +31,13 @@ public sealed partial class MissionConverter
     };
 
     /// <summary>Toits FD1 et couvercles noirs des pièces (nœud du décor, boîte dans le monde).</summary>
-    private readonly List<(string node, (Vector3 min, Vector3 max) box)> _covers = new();
+    private readonly List<(string node, (Vector3 min, Vector3 max) box)> _covers = [];
 
     /// <summary>Boîte d'un maillage placé dans le monde.</summary>
     private static (Vector3 min, Vector3 max) MeshBox(Fd3Mesh m, Matrix4x4 w)
     {
-        Vector3 mn = new Vector3(float.MaxValue);
-        Vector3 mx = new Vector3(float.MinValue);
+        Vector3 mn = new(float.MaxValue);
+        Vector3 mx = new(float.MinValue);
         for (int q = 0; q + 2 < m.Positions.Count; q += 3)
         {
             Vector3 v = Vector3.Transform(new Vector3(m.Positions[q], m.Positions[q + 1], m.Positions[q + 2]), w);
@@ -53,7 +54,7 @@ public sealed partial class MissionConverter
     /// </summary>
     private List<string> CoversSeen(List<CineShot> shots)
     {
-        List<string> seen = new List<string>();
+        List<string> seen = [];
         foreach (CineShot sh in shots)
         {
             Vector3 d = sh.Target - sh.Eye;
@@ -93,19 +94,19 @@ public sealed partial class MissionConverter
         byte[] d = File.ReadAllBytes(ccs);
         // noms des cinématiques : les fonctions du script FD1 des cinématiques (« Banque_Cutscene.SCP » : void ARRIVEE()…) ;
         // les autres textes du .ccs sont des clés de textes (« CUT_VIP », « BAN_CUT_SEQUENCE2 »)
-        HashSet<string> names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> names = [with(StringComparer.OrdinalIgnoreCase)];
         foreach (string scp in Directory.EnumerateFiles(misDir, "*.scp", new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive })
                      .Where(f => Path.GetFileName(f).Contains("cutscene", StringComparison.OrdinalIgnoreCase)))
             foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(scp, Encoding.Latin1), @"^\s*void\s+(\w+)\s*\(", System.Text.RegularExpressions.RegexOptions.Multiline))
                 names.Add(m.Groups[1].Value);
         string? current = null;
         string? pendingText = null;
-        List<CineShot> shots = new List<CineShot>();
+        List<CineShot> shots = [];
         void Close()
         {
             if (current != null && shots.Count > 0)
                 _cinematics[current] = shots;
-            shots = new List<CineShot>();
+            shots = [];
             pendingText = null;
         }
         int i = 0;
@@ -202,7 +203,7 @@ public sealed partial class MissionConverter
         if (_cinematics.Count == 0)
             return "";
         string T(string key) => _hasTexts ? TextKey(key) : key;
-        StringBuilder f = new StringBuilder();
+        StringBuilder f = new();
         void L(string line) => f.Append(line).Append("\r\n");
         L("// ===== cinématiques FD1 (.ccs) =====");
         foreach ((string name, List<CineShot> shots) in _cinematics)

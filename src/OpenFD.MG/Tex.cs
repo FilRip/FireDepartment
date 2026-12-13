@@ -1,7 +1,5 @@
-using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using SN = System.Numerics;
 
 namespace OpenFD.MG;
 
@@ -24,8 +22,8 @@ public static class Tex
         {
             if (Environment.GetEnvironmentVariable("FD3_SANS_DXT") == "1")
                 throw new NotSupportedException("FD3_SANS_DXT");
-            using Texture2D t1 = new Texture2D(gd, 4, 4, false, SurfaceFormat.Dxt1);
-            using Texture2D t5 = new Texture2D(gd, 4, 4, false, SurfaceFormat.Dxt5);
+            using Texture2D t1 = new(gd, 4, 4, false, SurfaceFormat.Dxt1);
+            using Texture2D t5 = new(gd, 4, 4, false, SurfaceFormat.Dxt5);
         }
         catch (NotSupportedException)
         {
@@ -33,7 +31,7 @@ public static class Tex
             Console.WriteLine("Carte graphique sans textures DXT (S3TC) : elles sont décompressées au chargement.");
         }
         White = new Texture2D(gd, 1, 1);
-        White.SetData(new[] { Color.White });
+        White.SetData([Color.White]);
         const int S = 64;
         Color[] px = new Color[S * S];
         for (int y = 0; y < S; y++)
@@ -73,7 +71,7 @@ public static class Tex
         // toute la chaîne de niveaux dans le fichier : on la garde ; sinon le premier niveau seul
         bool chain = mips >= full;
         int kind = block == 8 ? 1 : fmt == SurfaceFormat.Dxt3 ? 3 : 5;
-        TextureCube t = new TextureCube(gd, size, chain, S3tc ? fmt : SurfaceFormat.Color);
+        TextureCube t = new(gd, size, chain, S3tc ? fmt : SurfaceFormat.Color);
         for (int f = 0; f < 6; f++)
         {
             int off = 128 + f * faceBytes;
@@ -124,7 +122,7 @@ public static class Tex
                 default: return null;
             }
             // niveaux présents dans le fichier (le plus petit niveau compressé fait 4 × 4)
-            List<(int off, int size)> levels = new List<(int off, int size)>();
+            List<(int off, int size)> levels = [];
             int lw = w, lh = h;
             for (int i = 0; i < mips; i++)
             {
@@ -157,7 +155,7 @@ public static class Tex
             bool mip = levels.Count == full;
             if (!S3tc)
                 return DecodedDxt(gd, d, levels, block == 8 ? 1 : fourcc == 0x33545844 ? 3 : 5, w, h, mip);
-            Texture2D t = new Texture2D(gd, w, h, mip, fmt);
+            Texture2D t = new(gd, w, h, mip, fmt);
             for (int i = 0; i < (mip ? levels.Count : 1); i++)
                 t.SetData(i, null, d, levels[i].off, levels[i].size);
             return t;
@@ -226,7 +224,7 @@ public static class Tex
 
     public static Texture2D FromColors(GraphicsDevice gd, int w, int h, Color[] px, bool mip = true, SurfaceFormat format = SurfaceFormat.Color)
     {
-        Texture2D t = new Texture2D(gd, w, h, mip, format);
+        Texture2D t = new(gd, w, h, mip, format);
         t.SetData(px);
         if (mip)
         {
@@ -336,7 +334,7 @@ public static class Tex
     /// </summary>
     private static Texture2D DecodedDxt(GraphicsDevice gd, byte[] d, List<(int off, int size)> levels, int kind, int w, int h, bool mip)
     {
-        Texture2D t = new Texture2D(gd, w, h, mip, Srgb ? SurfaceFormat.ColorSRgb : SurfaceFormat.Color);
+        Texture2D t = new(gd, w, h, mip, Srgb ? SurfaceFormat.ColorSRgb : SurfaceFormat.Color);
         byte[] rgba = new byte[w * h * 4];
         int lw = w, lh = h;
         for (int i = 0; i < (mip ? levels.Count : 1); i++)
@@ -492,7 +490,7 @@ public static class Tex
         if (d.Length < 128 || BitConverter.ToUInt32(d, 0) != 0x20534444 || BitConverter.ToUInt32(d, 84) != 0 || BitConverter.ToUInt32(d, 88) != 32)
             return null;
         int h = BitConverter.ToInt32(d, 12), w = BitConverter.ToInt32(d, 16);
-        uint[] masks = { BitConverter.ToUInt32(d, 92), BitConverter.ToUInt32(d, 96), BitConverter.ToUInt32(d, 100), BitConverter.ToUInt32(d, 104) };
+        uint[] masks = [BitConverter.ToUInt32(d, 92), BitConverter.ToUInt32(d, 96), BitConverter.ToUInt32(d, 100), BitConverter.ToUInt32(d, 104)];
         int Shift(uint m) => m == 0 ? 0 : System.Numerics.BitOperations.TrailingZeroCount(m);
         if (d.Length < 128 + w * h * 4)
             return null;

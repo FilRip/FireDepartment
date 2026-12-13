@@ -1,4 +1,5 @@
 using System.Numerics;
+
 using OpenFD.Formats;
 
 namespace OpenFD.Game;
@@ -13,7 +14,7 @@ namespace OpenFD.Game;
 public sealed partial class UnitManager
 {
     /// <summary>Postes de soins du niveau (ambulances factices).</summary>
-    public List<HealPoint> HealPoints { get; } = new();
+    public List<HealPoint> HealPoints { get; } = [];
 
     /// <summary>Un pompier se soigne à cette distance d'un poste de soins (la flèche verte), à l'arrêt.</summary>
     public const float HealPointReach = 250f;
@@ -72,7 +73,11 @@ public sealed partial class UnitManager
         string? m = c.Get("DISPLAY", "Model")?.Trim('"', ' ');
         HealPoints.Add(new HealPoint
         {
-            Id = o.Id, Name = o.Name, Position = o.Position, World = o.Matrix, StartVisible = o.StartVisible,
+            Id = o.Id,
+            Name = o.Name,
+            Position = o.Position,
+            World = o.Matrix,
+            StartVisible = o.StartVisible,
             Model = string.IsNullOrEmpty(m) ? "" : SceneAssets.GfxPath("Unit\\FireVehicle", m),
         });
         Log.Add($"Poste de soins : {o.Name} ({o.Position.X:0},{o.Position.Y:0}){(o.StartVisible ? "" : ", caché au départ")}");

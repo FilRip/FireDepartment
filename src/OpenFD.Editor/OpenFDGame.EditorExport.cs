@@ -8,8 +8,8 @@ public sealed partial class OpenFDGame
 {
     private void EdItemMenu(EditorItem it)
     {
-        List<string> items = new List<string>();
-        List<Action> acts = new List<Action>();
+        List<string> items = [];
+        List<Action> acts = [];
         if (it.Model != null)
         {
             items.Add(Tr("ExportObj", "Exporter en OBJ…"));
@@ -30,7 +30,7 @@ public sealed partial class OpenFDGame
         if (it.Model is not { } model)
             return;
         string name = Path.GetFileName(model.Replace('\\', '/'));
-        ObjExport ex = new ObjExport();
+        ObjExport ex = new();
         foreach (SceneAssets.Node part in _assets.AllParts(model))
             try
             {
@@ -45,7 +45,7 @@ public sealed partial class OpenFDGame
 
     private void EdExportDecorObj()
     {
-        ObjExport ex = new ObjExport();
+        ObjExport ex = new();
         foreach (SceneAssets.Node n in _assets.Scenery(_mission).Concat(_assets.Scenery(_mission, true)))
             try
             {

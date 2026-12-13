@@ -1,5 +1,6 @@
-using OpenFD.Game;
 using System.Text.RegularExpressions;
+
+using OpenFD.Game;
 
 namespace OpenFD.MG;
 
@@ -72,7 +73,7 @@ public sealed partial class OpenFDGame
 
     /// <summary>États des unités : (clé dans les .ini, texte français du jeu ; {0}, {1}… : noms ou nombres).</summary>
     private static readonly (string key, string fr)[] StatusTexts =
-    {
+    [
         ("StAPoseSonTuyau", "a posé son tuyau"),
         ("StAPrisUnTuyau", "a pris un tuyau"),
         ("StARembobineSonTuyau", "a rembobiné son tuyau"),
@@ -222,10 +223,10 @@ public sealed partial class OpenFDGame
         ("StABordX", "à bord ({0})"),
         ("StEchelleDresseeDevantX", "échelle dressée devant {0}"),
         ("StEnHaut", "en haut"),
-    };
+    ];
 
     private List<(string key, string fr, Regex? rx)>? _statusRx;
-    private readonly Dictionary<string, string> _statusShown = new();
+    private readonly Dictionary<string, string> _statusShown = [];
     private string _statusLang = "";
 
     /// <summary>Texte du panneau dans la langue choisie (languages\&lt;langue&gt;.ini, puis FRA.ini, puis le français prévu).</summary>
@@ -281,11 +282,10 @@ public sealed partial class OpenFDGame
         if (_statusShown.TryGetValue(status, out string? done))
             return done;
         // phrases avec des noms ou des nombres : les plus longues d'abord (« porte déjà {0} » avant « porte {0} »)
-        _statusRx ??= StatusTexts
+        _statusRx ??= [.. StatusTexts
             .Select(s => (s.key, s.fr, s.fr.Contains('{') ? new Regex("^" + Regex.Replace(Regex.Escape(s.fr), @"\\\{(\d)}", "(?<a$1>.+?)") + "$", RegexOptions.Compiled) : null))
             .OrderBy(s => s.Item3 == null ? 0 : 1)
-            .ThenByDescending(s => Regex.Replace(s.fr, @"\{\d\}", "").Length)
-            .ToList();
+            .ThenByDescending(s => Regex.Replace(s.fr, @"\{\d\}", "").Length)];
         string shown = status;
         foreach ((string key, string fr, Regex? rx) in _statusRx)
         {
@@ -299,13 +299,13 @@ public sealed partial class OpenFDGame
             Match m = rx.Match(status);
             if (!m.Success)
                 continue;
-            List<object?> args = new List<object?>();
+            List<object?> args = [];
             for (int i = 0; m.Groups["a" + i].Success; i++)
                 args.Add(AgentShown(m.Groups["a" + i].Value));
             string t = Hud(key);
             try
             {
-                shown = string.Format(t, args.ToArray());
+                shown = string.Format(t, [.. args]);
             }
             catch (FormatException)
             {

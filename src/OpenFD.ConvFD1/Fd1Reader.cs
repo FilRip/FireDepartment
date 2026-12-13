@@ -3,17 +3,11 @@ using System.Text;
 namespace OpenFD.ConvFD1;
 
 /// <summary>Lecture des fichiers binaires de Fire Department 1 (petit-boutiste ; chaînes : u32 longueur avec le 0 final, puis les octets).</summary>
-public sealed class Fd1Reader
+public sealed class Fd1Reader(byte[] data, int pos = 0)
 {
-    private readonly byte[] _d;
+    private readonly byte[] _d = data;
 
-    public int Pos;
-
-    public Fd1Reader(byte[] data, int pos = 0)
-    {
-        _d = data;
-        Pos = pos;
-    }
+    public int Pos = pos;
 
     public int Length => _d.Length;
 

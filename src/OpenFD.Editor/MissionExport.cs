@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Text;
+
 using OpenFD.Formats;
 
 namespace OpenFD.MG;
@@ -19,31 +20,31 @@ internal static class MissionExport
 {
     // dossiers du jeu (fichiers d'origine posés à part) : jamais repris d'après une référence
     private static readonly string[] GameRoots =
-    {
+    [
         "Sound\\", "Video\\", "Fonte\\", "Config\\", "Shader\\", "Overlay\\", "Localize\\", "Save\\", "Gfx\\TextureCache\\",
-    };
+    ];
 
     // fichiers lus pour y trouver des chemins (textes, niveaux, modèles, matériaux) ; les autres (textures, sons,
     // données des maillages, archives) ne citent pas d'autres fichiers
-    private static readonly HashSet<string> Scanned = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-    {
-        ".level", ".mis", ".scp", ".class", ".sg", ".mesh", ".stdmat", ".ini", ".cfg", ".txt", ".spt", ".sspray", ".gravity",
-    };
+    private static readonly HashSet<string> Scanned =
+    [
+with(StringComparer.OrdinalIgnoreCase),         ".level", ".mis", ".scp", ".class", ".sg", ".mesh", ".stdmat", ".ini", ".cfg", ".txt", ".spt", ".sspray", ".gravity",
+    ];
 
     /// <summary>Fichiers de la mission et ceux dont elle a besoin (chemins relatifs à Data, avec « \ »), triés.</summary>
     public static List<string> Collect(string dataDir, string mission)
     {
-        List<string> all = new List<string>();
+        List<string> all = [];
         foreach (string f in Directory.EnumerateFiles(dataDir, "*", SearchOption.AllDirectories))
             all.Add(Path.GetRelativePath(dataDir, f).Replace(Path.DirectorySeparatorChar, '\\'));
         string m = mission.ToLowerInvariant();
         string[] ownDirs =
-        {
+        [
             $"design\\mission\\{m}\\", $"script\\mission\\{m}\\", $"gfx\\mission\\{m}\\", $"gfx\\textures\\{m}\\",
             $"gfx\\placeable\\{m}\\",
-        };
-        HashSet<string> chosen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        Queue<string> toScan = new Queue<string>();
+        ];
+        HashSet<string> chosen = [with(StringComparer.OrdinalIgnoreCase)];
+        Queue<string> toScan = new();
         void Take(string rel)
         {
             if (!chosen.Add(rel))
@@ -66,7 +67,7 @@ internal static class MissionExport
                 Take(rel);
         }
         // fichiers à part que l'on peut citer : ni ceux du jeu, ni les archives, ni ceux des autres missions
-        Dictionary<string, List<string>> byLeaf = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, List<string>> byLeaf = [with(StringComparer.OrdinalIgnoreCase)];
         foreach (string rel in all)
         {
             string low = rel.ToLowerInvariant();
@@ -81,7 +82,7 @@ internal static class MissionExport
             foreach (string key in new[] { leaf, WithoutExtension(leaf) })
             {
                 if (!byLeaf.TryGetValue(key, out List<string>? list))
-                    byLeaf[key] = list = new List<string>();
+                    byLeaf[key] = list = [];
                 if (!list.Contains(rel))
                     list.Add(rel);
             }
@@ -104,7 +105,7 @@ internal static class MissionExport
                 foreach (string found in Resolve(token, folder, byLeaf))
                     Take(found);
         }
-        List<string> res = chosen.ToList();
+        List<string> res = [.. chosen];
         res.Sort(StringComparer.OrdinalIgnoreCase);
         return res;
     }
@@ -143,7 +144,7 @@ internal static class MissionExport
     /// <summary>Morceaux de texte lisible (au moins 3 lettres) : les valeurs entre guillemets, après « = »…</summary>
     private static IEnumerable<string> Tokens(byte[] bytes)
     {
-        StringBuilder run = new StringBuilder();
+        StringBuilder run = new();
         for (int i = 0; i <= bytes.Length; i++)
         {
             byte b = i < bytes.Length ? bytes[i] : (byte)0;
@@ -185,7 +186,7 @@ internal static class MissionExport
         // un mot seul : seulement une caserne de renfort (« Reinforcement1 = FD1_Villa_1 » du .mis : Design\FireStation\…cfg)
         if (!t.Contains('\\') && !hasExt)
             return candidates.Where(c => c.StartsWith("Design\\FireStation\\", StringComparison.OrdinalIgnoreCase) && c.EndsWith(".cfg", StringComparison.OrdinalIgnoreCase)).ToList();
-        List<string> matches = new List<string>();
+        List<string> matches = [];
         foreach (string c in candidates)
         {
             string key = hasExt && Path.GetExtension(c).Equals(ext, StringComparison.OrdinalIgnoreCase) ? c : WithoutExtension(c);

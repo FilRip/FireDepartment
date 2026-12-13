@@ -16,12 +16,12 @@ public sealed partial class OpenFDGame
     private bool _sceneRtFailed;
 
     /// <summary>Hauteurs proposées sous Android (en lignes), sous celle de l'écran.</summary>
-    private static readonly int[] MobileHeights = { 1440, 1200, 1080, 900, 720, 600, 540, 480, 360 };
+    private static readonly int[] MobileHeights = [1440, 1200, 1080, 900, 720, 600, 540, 480, 360];
 
     /// <summary>Android : résolutions proposées (hauteurs en lignes ; 0 : celle de l'écran).</summary>
     private List<int> MobileResolutions()
     {
-        List<int> l = new List<int> { 0 };
+        List<int> l = [0];
         foreach (int h in MobileHeights)
             if (h < _fbH)
                 l.Add(h);

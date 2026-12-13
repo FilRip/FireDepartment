@@ -14,18 +14,18 @@ public sealed class AnimClip
     public const float TicksPerSecond = 4800f;
     public sealed class Track
     {
-        public (float t, Vector3 v)[] Pos = Array.Empty<(float, Vector3)>();
-        public (float t, Quaternion v)[] Rot = Array.Empty<(float, Quaternion)>();
-        public (float t, Vector3 v)[] Scale = Array.Empty<(float, Vector3)>();
+        public (float t, Vector3 v)[] Pos = [];
+        public (float t, Quaternion v)[] Rot = [];
+        public (float t, Vector3 v)[] Scale = [];
     }
-    public Dictionary<string, Track> Tracks { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, Track> Tracks { get; } = [with(StringComparer.OrdinalIgnoreCase)];
     public float Duration;   // secondes
 
     public static AnimClip Parse(byte[] d)
     {
-        AnimClip a = new AnimClip();
+        AnimClip a = new();
         int nt = BitConverter.ToInt32(d, 4), p = 8;
-        List<(string name, int ps, int pc, int rs, int rc, int ss, int sc)> heads = new List<(string name, int ps, int pc, int rs, int rc, int ss, int sc)>();
+        List<(string name, int ps, int pc, int rs, int rc, int ss, int sc)> heads = [];
         for (int i = 0; i < nt; i++)
         {
             int l = BitConverter.ToInt32(d, p + 4);
@@ -49,25 +49,25 @@ public sealed class AnimClip
         float maxT = 0;
         foreach ((string name, int ps, int pc, int rs, int rc, int ss, int sc) h in heads)
         {
-            Track t = new Track();
+            Track t = new();
             if (h.ps >= 0 && h.ps + h.pc <= np)
-                t.Pos = Enumerable.Range(h.ps, h.pc).Select(i =>
+                t.Pos = [.. Enumerable.Range(h.ps, h.pc).Select(i =>
                 {
                     int o = P + 16 * i;
                     return (F(o) / TicksPerSecond, new Vector3(F(o + 4), F(o + 8), F(o + 12)));
-                }).ToArray();
+                })];
             if (h.rs >= 0 && h.rs + h.rc <= nr)
-                t.Rot = Enumerable.Range(h.rs, h.rc).Select(i =>
+                t.Rot = [.. Enumerable.Range(h.rs, h.rc).Select(i =>
                 {
                     int o = R + 20 * i;
                     return (F(o) / TicksPerSecond, new Quaternion(F(o + 4), F(o + 8), F(o + 12), F(o + 16)));
-                }).ToArray();
+                })];
             if (h.ss >= 0 && h.ss + h.sc <= ns)
-                t.Scale = Enumerable.Range(h.ss, h.sc).Select(i =>
+                t.Scale = [.. Enumerable.Range(h.ss, h.sc).Select(i =>
                 {
                     int o = S + 16 * i;
                     return (F(o) / TicksPerSecond, new Vector3(F(o + 4), F(o + 8), F(o + 12)));
-                }).ToArray();
+                })];
             foreach ((float t, Vector3 v) k in t.Pos)
                 maxT = MathF.Max(maxT, k.t);
             foreach ((float t, Quaternion v) k in t.Rot)

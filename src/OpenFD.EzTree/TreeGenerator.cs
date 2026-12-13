@@ -8,7 +8,7 @@ namespace OpenFD.EzTree;
 /// https://github.com/dgreenheck/ez-tree). Mêmes réglages (fichiers Assets/trees/*.json), même
 /// générateur aléatoire, donc mêmes arbres que dans la vue 3D du navigateur. Axe Y vers le haut.
 /// </summary>
-public sealed class TreeGenerator
+public sealed class TreeGenerator(TreeGenerator.Options o)
 {
     public sealed class Options
     {
@@ -30,7 +30,7 @@ public sealed class TreeGenerator
 
         public static Options FromJson(string json)
         {
-            Options o = new Options();
+            Options o = new();
             JsonElement r = JsonDocument.Parse(json).RootElement;
             float[] Arr(JsonElement e)
             {
@@ -84,14 +84,10 @@ public sealed class TreeGenerator
     }
 
     /// <summary>Générateur aléatoire d'EZ-Tree (multiply-with-carry), identique à la version JavaScript.</summary>
-    private sealed class Rng
+    private sealed class Rng(int seed)
     {
-        private uint _w, _z;
-        public Rng(int seed)
-        {
-            _w = (uint)(123456789 + seed);
-            _z = (uint)(987654321 - seed);
-        }
+        private uint _w = (uint)(123456789 + seed), _z = (uint)(987654321 - seed);
+
         public float Random(float max = 1, float min = 0)
         {
             _z = 36969 * (_z & 65535) + (uint)((int)_z >> 16);
@@ -178,13 +174,11 @@ public sealed class TreeGenerator
     private record Branch(Vector3 Origin, Vector3 Orientation, float Length, float Radius, int Level, int SectionCount, int SegmentCount);
     private record struct Section(Vector3 Origin, Vector3 Orientation, float Radius);
 
-    public readonly Options O;
+    public readonly Options O = o;
     private Rng _rng = null!;
     private readonly Queue<Branch> _queue = new();
-    public readonly List<float> BranchPos = new(), BranchNrm = new(), BranchUv = new(), LeafPos = new(), LeafNrm = new(), LeafUv = new();
-    public readonly List<uint> BranchIdx = new(), LeafIdx = new();
-
-    public TreeGenerator(Options o) => O = o;
+    public readonly List<float> BranchPos = [], BranchNrm = [], BranchUv = [], LeafPos = [], LeafNrm = [], LeafUv = [];
+    public readonly List<uint> BranchIdx = [], LeafIdx = [];
 
     public void Generate()
     {
@@ -201,7 +195,7 @@ public sealed class TreeGenerator
         Vector3 orient = b.Orientation;
         Vector3 origin = b.Origin;
         float sectionLength = b.Length / b.SectionCount;   // (le cas « Deciduous » avec majuscule ne se produit jamais dans l'original)
-        List<Section> sections = new List<Section>();
+        List<Section> sections = [];
         for (int i = 0; i <= b.SectionCount; i++)
         {
             float r = b.Radius;
@@ -217,7 +211,7 @@ public sealed class TreeGenerator
             for (int j = 0; j < b.SegmentCount; j++)
             {
                 float a = 2f * MathF.PI * j / b.SegmentCount;
-                Vector3 dir = new Vector3(MathF.Cos(a), 0, MathF.Sin(a));
+                Vector3 dir = new(MathF.Cos(a), 0, MathF.Sin(a));
                 Vector3 v = Rot(dir * r, orient) + origin;
                 Vector3 n = Vector3.Normalize(Rot(dir, orient));
                 float uy = i % 2 == 0 ? 0 : 1;

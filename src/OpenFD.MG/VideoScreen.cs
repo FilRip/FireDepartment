@@ -1,6 +1,7 @@
-using OpenFD.Video;
 using Microsoft.Xna.Framework.Audio;
 using Microsoft.Xna.Framework.Graphics;
+
+using OpenFD.Video;
 
 namespace OpenFD.MG;
 
@@ -14,7 +15,7 @@ public sealed class VideoScreen : IDisposable
     private readonly GraphicsDevice _gd;
     private readonly byte[] _rgba, _next;
     private readonly short[] _audio;
-    private DynamicSoundEffectInstance? _snd;
+    private readonly DynamicSoundEffectInstance? _snd;
     private double _clock, _nextPts = -1, _loopOffset;
     private bool _haveNext, _ended;
     public Texture2D Texture { get; }
@@ -58,7 +59,11 @@ public sealed class VideoScreen : IDisposable
         {
             if (_snd == null)
                 return;
-            try { _snd.Volume = Math.Clamp(value, 0, 1); } catch { }
+            try
+            {
+                _snd.Volume = Math.Clamp(value, 0, 1);
+            }
+            catch { }
         }
     }
 
@@ -135,7 +140,8 @@ public sealed class VideoScreen : IDisposable
         {
             _snd?.Stop();
             _snd?.Dispose();
-        } catch { }
+        }
+        catch { }
         Texture.Dispose();
         _dec.Dispose();
     }

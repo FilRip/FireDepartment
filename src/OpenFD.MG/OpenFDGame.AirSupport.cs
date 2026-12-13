@@ -1,7 +1,9 @@
-using OpenFD.Game;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
+
+using OpenFD.Game;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
@@ -18,7 +20,7 @@ public partial class OpenFDGame
     private BasicEffect? _airFx, _airShadowFx;
     private const string AirTargetModel = "Interface\\Target_WaterStrike";
     /// <summary>Repère du modèle de l'avion : il est posé à 214 m du point de départ de son passage et à 109 m de haut.</summary>
-    private static readonly SN.Vector3 PlaneOffset = new SN.Vector3(-21438, 0, 10930);
+    private static readonly SN.Vector3 PlaneOffset = new(-21438, 0, 10930);
 
     private void DoAirStrike(SN.Vector2 p)
     {
@@ -133,7 +135,7 @@ public partial class OpenFDGame
             float t0 = s.Pass - um.AirBefore;
             if (now >= t0 && now <= s.End)
             {
-                SN.Vector2 dir = new SN.Vector2(MathF.Cos(s.Heading), MathF.Sin(s.Heading));
+                SN.Vector2 dir = new(MathF.Cos(s.Heading), MathF.Sin(s.Heading));
                 SN.Vector2 p = s.Drop + dir * ((now - s.Pass) * speed);
                 _airShadowFx ??= new BasicEffect(gd) { LightingEnabled = false, TextureEnabled = false, VertexColorEnabled = false, DiffuseColor = Vector3.Zero, Alpha = 0.4f };
                 _airShadowFx.View = Matrix.Identity;

@@ -37,7 +37,7 @@ public static class LevelEdit
                 BitConverter.TryWriteBytes(raw.AsSpan(t + 4 * i), v);
         }
         W(0, euler.Z);
-        float[] mm = { m.M11, m.M12, m.M13, m.M14, m.M21, m.M22, m.M23, m.M24, m.M31, m.M32, m.M33, m.M34, m.M41, m.M42, m.M43, m.M44 };
+        float[] mm = [m.M11, m.M12, m.M13, m.M14, m.M21, m.M22, m.M23, m.M24, m.M31, m.M32, m.M33, m.M34, m.M41, m.M42, m.M43, m.M44];
         for (int i = 0; i < 16; i++)
             W(1 + i, mm[i]);
         W(17, euler.X);
@@ -70,7 +70,7 @@ public static class LevelEdit
         int p = NameOffset(o.Raw);
         int len = BitConverter.ToInt32(o.Raw, p);
         byte[] nb = Encoding.Latin1.GetBytes(name);
-        using MemoryStream ms = new MemoryStream();
+        using MemoryStream ms = new();
         ms.Write(o.Raw, 0, p);
         ms.Write(BitConverter.GetBytes(nb.Length + 1));
         ms.Write(nb);
@@ -110,7 +110,7 @@ public static class LevelEdit
             return o;
         byte[] raw = (byte[])o.Raw.Clone();
         ReadOnlySpan<byte> b = raw.AsSpan(c.Offset, c.Size);
-        ReadOnlySpan<byte> mark = stackalloc byte[] { 0xAA, 0xAA, 0xFF, 0xFF, 0x0A };
+        ReadOnlySpan<byte> mark = [0xAA, 0xAA, 0xFF, 0xFF, 0x0A];
         int i = b.LastIndexOf(mark);
         if (i < 0 || i + 10 >= b.Length)
             return o;
@@ -251,7 +251,7 @@ public static class LevelEdit
         string onLeave = Encoding.Latin1.GetString(b, q + 4, len2 - 1);
         bool enabled = b[q + 4 + len2] != 0;
         int e = b.Length - 4 - 12;
-        Vector3 size = new Vector3(BitConverter.ToSingle(b, e), BitConverter.ToSingle(b, e + 4), BitConverter.ToSingle(b, e + 8));
+        Vector3 size = new(BitConverter.ToSingle(b, e), BitConverter.ToSingle(b, e + 4), BitConverter.ToSingle(b, e + 8));
         return (onEnter, onLeave, enabled, size, p, q + 4 + len2, e);
     }
 
@@ -260,7 +260,7 @@ public static class LevelEdit
         if (TriggerParts(o) is not { } t || o.GetComponent(0xA028) is not { } c)
             return o;
         byte[] b = o.ComponentBytes(c).ToArray();
-        using MemoryStream ms = new MemoryStream();
+        using MemoryStream ms = new();
         ms.Write(b, 0, t.start);
         foreach (string s in new[] { onEnter, onLeave })
         {
@@ -281,7 +281,7 @@ public static class LevelEdit
     /// <summary>Remplace le contenu d'un composant (sa taille, écrite juste avant, suit).</summary>
     public static LevelObject WithComponent(LevelObject o, Component c, byte[] data)
     {
-        using MemoryStream ms = new MemoryStream();
+        using MemoryStream ms = new();
         ms.Write(o.Raw, 0, c.Offset - 4);
         ms.Write(BitConverter.GetBytes(data.Length));
         ms.Write(data);
@@ -294,8 +294,8 @@ public static class LevelEdit
     {
         if (!group.Members.Contains(id))
             return group;
-        uint[] keep = group.Members.Where(m => m != id).ToArray();
-        using MemoryStream ms = new MemoryStream();
+        uint[] keep = [.. group.Members.Where(m => m != id)];
+        using MemoryStream ms = new();
         ms.Write(group.Raw, 0, group.NodeLength);
         ms.Write(BitConverter.GetBytes(keep.Length));
         foreach (uint m in keep)
@@ -318,7 +318,7 @@ public static class LevelEdit
         int at = p;
         Chunks.ReadString(pre, ref p);
         byte[] nb = Encoding.Latin1.GetBytes(path);
-        using MemoryStream ms = new MemoryStream();
+        using MemoryStream ms = new();
         ms.Write(pre, 0, at);
         ms.Write(BitConverter.GetBytes(nb.Length + 1));
         ms.Write(nb);
@@ -373,7 +373,7 @@ public static class LevelEdit
     {
         if (parts.Count == 0)
             return o;
-        using MemoryStream ms = new MemoryStream();
+        using MemoryStream ms = new();
         int at = 0;
         foreach ((int start, int end, byte[] data) in parts.OrderBy(x => x.start))
         {
@@ -411,7 +411,7 @@ public static class LevelEdit
         p += 4;
         if (n < 0 || n > 32)
             return null;
-        List<(int start, int end, string text)[]> states = new List<(int start, int end, string text)[]>();
+        List<(int start, int end, string text)[]> states = [];
         for (int i = 0; i < n; i++)
         {
             (int start, int end, string text)[] e = new (int start, int end, string text)[6];
@@ -442,7 +442,7 @@ public static class LevelEdit
         if (StateParts(o) is not { } sp || index < 0 || index >= sp.states.Count || o.GetComponent(0xA027) is not { } c)
             return o;
         byte[] b = o.ComponentBytes(c).ToArray();
-        List<(int start, int end, byte[] data)> parts = new List<(int start, int end, byte[] data)>();
+        List<(int start, int end, byte[] data)> parts = [];
         bool makeCurrent = sp.cur < 0 && index == 0 && action.Length > 0;
         if (makeCurrent)
             parts.Add((sp.curAt, sp.curAt + 4, BitConverter.GetBytes(0)));
@@ -479,7 +479,7 @@ public static class LevelEdit
         if (DestroyPart(o) is not { } s || o.GetComponent(0xA024) is not { } c || s.text == script)
             return o;
         byte[] b = o.ComponentBytes(c).ToArray();
-        return WithParts(o, c, b, new List<(int start, int end, byte[] data)> { (s.start, s.end, StringBytes(script)) });
+        return WithParts(o, c, b, [(s.start, s.end, StringBytes(script))]);
     }
 
     /// <summary>

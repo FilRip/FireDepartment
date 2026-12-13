@@ -1,7 +1,9 @@
-using OpenFD.Formats;
-using OpenFD.Game;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+
+using OpenFD.Formats;
+using OpenFD.Game;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
@@ -12,7 +14,7 @@ public sealed partial class OpenFDGame
     private sealed class CharAnim
     {
         public CharacterRig? Rig;
-        public Dictionary<string, string> Tags = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, string> Tags = [with(StringComparer.OrdinalIgnoreCase)];
         public string Tag = "";
         public float Time;
         public SN.Vector3 LastPos;
@@ -25,23 +27,23 @@ public sealed partial class OpenFDGame
         // attente : pose calme, gestes joués de temps en temps (OpenFDGame.IdleAnim.cs)
         public bool IdleReady;
         public string? IdleBase;
-        public List<string> Fidgets = new();
+        public List<string> Fidgets = [];
         public string? Fidget;
         public float IdleFor;
-        public Dictionary<CharacterRig.Part, (MeshGpu mesh, float[] pos, float[] nrm)> Skinned = new();
-        public SN.Matrix4x4[] World = Array.Empty<SN.Matrix4x4>();
+        public Dictionary<CharacterRig.Part, (MeshGpu mesh, float[] pos, float[] nrm)> Skinned = [];
+        public SN.Matrix4x4[] World = [];
     }
-    private readonly Dictionary<object, CharAnim> _chars = new();
-    private readonly List<(uint id, string model, SN.Matrix4x4 world)> _scriptShown = new();
-    private readonly List<(uint id, string model, SN.Matrix4x4 world, SN.Vector3 origin, float yaw)> _scriptMoved = new();
+    private readonly Dictionary<object, CharAnim> _chars = [];
+    private readonly List<(uint id, string model, SN.Matrix4x4 world)> _scriptShown = [];
+    private readonly List<(uint id, string model, SN.Matrix4x4 world, SN.Vector3 origin, float yaw)> _scriptMoved = [];
     // battants de portail que le script fait glisser (Factory) : ils restent à leur hauteur ; le sol de la carte, à côté,
     // est le haut du mur ou du bâtiment où ils se rangent, et ils y monteraient
-    private readonly HashSet<uint> _slideFlat = new();
+    private readonly HashSet<uint> _slideFlat = [];
 
     // objets déplacés par le script (ENT_SetPosition : l'avion et le camion de Mriya avancent de 80 unités à chaque tour
     // de la boucle principale) : on les fait glisser d'une position à la suivante, au lieu de sauter, pendant le temps qui
     // a séparé les deux derniers déplacements (un tour de boucle ; Fireworks : le train qui part avance à chaque pas)
-    private readonly Dictionary<uint, (SN.Vector2 from, SN.Vector2 to, float t0, float dur)> _glide = new();
+    private readonly Dictionary<uint, (SN.Vector2 from, SN.Vector2 to, float t0, float dur)> _glide = [];
 
     /// <summary>Position du moment (glissée) d'un objet que le script a déplacé ; null s'il n'a pas bougé.</summary>
     private SN.Vector2? ScriptPos(uint id)
@@ -69,8 +71,8 @@ public sealed partial class OpenFDGame
     /// </summary>
     private SN.Matrix4x4 FollowGround(uint id, SN.Matrix4x4 world, SN.Vector3 origin, SN.Vector2 at)
     {
-        SN.Vector2 o2 = new SN.Vector2(origin.X, origin.Y);
-        SN.Vector3 to = new SN.Vector3(at, origin.Z + GridZ(at) - GridZ(o2));
+        SN.Vector2 o2 = new(origin.X, origin.Y);
+        SN.Vector3 to = new(at, origin.Z + GridZ(at) - GridZ(o2));
         SN.Matrix4x4 tilt = SN.Matrix4x4.Identity;
         if (_glide.TryGetValue(id, out (SN.Vector2 from, SN.Vector2 to, float t0, float dur) g) && SN.Vector2.Distance(g.from, g.to) > 1)
         {
@@ -99,9 +101,9 @@ public sealed partial class OpenFDGame
         return (H(x0, y0) * (1 - tx) + H(x0 + 1, y0) * tx) * (1 - ty) + (H(x0, y0 + 1) * (1 - tx) + H(x0 + 1, y0 + 1) * tx) * ty;
     }
 
-    private readonly Dictionary<string, MeshGpu?> _partMeshes = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, CharacterRig?> _rigs = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, AnimClip?> _clips = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, MeshGpu?> _partMeshes = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, CharacterRig?> _rigs = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, AnimClip?> _clips = [with(StringComparer.OrdinalIgnoreCase)];
     private float _lastAnimTime = -1;
     private static readonly System.Text.RegularExpressions.Regex ToolRx = new("canon|_axe$|scie|launchfire|bio_detec|grappin|pistolet|NOSHAD", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
@@ -109,7 +111,8 @@ public sealed partial class OpenFDGame
     {
         if (_rigs.TryGetValue(model, out CharacterRig? r))
             return r;
-        try { r = CharacterRig.Build(_assets, _files, model); } catch (Exception e)
+        try { r = CharacterRig.Build(_assets, _files, model); }
+        catch (Exception e)
         {
             Console.WriteLine($"{model} : {e.Message}");
             r = null;
@@ -150,11 +153,11 @@ public sealed partial class OpenFDGame
         : u.Vertical == VerticalPhase.On ? "@SingleChar\\sc_vertical_ladder_get_on_top"
         : u.Vertical == VerticalPhase.Descend ? "~SingleChar\\sc_vertical_ladder_descend"
         : u.Stairs is { Walk: true } ? "~SingleChar\\sc_walk_generic_stair"   // escalier extérieur : il monte ou descend les marches
-        // porté sur le dos d'un collègue (comme un civil : CARRIEDWALK)
+                                                                              // porté sur le dos d'un collègue (comme un civil : CARRIEDWALK)
         : u.CarriedBy is { } carrier ? carrier.Carry switch { CarryPhase.Lifting => "@CharChar\\cc_lift_body_lifted", CarryPhase.Dropping => "@CharChar\\cc_drop_body_droped", _ => "CARRIEDWALK" }
         : u.InjuredTimer > 0 || u.Unconscious ? "FAINT"
         : u.SenseTimer > 0 && !moving ? "SENSE_VICTIM"   // chien : aboie (sc_bark)
-        // grappin : lancer, grimper (en boucle), passer le haut du mur, redescendre (en boucle), toucher le sol
+                                                         // grappin : lancer, grimper (en boucle), passer le haut du mur, redescendre (en boucle), toucher le sol
         : u.Climb == ClimbPhase.Launch ? "@SingleChar\\sc_grappling_hook_launch"
         : u.Climb == ClimbPhase.Climb ? "~SingleChar\\sc_grappling_hook_climb"
         : u.Climb == ClimbPhase.Stand ? "@SingleChar\\sc_grappling_hook_get_out_top"
@@ -360,7 +363,7 @@ public sealed partial class OpenFDGame
     /// <summary>Hauteur (cm, repère de la pièce) au-dessus de laquelle un morceau du canon fait partie du tube du jet.</summary>
     private const float CanonBarrelHeight = 22f;
 
-    private readonly Dictionary<string, MeshGpu?> _canonCarried = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, MeshGpu?> _canonCarried = [with(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>
     /// Canon (CH_P_canon) tel qu'il est porté en marchant : le maillage sans les morceaux du tube du jet. Les morceaux sont
@@ -377,7 +380,7 @@ public sealed partial class OpenFDGame
         float[] pos = asset.Mesh.Positions;
         uint[] idx = asset.Mesh.Indices;
         int n = pos.Length / 3;
-        int[] root = Enumerable.Range(0, n).ToArray();
+        int[] root = [.. Enumerable.Range(0, n)];
         int Find(int x)
         {
             while (root[x] != x)
@@ -385,7 +388,7 @@ public sealed partial class OpenFDGame
             return x;
         }
         // sommets à la même place (au mm près) : même morceau ; puis les triangles relient leurs sommets
-        Dictionary<(int, int, int), int> at = new Dictionary<(int, int, int), int>();
+        Dictionary<(int, int, int), int> at = [];
         for (int i = 0; i < n; i++)
         {
             (int, int, int) key = ((int)MathF.Round(pos[3 * i] * 10), (int)MathF.Round(pos[3 * i + 1] * 10), (int)MathF.Round(pos[3 * i + 2] * 10));
@@ -399,20 +402,20 @@ public sealed partial class OpenFDGame
             root[Find((int)idx[t])] = Find((int)idx[t + 1]);
             root[Find((int)idx[t + 1])] = Find((int)idx[t + 2]);
         }
-        Dictionary<int, (float sum, int count)> heights = new Dictionary<int, (float sum, int count)>();
+        Dictionary<int, (float sum, int count)> heights = [];
         for (int i = 0; i < n; i++)
         {
             int r = Find(i);
             (float sum, int count) h = heights.TryGetValue(r, out (float sum, int count) hv) ? hv : (0, 0);
             heights[r] = (h.sum + pos[3 * i + 2], h.count + 1);
         }
-        HashSet<int> barrel = heights.Where(kv => kv.Value.sum / kv.Value.count > CanonBarrelHeight).Select(kv => kv.Key).ToHashSet();
+        HashSet<int> barrel = [.. heights.Where(kv => kv.Value.sum / kv.Value.count > CanonBarrelHeight).Select(kv => kv.Key)];
         if (barrel.Count == 0 || barrel.Count == heights.Count)
             return null;
         // triangles gardés, groupe par groupe (mêmes textures)
-        List<uint> kept = new List<uint>(idx.Length);
+        List<uint> kept = [with(idx.Length)];
         MeshGpu? res = null;
-        List<(int start, int count, SceneAssets.Group gr)> groups = new List<(int start, int count, SceneAssets.Group gr)>();
+        List<(int start, int count, SceneAssets.Group gr)> groups = [];
         foreach (SceneAssets.Group gr in asset.Groups)
         {
             int start = kept.Count;
@@ -428,7 +431,7 @@ public sealed partial class OpenFDGame
         }
         if (kept.Count == 0)
             return null;
-        res = MeshGpu.Create(GraphicsDevice, pos, asset.Mesh.Normals, asset.Uv0, kept.ToArray());
+        res = MeshGpu.Create(GraphicsDevice, pos, asset.Mesh.Normals, asset.Uv0, [.. kept]);
         foreach ((int start, int count, SceneAssets.Group gr) g in groups)
             res.Groups.Add((g.start, g.count, GroupTex(g.gr), null, g.gr.Alpha));
         _canonCarried[meshPath] = res;
@@ -438,7 +441,7 @@ public sealed partial class OpenFDGame
     // ---- sons des animations : le jeu range sous le nom de l'animation le bruit qui l'accompagne (cc_lift_body →
     // CC_LIFT_BODY, sc_break_door → SC_BREAK_DOOR, sc_extricate_loop → SC_EXTRICATE_LOOP…). Son en boucle dans la base
     // (LOOP = 1) : entretenu tant que l'animation joue ; sinon joué une fois quand elle commence (variantes _02 … _06 au hasard)
-    private readonly Dictionary<string, (string label, bool loop)?> _animSounds = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (string label, bool loop)?> _animSounds = [with(StringComparer.OrdinalIgnoreCase)];
 
     private void AnimSound(CharAnim a, string file, bool started, SN.Vector3 position)
     {
@@ -460,7 +463,7 @@ public sealed partial class OpenFDGame
 
     // ---- mouvement fluide : la simulation avance par pas de 0,1 s ; entre deux pas, on dessine les personnages et les
     // véhicules entre leur position du pas précédent et celle du pas actuel (sinon un camion « saute » de 1 m à chaque pas)
-    private readonly Dictionary<object, (SN.Vector3 p, float h)> _prevPose = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<object, (SN.Vector3 p, float h)> _prevPose = [with(ReferenceEqualityComparer.Instance)];
 
     private void SnapshotPoses()
     {
@@ -483,7 +486,7 @@ public sealed partial class OpenFDGame
 
     // orientation affichée des personnages : tourne en douceur vers celle de la simulation (les chemins suivent les cases
     // de la grille et font des zigzags qui feraient pivoter le personnage d'un coup)
-    private readonly Dictionary<object, float> _shownHeading = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<object, float> _shownHeading = [with(ReferenceEqualityComparer.Instance)];
     private float SmoothHeading(object o, float h, float dt)
     {
         if (!_shownHeading.TryGetValue(o, out float cur) || dt <= 0)
@@ -501,7 +504,7 @@ public sealed partial class OpenFDGame
     private void RenderGhosts()
     {
         Microsoft.Xna.Framework.Graphics.GraphicsDevice gd = GraphicsDevice;
-        List<Unit> men = _session.Units.Active.Where(u => !u.IsVehicle && !InStairs(u) && !(u == _fps && FpsFirst)).ToList();
+        List<Unit> men = [.. _session.Units.Active.Where(u => !u.IsVehicle && !InStairs(u) && !(u == _fps && FpsFirst))];
         if (men.Count == 0)
             return;
         Microsoft.Xna.Framework.Graphics.DepthStencilState oldDepth = gd.DepthStencilState;
@@ -551,24 +554,24 @@ public sealed partial class OpenFDGame
     /// </summary>
     private void RenderDeathTraces(float now)
     {
-        List<(SN.Vector3 p, float h)> traces = new List<(SN.Vector3 p, float h)>();
+        List<(SN.Vector3 p, float h)> traces = [];
         foreach (Civilian c in _session.Units.Civilians.Where(c => c.DiedAt >= 0 && !c.Hidden && now >= c.DiedAt + UnitManager.DeadDecaySeconds))
             traces.Add((c.Position, c.Heading));
         foreach (Unit u in _session.Units.Units.Where(u => !u.IsVehicle && u.DiedAt >= 0 && !u.Hidden && !u.OnBoard && now >= u.DiedAt + UnitManager.DeadDecaySeconds))
             traces.Add((u.Position, u.Heading));
         if (traces.Count == 0 || DeathTraceTexture() is not { } tex)
             return;
-        List<VertexPositionColorTexture> v = new List<VertexPositionColorTexture>();
-        Color white = new Color(255, 255, 255, 230);
+        List<VertexPositionColorTexture> v = [];
+        Color white = new(255, 255, 255, 230);
         foreach ((SN.Vector3 p, float h) in traces)
         {
-            SN.Vector3 at = new SN.Vector3(p.X, p.Y, _session.Units.GroundZ(new SN.Vector2(p.X, p.Y)) + 3);
+            SN.Vector3 at = new(p.X, p.Y, _session.Units.GroundZ(new SN.Vector2(p.X, p.Y)) + 3);
             SN.Vector3 fwd = new SN.Vector3(MathF.Cos(h), MathF.Sin(h), 0) * 100f;    // vers la tête
             SN.Vector3 side = new SN.Vector3(-MathF.Sin(h), MathF.Cos(h), 0) * 50f;
-            VertexPositionColorTexture headL = new VertexPositionColorTexture((at + fwd - side).X(), white, new Vector2(0, 0));
-            VertexPositionColorTexture headR = new VertexPositionColorTexture((at + fwd + side).X(), white, new Vector2(1, 0));
-            VertexPositionColorTexture footL = new VertexPositionColorTexture((at - fwd - side).X(), white, new Vector2(0, 1));
-            VertexPositionColorTexture footR = new VertexPositionColorTexture((at - fwd + side).X(), white, new Vector2(1, 1));
+            VertexPositionColorTexture headL = new((at + fwd - side).X(), white, new Vector2(0, 0));
+            VertexPositionColorTexture headR = new((at + fwd + side).X(), white, new Vector2(1, 0));
+            VertexPositionColorTexture footL = new((at - fwd - side).X(), white, new Vector2(0, 1));
+            VertexPositionColorTexture footR = new((at - fwd + side).X(), white, new Vector2(1, 1));
             v.Add(headL);
             v.Add(headR);
             v.Add(footR);
@@ -586,7 +589,7 @@ public sealed partial class OpenFDGame
         gd.SamplerStates[0] = SamplerState.LinearClamp;
         _part.World = Matrix.Identity;
         _part.Texture = tex;
-        VertexPositionColorTexture[] arr = v.ToArray();
+        VertexPositionColorTexture[] arr = [.. v];
         foreach (EffectPass pass in _part.CurrentTechnique.Passes)
         {
             pass.Apply();
@@ -631,7 +634,7 @@ public sealed partial class OpenFDGame
         _lastAnimTime = now;
         if (!_shadowPass)
             RenderDeathTraces(now);
-        List<Civilian> still = new List<Civilian>();
+        List<Civilian> still = [];
         foreach (Civilian c in _session.Units.Civilians.Where(c => !c.Hidden && c.State != CivilianState.Rescued))
         {
             CharAnim a = Char(c, c.Model, c.ClassPath);
@@ -662,7 +665,7 @@ public sealed partial class OpenFDGame
             if (!DrawCharacter(a, civTag, PoseOf(c, c.Position, c.Heading).p - new SN.Vector3(0, 0, csink), SmoothHeading(c, PoseOf(c, c.Position, c.Heading).h, dt), dt, false, 280f / WalkAnimSpeed))
                 still.Add(c);
         }
-        List<Unit> stillUnits = new List<Unit>();
+        List<Unit> stillUnits = [];
         // (dans un escalier : caché jusqu'à ce qu'il ressorte de l'autre côté)
         foreach (Unit u in _session.Units.Active.Where(u => !u.IsVehicle && !InStairs(u)))
         {
@@ -743,7 +746,7 @@ public sealed partial class OpenFDGame
             if (u.Shove > 0)
                 vp.p += new SN.Vector3(MathF.Cos(vp.h), MathF.Sin(vp.h), 0) * (60f * u.Shove);
             List<(MeshGpu mesh, SN.Matrix4x4 part)> parts = UnitModel(u.Model);
-            List<string> names = _unitPartNames.TryGetValue(u.Model, out List<string>? nl) ? nl : new List<string>();
+            List<string> names = _unitPartNames.TryGetValue(u.Model, out List<string>? nl) ? nl : [];
             SN.Matrix4x4 place = SN.Matrix4x4.CreateRotationZ(vp.h + (u.IsVehicle ? ModelYaw : CharYaw)) * SN.Matrix4x4.CreateTranslation(vp.p);
             if (u.FromLevel && DrawLevelVehicle(u, place))
             {
@@ -885,7 +888,7 @@ public sealed partial class OpenFDGame
         else
         {
             _audio.Listener = _target;
-            SN.Vector3 back = new SN.Vector3(MathF.Cos(_yaw), MathF.Sin(_yaw), 0);
+            SN.Vector3 back = new(MathF.Cos(_yaw), MathF.Sin(_yaw), 0);
             _audio.Right = new SN.Vector3(-back.Y, back.X, 0);
             _audio.ExtraDistance = _dist * 0.35f;
         }

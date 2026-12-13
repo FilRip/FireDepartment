@@ -19,17 +19,17 @@ public sealed class Mesh
 {
     public string Name = "";
     public int VertexCount;
-    public float[] Positions = Array.Empty<float>();   // x, y, z
-    public float[] Normals = Array.Empty<float>();     // x, y, z
+    public float[] Positions = [];   // x, y, z
+    public float[] Normals = [];     // x, y, z
     public float[]?[] Uv = new float[8][];             // u, v par emplacement
     public byte[]? Colors;                              // b, g, r, a
-    public uint[] Indices = Array.Empty<uint>();
-    public List<(string material, int start, int count)> Groups = new();
+    public uint[] Indices = [];
+    public List<(string material, int start, int count)> Groups = [];
     public string Shader = "";
 
     public static Mesh Load(byte[] mesh, byte[] meshdata, string name)
     {
-        Mesh m = new Mesh { Name = name };
+        Mesh m = new() { Name = name };
         // --- .mesh
         int p = 4;
         int ni = BitConverter.ToInt32(mesh, p);
@@ -47,7 +47,7 @@ public sealed class Mesh
         }
         int nm = BitConverter.ToInt32(mesh, p);
         p += 4;
-        List<string> mats = new List<string>();
+        List<string> mats = [];
         for (int i = 0; i < nm; i++)
             mats.Add(Str());
         int nr = BitConverter.ToInt32(mesh, p);

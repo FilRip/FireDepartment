@@ -1,7 +1,9 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
+
 using static OpenFD.MG.InputBinding;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
@@ -363,7 +365,7 @@ public sealed partial class OpenFDGame
     /// <summary>Touche du clavier en texte (aide en jeu) : « Ctrl + A », « Alt », « Flèche gauche ».</summary>
     private string KeyText(InputBinding b)
     {
-        List<string> parts = new List<string>();
+        List<string> parts = [];
         foreach (Mods m in ModOrder)
             if ((b.Modifiers & m) != 0)
                 parts.Add(ModName(m));
@@ -423,11 +425,11 @@ public sealed partial class OpenFDGame
     /// </summary>
     private List<string> KeyHelpLines()
     {
-        List<string> items = new List<string>();
+        List<string> items = [];
         foreach (GameCommand c in KeyBindings.All)
             if (!KeyBindings.Held(c) && _binds.Get(c, 0) is { IsEmpty: false } b)
                 items.Add(string.Format(O("KeysPair"), KeyText(b), CommandName(c)));
-        List<string> lines = new List<string>();
+        List<string> lines = [];
         for (int i = 0; i < items.Count; i += 3)
             lines.Add(string.Join(" · ", items.Skip(i).Take(3)));
         return lines;
@@ -464,9 +466,9 @@ public sealed partial class OpenFDGame
             _ui.Rect(0, 0, _fbW, _fbH, new SN.Vector4(0, 0, 0, 0.22f));
         else
             DrawMenuBack();
-        SN.Vector4 accent = new SN.Vector4(1f, 0.48f, 0.18f, 1);
-        SN.Vector4 txt = new SN.Vector4(0.93f, 0.92f, 0.9f, 1);
-        SN.Vector4 muted = new SN.Vector4(0.62f, 0.62f, 0.62f, 1);
+        SN.Vector4 accent = new(1f, 0.48f, 0.18f, 1);
+        SN.Vector4 txt = new(0.93f, 0.92f, 0.9f, 1);
+        SN.Vector4 muted = new(0.62f, 0.62f, 0.62f, 1);
         (float lx, float ly, float lw, float[] cols, int vis) = KeysLayout();
         float rh = KbRowH, ts = _scale * 2f;
         // titre
@@ -477,7 +479,7 @@ public sealed partial class OpenFDGame
         // fond du tableau, en-tête des colonnes
         float head = ly - rh;
         _ui.Rect(lx - 10 * _scale, head - 6 * _scale, lw + 20 * _scale, rh * (vis + 1) + 12 * _scale, new SN.Vector4(0.07f, 0.07f, 0.09f, 0.82f));
-        string[] heads = { O("KeysColCommand"), O("KeysColKeyboard"), O("KeysColMouse"), O("KeysColPad") };
+        string[] heads = [O("KeysColCommand"), O("KeysColKeyboard"), O("KeysColMouse"), O("KeysColPad")];
         for (int c = 0; c < 4; c++)
         {
             float x0 = c == 0 ? lx + 8 * _scale : cols[c - 1], x1 = c == 0 ? cols[0] : cols[c];
@@ -577,64 +579,64 @@ public sealed partial class OpenFDGame
         switch (b.Kind)
         {
             case Source.Key:
-            {
-                float w = 0;
-                if (b.ModifierOnly)
-                    return KeyCap(ModName(b.Modifiers), x, y, h, txt, draw);
-                foreach (Mods m in ModOrder)
                 {
-                    if ((b.Modifiers & m) == 0)
-                        continue;
-                    w += KeyCap(ModName(m), x + w, y, h, txt, draw);
-                    if (draw)
-                        _ui.Text(x + w + gap, ty, "+", muted);
-                    w += _ui.Measure("+") + 2 * gap;
+                    float w = 0;
+                    if (b.ModifierOnly)
+                        return KeyCap(ModName(b.Modifiers), x, y, h, txt, draw);
+                    foreach (Mods m in ModOrder)
+                    {
+                        if ((b.Modifiers & m) == 0)
+                            continue;
+                        w += KeyCap(ModName(m), x + w, y, h, txt, draw);
+                        if (draw)
+                            _ui.Text(x + w + gap, ty, "+", muted);
+                        w += _ui.Measure("+") + 2 * gap;
+                    }
+                    if (b.Key is Keys.Left or Keys.Right or Keys.Up or Keys.Down)
+                        return w + ArrowCap(b.Key, x + w, y, h, txt, draw);
+                    return w + KeyCap(KeyName(b.Key), x + w, y, h, txt, draw);
                 }
-                if (b.Key is Keys.Left or Keys.Right or Keys.Up or Keys.Down)
-                    return w + ArrowCap(b.Key, x + w, y, h, txt, draw);
-                return w + KeyCap(KeyName(b.Key), x + w, y, h, txt, draw);
-            }
             case Source.Mouse:
-            {
-                float w = MouseIcon(b.Button, x, y, h, draw);
-                if (b.Double)
-                    w += gap + MouseIcon(b.Button, x + w + gap, y, h, draw);
-                // boutons 4 et suivants : leur numéro à côté ; molette : une petite flèche
-                if (b.Button is MouseButton.X1 or MouseButton.X2)
                 {
-                    string n = b.Button == MouseButton.X1 ? "4" : "5";
-                    if (draw)
-                        _ui.Text(x + w + gap, ty, n, txt);
-                    w += gap + _ui.Measure(n);
+                    float w = MouseIcon(b.Button, x, y, h, draw);
+                    if (b.Double)
+                        w += gap + MouseIcon(b.Button, x + w + gap, y, h, draw);
+                    // boutons 4 et suivants : leur numéro à côté ; molette : une petite flèche
+                    if (b.Button is MouseButton.X1 or MouseButton.X2)
+                    {
+                        string n = b.Button == MouseButton.X1 ? "4" : "5";
+                        if (draw)
+                            _ui.Text(x + w + gap, ty, n, txt);
+                        w += gap + _ui.Measure(n);
+                    }
+                    else if (b.Button is MouseButton.WheelUp or MouseButton.WheelDown)
+                    {
+                        float s = h * 0.45f;
+                        if (draw)
+                            Arrow(x + w + gap + s / 2, y + h / 2, s, b.Button == MouseButton.WheelUp ? 0 : MathF.PI, txt);
+                        w += gap + s;
+                    }
+                    return w;
                 }
-                else if (b.Button is MouseButton.WheelUp or MouseButton.WheelDown)
-                {
-                    float s = h * 0.45f;
-                    if (draw)
-                        Arrow(x + w + gap + s / 2, y + h / 2, s, b.Button == MouseButton.WheelUp ? 0 : MathF.PI, txt);
-                    w += gap + s;
-                }
-                return w;
-            }
             case Source.Pad:
-            {
-                float w = PadIcon(b.Pad, x, y, h, txt, draw);
-                if (b.Long)
                 {
-                    string l = O("KeysLong");
-                    if (draw)
-                        _ui.Text(x + w + gap, ty, l, txt);
-                    w += gap + _ui.Measure(l);
+                    float w = PadIcon(b.Pad, x, y, h, txt, draw);
+                    if (b.Long)
+                    {
+                        string l = O("KeysLong");
+                        if (draw)
+                            _ui.Text(x + w + gap, ty, l, txt);
+                        w += gap + _ui.Measure(l);
+                    }
+                    return w;
                 }
-                return w;
-            }
             default:
-            {
-                string none = O("KeysNone");
-                if (draw)
-                    _ui.Text(x, ty, none, muted);
-                return _ui.Measure(none);
-            }
+                {
+                    string none = O("KeysNone");
+                    if (draw)
+                        _ui.Text(x, ty, none, muted);
+                    return _ui.Measure(none);
+                }
         }
     }
 
@@ -676,7 +678,7 @@ public sealed partial class OpenFDGame
         float w = h * BindingIcons.MouseW / BindingIcons.MouseH;
         if (!draw)
             return w;
-        SN.Vector4 body = new SN.Vector4(0.88f, 0.88f, 0.9f, 1), black = new SN.Vector4(0.02f, 0.02f, 0.02f, 1);
+        SN.Vector4 body = new(0.88f, 0.88f, 0.9f, 1), black = new(0.02f, 0.02f, 0.02f, 1);
         _ui.Image(BindingIcons.MouseBody, x, y, w, h, body);
         if (b == MouseButton.Left)
             _ui.Image(BindingIcons.MouseLeft, x, y, w, h, black);
@@ -695,7 +697,7 @@ public sealed partial class OpenFDGame
     /// </summary>
     private float PadIcon(PadInput p, float x, float y, float h, SN.Vector4 txt, bool draw)
     {
-        SN.Vector4 dark = new SN.Vector4(0.22f, 0.22f, 0.26f, 1), white = new SN.Vector4(1, 1, 1, 1);
+        SN.Vector4 dark = new(0.22f, 0.22f, 0.26f, 1), white = new(1, 1, 1, 1);
         float small = _scale * 0.8f;
         void Centered(string s, float cx, float scale, SN.Vector4 col)
         {
@@ -708,89 +710,89 @@ public sealed partial class OpenFDGame
             case PadInput.B:
             case PadInput.X:
             case PadInput.Y:
-            {
-                if (draw)
                 {
-                    SN.Vector4 col = p switch
+                    if (draw)
                     {
-                        PadInput.A => new SN.Vector4(0.25f, 0.68f, 0.25f, 1),
-                        PadInput.B => new SN.Vector4(0.82f, 0.22f, 0.2f, 1),
-                        PadInput.X => new SN.Vector4(0.2f, 0.42f, 0.85f, 1),
-                        _ => new SN.Vector4(0.9f, 0.72f, 0.1f, 1),
-                    };
-                    _ui.Disc(x + h / 2, y + h / 2, h / 2, col);
-                    Centered(p.ToString(), x + h / 2, _scale, white);
+                        SN.Vector4 col = p switch
+                        {
+                            PadInput.A => new SN.Vector4(0.25f, 0.68f, 0.25f, 1),
+                            PadInput.B => new SN.Vector4(0.82f, 0.22f, 0.2f, 1),
+                            PadInput.X => new SN.Vector4(0.2f, 0.42f, 0.85f, 1),
+                            _ => new SN.Vector4(0.9f, 0.72f, 0.1f, 1),
+                        };
+                        _ui.Disc(x + h / 2, y + h / 2, h / 2, col);
+                        Centered(p.ToString(), x + h / 2, _scale, white);
+                    }
+                    return h;
                 }
-                return h;
-            }
             case PadInput.L3:
             case PadInput.R3:
-            {
-                if (draw)
                 {
-                    _ui.Disc(x + h / 2, y + h / 2, h / 2, new SN.Vector4(0.55f, 0.55f, 0.6f, 1));
-                    _ui.Disc(x + h / 2, y + h / 2, h * 0.4f, dark);
-                    Centered(p.ToString(), x + h / 2, small, white);
+                    if (draw)
+                    {
+                        _ui.Disc(x + h / 2, y + h / 2, h / 2, new SN.Vector4(0.55f, 0.55f, 0.6f, 1));
+                        _ui.Disc(x + h / 2, y + h / 2, h * 0.4f, dark);
+                        Centered(p.ToString(), x + h / 2, small, white);
+                    }
+                    return h;
                 }
-                return h;
-            }
             case >= PadInput.LSUp and <= PadInput.RSRight:
-            {
-                bool left = p <= PadInput.LSRight;
-                int dir = p switch
                 {
-                    PadInput.LSUp or PadInput.RSUp => 0,
-                    PadInput.LSRight or PadInput.RSRight => 1,
-                    PadInput.LSDown or PadInput.RSDown => 2,
-                    _ => 3,
-                };
-                float a = h * 0.42f;   // petite flèche à droite du rond, tournée vers la direction
-                if (draw)
-                {
-                    float cx = x + h / 2, cy = y + h / 2;
-                    _ui.Disc(cx, cy, h / 2, new SN.Vector4(0.55f, 0.55f, 0.6f, 1));
-                    _ui.Disc(cx, cy, h * 0.4f, dark);
-                    Centered(left ? "L" : "R", cx, _scale, white);
-                    Arrow(x + h + 2 * _scale + a / 2, cy, a, ArrowAngle(dir), txt);
+                    bool left = p <= PadInput.LSRight;
+                    int dir = p switch
+                    {
+                        PadInput.LSUp or PadInput.RSUp => 0,
+                        PadInput.LSRight or PadInput.RSRight => 1,
+                        PadInput.LSDown or PadInput.RSDown => 2,
+                        _ => 3,
+                    };
+                    float a = h * 0.42f;   // petite flèche à droite du rond, tournée vers la direction
+                    if (draw)
+                    {
+                        float cx = x + h / 2, cy = y + h / 2;
+                        _ui.Disc(cx, cy, h / 2, new SN.Vector4(0.55f, 0.55f, 0.6f, 1));
+                        _ui.Disc(cx, cy, h * 0.4f, dark);
+                        Centered(left ? "L" : "R", cx, _scale, white);
+                        Arrow(x + h + 2 * _scale + a / 2, cy, a, ArrowAngle(dir), txt);
+                    }
+                    return h + 2 * _scale + a;
                 }
-                return h + 2 * _scale + a;
-            }
             case PadInput.LB:
             case PadInput.RB:
             case PadInput.LT:
             case PadInput.RT:
-            {
-                float w = h * 1.25f;
-                if (draw)
                 {
-                    _ui.Rect(x, y, w, h, dark);
-                    _ui.Frame(x, y, w, h, new SN.Vector4(0.6f, 0.6f, 0.65f, 1), MathF.Max(1, _scale));
-                    Centered(p.ToString(), x + w / 2, small, white);
+                    float w = h * 1.25f;
+                    if (draw)
+                    {
+                        _ui.Rect(x, y, w, h, dark);
+                        _ui.Frame(x, y, w, h, new SN.Vector4(0.6f, 0.6f, 0.65f, 1), MathF.Max(1, _scale));
+                        Centered(p.ToString(), x + w / 2, small, white);
+                    }
+                    return w;
                 }
-                return w;
-            }
             case PadInput.Back:
             case PadInput.Start:
-            {
-                // un carré avec « Back » ou « Start » écrit dedans
-                string name = p.ToString();
-                float w = MathF.Max(h * 1.25f, _font.Measure(name) * small + 10 * _scale);
-                if (draw)
                 {
-                    _ui.Rect(x, y, w, h, dark);
-                    _ui.Frame(x, y, w, h, new SN.Vector4(0.6f, 0.6f, 0.65f, 1), MathF.Max(1, _scale));
-                    Centered(name, x + w / 2, small, white);
+                    // un carré avec « Back » ou « Start » écrit dedans
+                    string name = p.ToString();
+                    float w = MathF.Max(h * 1.25f, _font.Measure(name) * small + 10 * _scale);
+                    if (draw)
+                    {
+                        _ui.Rect(x, y, w, h, dark);
+                        _ui.Frame(x, y, w, h, new SN.Vector4(0.6f, 0.6f, 0.65f, 1), MathF.Max(1, _scale));
+                        Centered(name, x + w / 2, small, white);
+                    }
+                    return w;
                 }
-                return w;
-            }
             default:
-            {
-                // croix : une flèche
-                int dir = p switch { PadInput.DUp => 0, PadInput.DRight => 1, PadInput.DDown => 2, _ => 3 };
-                if (draw)
-                    Arrow(x + h / 2, y + h / 2, h * 0.8f, ArrowAngle(dir), txt);
-                return h;
-            }
+                {
+                    // croix : une flèche
+                    int dir = p switch { PadInput.DUp => 0, PadInput.DRight => 1, PadInput.DDown => 2, _ => 3 };
+                    if (draw)
+                        Arrow(x + h / 2, y + h / 2, h * 0.8f, ArrowAngle(dir), txt);
+                    return h;
+                }
         }
     }
 }

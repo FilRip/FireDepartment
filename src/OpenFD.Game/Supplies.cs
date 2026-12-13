@@ -1,4 +1,5 @@
 using System.Numerics;
+
 using OpenFD.Formats;
 using OpenFD.Script;
 
@@ -6,8 +7,8 @@ namespace OpenFD.Game;
 
 public sealed partial class UnitManager
 {
-    public List<SupplyPoint> Supplies { get; } = new();
-    public List<TriggerZone> Triggers { get; } = new();
+    public List<SupplyPoint> Supplies { get; } = [];
+    public List<TriggerZone> Triggers { get; } = [];
     /// <summary>Dernière zone déclenchée et quand (une cinématique qu'elle lance la désactive).</summary>
     public TriggerZone? LastTrigger;
     public double LastTriggerTime = -99;
@@ -100,7 +101,7 @@ public sealed partial class UnitManager
         if (!v.IsVehicle || v.SupplyRadius > 0)
             return null;
         string agent = SupplyAgentOf(v);
-        Vector2 me = new Vector2(v.Position.X, v.Position.Y);
+        Vector2 me = new(v.Position.X, v.Position.Y);
         return Units.Where(w => w != v && w.IsVehicle && w.VehicleSupplyPower > 0 && !w.Moving && !w.Destroyed && !w.OnBoard && !w.Hidden
                 && SupplyAgentOf(w) == agent && SupplyStock(w) > 0 && Vector2.Distance(me, new(w.Position.X, w.Position.Y)) <= w.SupplyRadius)
             .OrderBy(w => Vector2.Distance(me, new(w.Position.X, w.Position.Y))).FirstOrDefault();
@@ -137,13 +138,19 @@ public sealed partial class UnitManager
             }
             // fin du composant : trois flottants = taille de la zone (x, y, z)
             int e = b.Length - 4 - 12;
-            Vector3 size = new Vector3(BitConverter.ToSingle(b, e), BitConverter.ToSingle(b, e + 4), BitConverter.ToSingle(b, e + 8));
+            Vector3 size = new(BitConverter.ToSingle(b, e), BitConverter.ToSingle(b, e + 4), BitConverter.ToSingle(b, e + 8));
             if (!float.IsFinite(size.X) || size.X <= 0)
                 size = new Vector3(200, 200, 100);
             Matrix4x4.Invert(o.Matrix, out Matrix4x4 inv);
             Triggers.Add(new TriggerZone
             {
-                Id = o.Id, Name = o.Name, Script = script, OnLeave = onLeave, Inverse = inv, Position = o.Position, Enabled = enabled,
+                Id = o.Id,
+                Name = o.Name,
+                Script = script,
+                OnLeave = onLeave,
+                Inverse = inv,
+                Position = o.Position,
+                Enabled = enabled,
                 Half = new Vector3(MathF.Max(150, size.X / 2), MathF.Max(150, size.Y / 2), MathF.Max(300, size.Z)),
             });
         }
@@ -236,7 +243,7 @@ public sealed partial class UnitManager
     public bool SupplierRemaining => !AnyDispatched || Units.Any(u => u.IsVehicle && (u.ResupplyPower > 0 || u.VehicleSupplyPower > 0));
     public int Victims => Civilians.Count(c => c.State == CivilianState.Dead && !_deadAtStart.Contains(c));
     private HashSet<Civilian>? _deadAtStartSet;
-    private HashSet<Civilian> _deadAtStart => _deadAtStartSet ??= Civilians.Where(c => c.State == CivilianState.Dead).ToHashSet();
+    private HashSet<Civilian> _deadAtStart => _deadAtStartSet ??= [.. Civilians.Where(c => c.State == CivilianState.Dead)];
     /// <summary>
     /// Pompiers de la mission (LEV_GetNumFiremen) : ceux sur place, ceux des équipes en route et ceux des renforts prévus.
     /// Des missions (MonteCristo) n'ont que des renforts appelés au départ : sans eux, le compte serait 0 et la limite de

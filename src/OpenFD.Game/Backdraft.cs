@@ -1,4 +1,5 @@
 using System.Numerics;
+
 using OpenFD.Fire;
 using OpenFD.Formats;
 
@@ -6,10 +7,10 @@ namespace OpenFD.Game;
 
 public sealed partial class UnitManager
 {
-    public List<BackdraftRoom> BackdraftRooms { get; } = new();
+    public List<BackdraftRoom> BackdraftRooms { get; } = [];
     /// <summary>Backdrafts survenus (porte, instant) : pour l'image et le son ; le jeu retire ceux qu'il a traités.</summary>
-    public List<(Vector3 pos, float time, string room)> Backdrafts { get; } = new();
-    private readonly Dictionary<Opening, OpeningState> _lastOpeningState = new();
+    public List<(Vector3 pos, float time, string room)> Backdrafts { get; } = [];
+    private readonly Dictionary<Opening, OpeningState> _lastOpeningState = [];
     private bool _backdraftReady;
     public const float AfterBackdraftIntensity = 50f, BackdraftInjuryRange = 450f, BackdraftInjurySeconds = 12f;
 
@@ -23,7 +24,7 @@ public sealed partial class UnitManager
             Rooms.Room? box = _s.RoomList.FirstOrDefault(r => r.Name == grp.Key);
             if (box == null)
                 continue;
-            BackdraftRoom room = new BackdraftRoom { Name = grp.Key, Box = box };
+            BackdraftRoom room = new() { Name = grp.Key, Box = box };
             room.Sleepers.AddRange(grp);
             room.All.AddRange(_s.Fire.HotPoints.Where(h => roomOf.TryGetValue(h.Id, out string? r) && r == grp.Key));
             // ouvertures de la pièce : sur ses murs (boîte de la pièce élargie)
@@ -41,10 +42,10 @@ public sealed partial class UnitManager
             Console.WriteLine($"Pièce à risque de backdraft : {room.Name} ({room.Sleepers.Count} foyers, {room.Openings.Count} ouvertures)");
         }
         // foyers à backdraft hors des pièces connues (Tutorial, leçon 15) : pièce = groupe de foyers voisins, boîte élargie
-        List<HotPoint> loose = _s.Fire.HotPoints.Where(h => h.MakeBackdraft && !BackdraftRooms.Any(r => r.Sleepers.Contains(h))).ToList();
+        List<HotPoint> loose = [.. _s.Fire.HotPoints.Where(h => h.MakeBackdraft && !BackdraftRooms.Any(r => r.Sleepers.Contains(h)))];
         while (loose.Count > 0)
         {
-            List<HotPoint> grp = new List<HotPoint> { loose[0] };
+            List<HotPoint> grp = [loose[0]];
             loose.RemoveAt(0);
             for (bool grew = true; grew;)
             {
@@ -59,7 +60,7 @@ public sealed partial class UnitManager
             }
             Vector3 mn = new Vector3(grp.Min(h => h.Position.X), grp.Min(h => h.Position.Y), grp.Min(h => h.Position.Z)) - new Vector3(400, 400, 150);
             Vector3 mx = new Vector3(grp.Max(h => h.Position.X), grp.Max(h => h.Position.Y), grp.Max(h => h.Position.Z)) + new Vector3(400, 400, 350);
-            BackdraftRoom room = new BackdraftRoom { Name = "pièce de " + grp[0].Name, Box = new Rooms.Room("pièce de " + grp[0].Name, mn, mx) };
+            BackdraftRoom room = new() { Name = "pièce de " + grp[0].Name, Box = new Rooms.Room("pièce de " + grp[0].Name, mn, mx) };
             room.Sleepers.AddRange(grp);
             room.All.AddRange(_s.Fire.HotPoints.Where(h => h.Position.X >= mn.X && h.Position.X <= mx.X && h.Position.Y >= mn.Y && h.Position.Y <= mx.Y && h.Position.Z >= mn.Z && h.Position.Z <= mx.Z));
             foreach (Opening o in Openings)
@@ -83,7 +84,7 @@ public sealed partial class UnitManager
             SetupBackdrafts();
         foreach (BackdraftRoom room in BackdraftRooms)
         {
-            List<Opening> opened = room.Openings.Where(o => _lastOpeningState.TryGetValue(o, out OpeningState was) && was == OpeningState.Closed && o.State != OpeningState.Closed).ToList();
+            List<Opening> opened = [.. room.Openings.Where(o => _lastOpeningState.TryGetValue(o, out OpeningState was) && was == OpeningState.Closed && o.State != OpeningState.Closed)];
             if (room.Closed)
             {
                 // pièce fermée : les foyers à backdraft s'endorment à leur seuil et y restent
@@ -143,7 +144,7 @@ public sealed partial class UnitManager
             u.GoTo = null;
             u.GoToVehicle = null;
             // projeté en arrière, loin de la porte
-            Vector2 away = new Vector2(u.Position.X - door.Center.X, u.Position.Y - door.Center.Y);
+            Vector2 away = new(u.Position.X - door.Center.X, u.Position.Y - door.Center.Y);
             if (away.LengthSquared() > 1)
                 u.Heading = MathF.Atan2(-away.Y, -away.X);
         }

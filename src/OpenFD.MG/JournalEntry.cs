@@ -1,9 +1,3 @@
-using System.Text.Json;
-using OpenFD.Game;
-using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Input;
-using SN = System.Numerics;
-
 namespace OpenFD.MG;
 
 /// <summary>Ordre du joueur noté pendant la partie : au pas de simulation Step, l'opération Op sur les objets A et B.</summary>

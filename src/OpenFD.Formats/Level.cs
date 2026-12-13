@@ -1,4 +1,3 @@
-using System.Numerics;
 using System.Text;
 
 namespace OpenFD.Formats;
@@ -7,16 +6,16 @@ public sealed class Level
 {
     public string Version = "", Build = "", MissionPath = "";
     public uint LoadSteps, NextId;
-    public List<LevelObject> Objects = new();
-    public List<(uint A, uint B, byte[] Data)> HotPointLinks = new();
-    public byte[] Prefix = Array.Empty<byte>(), Suffix = Array.Empty<byte>();
+    public List<LevelObject> Objects = [];
+    public List<(uint A, uint B, byte[] Data)> HotPointLinks = [];
+    public byte[] Prefix = [], Suffix = [];
     public int NextIdOffset;
 
     public LevelObject? Find(uint id) => Objects.FirstOrDefault(o => o.Id == id);
 
     public static Level Parse(byte[] d)
     {
-        Level L = new Level();
+        Level L = new();
         int p = 0;
         if (Chunks.ReadString(d, ref p) != "LEVEL")
             throw new InvalidDataException("Pas un fichier .level");
@@ -31,7 +30,7 @@ public sealed class Level
         L.NextId = BitConverter.ToUInt32(d, L.NextIdOffset);
         p += 19;
         L.Prefix = d[..p];
-        List<(string cls, ushort type, uint id, int extra, int list)> entries = new List<(string cls, ushort type, uint id, int extra, int list)>();
+        List<(string cls, ushort type, uint id, int extra, int list)> entries = [];
         for (int list = 0; list < 2; list++)
         {
             int n = BitConverter.ToInt32(d, p);
@@ -106,7 +105,7 @@ public sealed class Level
         p = Chunks.NodeEnd(raw, p);
         int nc = BitConverter.ToInt32(raw, p);
         p += 4;
-        List<Component> comps = new List<Component>(nc);
+        List<Component> comps = [with(nc)];
         int tOff = -1;
         for (int i = 0; i < nc; i++)
         {
@@ -117,7 +116,7 @@ public sealed class Level
                 tOff = p + 6 + 17 + 5;
             p += 6 + sz;
         }
-        uint[] members = Array.Empty<uint>();
+        uint[] members = [];
         if (nodeLen < raw.Length)
         {
             int n = BitConverter.ToInt32(raw, nodeLen);
@@ -156,7 +155,7 @@ public sealed class Level
 
     private static List<(uint, uint, byte[])> ParseLinks(byte[] s)
     {
-        List<(uint, uint, byte[])> res = new List<(uint, uint, byte[])>();
+        List<(uint, uint, byte[])> res = [];
         try
         {
             int p = 8;
@@ -183,13 +182,13 @@ public sealed class Level
 
     public byte[] Serialize()
     {
-        using MemoryStream ms = new MemoryStream();
+        using MemoryStream ms = new();
         byte[] pre = (byte[])Prefix.Clone();
         BitConverter.TryWriteBytes(pre.AsSpan(NextIdOffset), NextId);
         ms.Write(pre);
         for (int list = 0; list < 2; list++)
         {
-            List<LevelObject> objs = Objects.Where(o => o.List == list).ToList();
+            List<LevelObject> objs = [.. Objects.Where(o => o.List == list)];
             ms.Write(BitConverter.GetBytes(objs.Count));
             foreach (LevelObject o in objs)
             {

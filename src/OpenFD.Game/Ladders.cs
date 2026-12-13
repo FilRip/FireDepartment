@@ -1,4 +1,5 @@
 using System.Numerics;
+
 using OpenFD.Formats;
 
 namespace OpenFD.Game;
@@ -69,7 +70,7 @@ public sealed partial class UnitManager
     /// <summary>Échelles des camions (dessin).</summary>
     public IEnumerable<Ladder> Ladders => Units.Where(v => v.Ladder != null && !v.Hidden && !v.OnBoard).Select(v => v.Ladder!);
 
-    private readonly Dictionary<Opening, bool> _highWindow = new();
+    private readonly Dictionary<Opening, bool> _highWindow = [];
 
     /// <summary>Fenêtre d'étage : trop haute pour être atteinte depuis le sol dehors (il faut l'échelle, ou passer par l'intérieur).</summary>
     public bool IsHighWindow(Opening d)
@@ -94,11 +95,11 @@ public sealed partial class UnitManager
         inside = null;
         if (_s.Grid is not { } g)
             return false;
-        Vector2 c = new Vector2(d.Center.X, d.Center.Y);
+        Vector2 c = new(d.Center.X, d.Center.Y);
         Vector2 sum = Vector2.Zero;
         for (int k = 0; k < 16; k++)
         {
-            Vector2 dir = new Vector2(MathF.Cos(k * MathF.PI / 8), MathF.Sin(k * MathF.PI / 8));
+            Vector2 dir = new(MathF.Cos(k * MathF.PI / 8), MathF.Sin(k * MathF.PI / 8));
             foreach (float r in new[] { 200f, 300f })
             {
                 Vector2 q = c + dir * r;
@@ -144,7 +145,7 @@ public sealed partial class UnitManager
         float best = float.MaxValue;
         for (int k = 0; k < 16; k++)
         {
-            Vector2 dir = new Vector2(MathF.Cos(k * MathF.PI / 8), MathF.Sin(k * MathF.PI / 8));
+            Vector2 dir = new(MathF.Cos(k * MathF.PI / 8), MathF.Sin(k * MathF.PI / 8));
             Vector2 last = p;
             float lastR = 0;
             for (float r = 50; r <= 1200 && r < best; r += 50)
@@ -212,10 +213,17 @@ public sealed partial class UnitManager
         if (Openings.FirstOrDefault(o => o.Id == id) is { } known)
             return known;
         Vector2 c = new Vector2((ex + 0.5f) * Grid.CellSize, (ey + 0.5f) * Grid.CellSize) + outward * 50;
-        Opening d = new Opening
+        Opening d = new()
         {
-            Id = id, Name = $"bord {ex},{ey}", IsWindow = true, Model = null, World = Matrix4x4.CreateTranslation(c.X, c.Y, h),
-            State = OpeningState.Broken, Breakable = false, Usable = false, OnGround = false,
+            Id = id,
+            Name = $"bord {ex},{ey}",
+            IsWindow = true,
+            Model = null,
+            World = Matrix4x4.CreateTranslation(c.X, c.Y, h),
+            State = OpeningState.Broken,
+            Breakable = false,
+            Usable = false,
+            OnGround = false,
         };
         d.Center = new Vector3(c, h + LadderTipBelow);
         Openings.Add(d);
@@ -258,7 +266,7 @@ public sealed partial class UnitManager
             truck.Status = "replie l'échelle";
             return true;
         }
-        Vector2 c = new Vector2(d.Center.X, d.Center.Y);
+        Vector2 c = new(d.Center.X, d.Center.Y);
         Vector2 spot = Walkable(c + outward * LadderTruckStandOff);
         if (!Order(truck, spot, null, drive: true))
             return false;
@@ -270,9 +278,11 @@ public sealed partial class UnitManager
         }
         truck.Ladder = new Ladder
         {
-            Truck = truck, Window = d,
+            Truck = truck,
+            Window = d,
             Tip = new Vector3(c + outward * LadderTipOut, d.Center.Z - LadderTipBelow),
-            Inside = inside ?? c, InsideCell = insideCell,
+            Inside = inside ?? c,
+            InsideCell = insideCell,
         };
         truck.LadderNext = null;
         truck.DriveNext = null;
@@ -412,10 +422,10 @@ public sealed partial class UnitManager
             bool down = me == l.InsideCell && nc == l.FootCell;
             // à l'étage, poussé hors de la case du haut de l'échelle (plusieurs pompiers s'y serrent), le chemin allant au
             // pied : il revient d'abord en haut de l'échelle, sinon il marcherait tout droit dans le vide (chute « magique »)
-            Vector2 at = new Vector2(u.Position.X, u.Position.Y);
+            Vector2 at = new(u.Position.X, u.Position.Y);
             if (!down && !up && nc == l.FootCell && SameLevel(at, l.Inside) && !SameLevel(at, l.Foot))
             {
-                List<Vector2> rest = u.Path.ToList();
+                List<Vector2> rest = [.. u.Path];
                 u.Path.Clear();
                 u.Path.Enqueue(l.Inside);
                 foreach (Vector2 q in rest)
@@ -500,13 +510,13 @@ public sealed partial class UnitManager
     /// <summary>Ceux qui attendent cette échelle (pompiers et civils), du premier arrivé au dernier : qui, à quel bout, depuis quand.</summary>
     private List<(object who, bool up, float since)> LadderWaiters(Ladder l)
     {
-        List<(object who, bool up, float since)> list = new List<(object, bool, float)>();
+        List<(object who, bool up, float since)> list = [];
         // seulement ceux qui attendent encore (pas évanoui, toujours en route ; civil toujours guidé)
         foreach (Unit x in Units.Where(x => x.LadderWait == l && x.Path.Count > 0 && !x.Unconscious && !x.Hidden && !x.Destroyed))
             list.Add((x, x.LadderWaitUp, x.LadderWaitSince));
         foreach (Civilian x in Civilians.Where(x => x.LadderWait == l && x.State == CivilianState.Conscious && x.Leader != null && !x.Hidden))
             list.Add((x, x.LadderUp, x.LadderWaitSince));
-        return list.OrderBy(w => w.since).ToList();
+        return [.. list.OrderBy(w => w.since)];
     }
 
     /// <summary>À son tour : l'échelle est libre et personne n'attend avant lui (à l'un ou l'autre bout).</summary>
@@ -528,7 +538,7 @@ public sealed partial class UnitManager
         Vector2 from = up ? new Vector2(l.Base.X, l.Base.Y) : new Vector2(l.Window.Center.X, l.Window.Center.Y);
         Vector2 away = entry - from;
         away = away.LengthSquared() > 1 ? Vector2.Normalize(away) : Vector2.UnitX;
-        List<(object who, bool up, float since)> same = LadderWaiters(l).Where(w => w.up == up).ToList();
+        List<(object who, bool up, float since)> same = [.. LadderWaiters(l).Where(w => w.up == up)];
         int rank = same.FindIndex(w => w.who == self);
         if (rank < 0)
             rank = same.Count;
@@ -547,7 +557,7 @@ public sealed partial class UnitManager
     /// <summary>Un pas vers sa place dans la file ; true : il y est (arrêté, tourné vers l'échelle).</summary>
     private bool StepToward(Unit u, Vector2 spot, float step)
     {
-        Vector2 p = new Vector2(u.Position.X, u.Position.Y);
+        Vector2 p = new(u.Position.X, u.Position.Y);
         Vector2 d = spot - p;
         float len = d.Length();
         if (len <= step)
@@ -571,7 +581,7 @@ public sealed partial class UnitManager
     private void HoldCivilianAtLadder(Civilian c, Ladder l, float dt)
     {
         Vector2 spot = LadderQueueSpot(l, c.LadderUp, c);
-        Vector2 p = new Vector2(c.Position.X, c.Position.Y);
+        Vector2 p = new(c.Position.X, c.Position.Y);
         Vector2 d = spot - p;
         float len = d.Length();
         float step = 200f * dt;
@@ -633,71 +643,71 @@ public sealed partial class UnitManager
             return;
         }
         float len = MathF.Max(1, Vector3.Distance(l.Base, l.Tip));
-        Vector2 toWindow = new Vector2(l.Window.Center.X - l.Tip.X, l.Window.Center.Y - l.Tip.Y);
+        Vector2 toWindow = new(l.Window.Center.X - l.Tip.X, l.Window.Center.Y - l.Tip.Y);
         float faceWindow = MathF.Atan2(toWindow.Y, toWindow.X);
         float alongLadder = MathF.Atan2(l.Tip.Y - l.Base.Y, l.Tip.X - l.Base.X);
         c.LadderTimer += dt;
         switch (c.LadderStep)
         {
             case LadderPhase.Mount:
-            {
-                float k = Math.Clamp(c.LadderTimer / LadderMountSeconds, 0, 1);
-                c.Position = Vector3.Lerp(c.ClimbFrom, l.Base, k);
-                c.Heading = alongLadder;
-                if (k >= 1)
-                    Next(LadderPhase.Up);
-                break;
-            }
+                {
+                    float k = Math.Clamp(c.LadderTimer / LadderMountSeconds, 0, 1);
+                    c.Position = Vector3.Lerp(c.ClimbFrom, l.Base, k);
+                    c.Heading = alongLadder;
+                    if (k >= 1)
+                        Next(LadderPhase.Up);
+                    break;
+                }
             case LadderPhase.Up:
-            {
-                float k = Math.Clamp(c.LadderTimer * LadderClimbSpeed / len, 0, 1);
-                c.Position = Vector3.Lerp(l.Base, l.Tip, k);
-                c.Heading = alongLadder;
-                if (k >= 1)
                 {
-                    Next(LadderPhase.Enter);
-                    c.ClimbFrom = new Vector3(l.Inside, Ground(l.Inside));
+                    float k = Math.Clamp(c.LadderTimer * LadderClimbSpeed / len, 0, 1);
+                    c.Position = Vector3.Lerp(l.Base, l.Tip, k);
+                    c.Heading = alongLadder;
+                    if (k >= 1)
+                    {
+                        Next(LadderPhase.Enter);
+                        c.ClimbFrom = new Vector3(l.Inside, Ground(l.Inside));
+                    }
+                    break;
                 }
-                break;
-            }
             case LadderPhase.Enter:
-            {
-                float k = Math.Clamp(c.LadderTimer / LadderWindowSeconds, 0, 1);
-                c.Position = Vector3.Lerp(l.Tip, c.ClimbFrom, k);
-                c.Heading = faceWindow;
-                if (k >= 1)
-                    EndCivilianLadder(c, c.ClimbFrom);
-                break;
-            }
-            case LadderPhase.Leave:
-            {
-                float k = Math.Clamp(c.LadderTimer / LadderWindowSeconds, 0, 1);
-                c.Position = Vector3.Lerp(c.ClimbFrom, l.Tip, k);
-                c.Heading = faceWindow + MathF.PI;
-                if (k >= 1)
-                    Next(LadderPhase.Down);
-                break;
-            }
-            case LadderPhase.Down:
-            {
-                float k = Math.Clamp(c.LadderTimer * LadderClimbSpeed / len, 0, 1);
-                c.Position = Vector3.Lerp(l.Tip, l.Base, k);
-                c.Heading = alongLadder;
-                if (k >= 1)
                 {
-                    Next(LadderPhase.Dismount);
-                    c.ClimbFrom = new Vector3(l.Foot, Ground(l.Foot));
+                    float k = Math.Clamp(c.LadderTimer / LadderWindowSeconds, 0, 1);
+                    c.Position = Vector3.Lerp(l.Tip, c.ClimbFrom, k);
+                    c.Heading = faceWindow;
+                    if (k >= 1)
+                        EndCivilianLadder(c, c.ClimbFrom);
+                    break;
                 }
-                break;
-            }
+            case LadderPhase.Leave:
+                {
+                    float k = Math.Clamp(c.LadderTimer / LadderWindowSeconds, 0, 1);
+                    c.Position = Vector3.Lerp(c.ClimbFrom, l.Tip, k);
+                    c.Heading = faceWindow + MathF.PI;
+                    if (k >= 1)
+                        Next(LadderPhase.Down);
+                    break;
+                }
+            case LadderPhase.Down:
+                {
+                    float k = Math.Clamp(c.LadderTimer * LadderClimbSpeed / len, 0, 1);
+                    c.Position = Vector3.Lerp(l.Tip, l.Base, k);
+                    c.Heading = alongLadder;
+                    if (k >= 1)
+                    {
+                        Next(LadderPhase.Dismount);
+                        c.ClimbFrom = new Vector3(l.Foot, Ground(l.Foot));
+                    }
+                    break;
+                }
             case LadderPhase.Dismount:
-            {
-                float k = Math.Clamp(c.LadderTimer / LadderMountSeconds, 0, 1);
-                c.Position = Vector3.Lerp(l.Base, c.ClimbFrom, k);
-                if (k >= 1)
-                    EndCivilianLadder(c, c.ClimbFrom);
-                break;
-            }
+                {
+                    float k = Math.Clamp(c.LadderTimer / LadderMountSeconds, 0, 1);
+                    c.Position = Vector3.Lerp(l.Base, c.ClimbFrom, k);
+                    if (k >= 1)
+                        EndCivilianLadder(c, c.ClimbFrom);
+                    break;
+                }
             default:
                 EndCivilianLadder(c, new Vector3(l.Foot, Ground(l.Foot)));
                 break;
@@ -788,30 +798,30 @@ public sealed partial class UnitManager
         }
         float slow = u.Carry == CarryPhase.Walking ? CarrySpeed : 1f;   // un civil sur le dos : plus lent
         float len = MathF.Max(1, Vector3.Distance(l.Base, l.Tip));
-        Vector2 toWindow = new Vector2(l.Window.Center.X - l.Tip.X, l.Window.Center.Y - l.Tip.Y);
+        Vector2 toWindow = new(l.Window.Center.X - l.Tip.X, l.Window.Center.Y - l.Tip.Y);
         float faceWindow = MathF.Atan2(toWindow.Y, toWindow.X);
         float alongLadder = MathF.Atan2(l.Tip.Y - l.Base.Y, l.Tip.X - l.Base.X);
         u.LadderTimer += dt * slow;
         switch (u.LadderStep)
         {
             case LadderPhase.Mount:
-            {
-                float k = Math.Clamp(u.LadderTimer / LadderMountSeconds, 0, 1);
-                u.Position = Vector3.Lerp(u.ClimbFrom, l.Base, k);
-                u.Heading = alongLadder;
-                if (k >= 1)
-                    Next(LadderPhase.Up, "monte à l'échelle");
-                break;
-            }
+                {
+                    float k = Math.Clamp(u.LadderTimer / LadderMountSeconds, 0, 1);
+                    u.Position = Vector3.Lerp(u.ClimbFrom, l.Base, k);
+                    u.Heading = alongLadder;
+                    if (k >= 1)
+                        Next(LadderPhase.Up, "monte à l'échelle");
+                    break;
+                }
             case LadderPhase.Up:
-            {
-                float k = Math.Clamp(u.LadderTimer * LadderClimbSpeed / len, 0, 1);
-                u.Position = Vector3.Lerp(l.Base, l.Tip, k);
-                u.Heading = alongLadder;
-                if (k >= 1)
-                    Next(LadderPhase.Top, "en haut de l'échelle");
-                break;
-            }
+                {
+                    float k = Math.Clamp(u.LadderTimer * LadderClimbSpeed / len, 0, 1);
+                    u.Position = Vector3.Lerp(l.Base, l.Tip, k);
+                    u.Heading = alongLadder;
+                    if (k >= 1)
+                        Next(LadderPhase.Top, "en haut de l'échelle");
+                    break;
+                }
             case LadderPhase.Top:
                 u.Position = l.Tip;
                 u.Heading = faceWindow;
@@ -837,50 +847,50 @@ public sealed partial class UnitManager
                     u.Status = "en haut de l'échelle";
                 break;
             case LadderPhase.Enter:
-            {
-                float k = Math.Clamp(u.LadderTimer / LadderWindowSeconds, 0, 1);
-                u.Position = Vector3.Lerp(l.Tip, u.ClimbFrom, k);
-                u.Heading = faceWindow;
-                if (k < 1)
-                    break;
-                u.OnLadder = null;
-                u.LadderStep = LadderPhase.None;
-                u.Status = u.Path.Count > 0 ? "en route" : "attend les ordres";
-                Log.Add($"{_s.Time,6:0} s : échelle : {u.Name} entré à l'étage ({u.Position.X:0}, {u.Position.Y:0}, {u.Position.Z:0}) · chemin {u.Path.Count}");
-                break;
-            }
-            case LadderPhase.Leave:
-            {
-                float k = Math.Clamp(u.LadderTimer / LadderWindowSeconds, 0, 1);
-                u.Position = Vector3.Lerp(u.ClimbFrom, l.Tip, k);
-                u.Heading = faceWindow + MathF.PI;
-                if (k >= 1)
-                    Next(LadderPhase.Down, "descend par l'échelle");
-                break;
-            }
-            case LadderPhase.Down:
-            {
-                float k = Math.Clamp(u.LadderTimer * LadderClimbSpeed / len, 0, 1);
-                u.Position = Vector3.Lerp(l.Tip, l.Base, k);
-                u.Heading = alongLadder;   // face à l'échelle, comme pour monter
-                if (k >= 1)
                 {
-                    Next(LadderPhase.Dismount, "descend du camion");
-                    u.ClimbFrom = new Vector3(l.Foot, Ground(l.Foot));
-                }
-                break;
-            }
-            case LadderPhase.Dismount:
-            {
-                float k = Math.Clamp(u.LadderTimer / LadderMountSeconds, 0, 1);
-                u.Position = Vector3.Lerp(l.Base, u.ClimbFrom, k);
-                if (k < 1)
+                    float k = Math.Clamp(u.LadderTimer / LadderWindowSeconds, 0, 1);
+                    u.Position = Vector3.Lerp(l.Tip, u.ClimbFrom, k);
+                    u.Heading = faceWindow;
+                    if (k < 1)
+                        break;
+                    u.OnLadder = null;
+                    u.LadderStep = LadderPhase.None;
+                    u.Status = u.Path.Count > 0 ? "en route" : "attend les ordres";
+                    Log.Add($"{_s.Time,6:0} s : échelle : {u.Name} entré à l'étage ({u.Position.X:0}, {u.Position.Y:0}, {u.Position.Z:0}) · chemin {u.Path.Count}");
                     break;
-                u.OnLadder = null;
-                u.LadderStep = LadderPhase.None;
-                u.Status = u.Path.Count > 0 ? "en route" : "attend les ordres";
-                break;
-            }
+                }
+            case LadderPhase.Leave:
+                {
+                    float k = Math.Clamp(u.LadderTimer / LadderWindowSeconds, 0, 1);
+                    u.Position = Vector3.Lerp(u.ClimbFrom, l.Tip, k);
+                    u.Heading = faceWindow + MathF.PI;
+                    if (k >= 1)
+                        Next(LadderPhase.Down, "descend par l'échelle");
+                    break;
+                }
+            case LadderPhase.Down:
+                {
+                    float k = Math.Clamp(u.LadderTimer * LadderClimbSpeed / len, 0, 1);
+                    u.Position = Vector3.Lerp(l.Tip, l.Base, k);
+                    u.Heading = alongLadder;   // face à l'échelle, comme pour monter
+                    if (k >= 1)
+                    {
+                        Next(LadderPhase.Dismount, "descend du camion");
+                        u.ClimbFrom = new Vector3(l.Foot, Ground(l.Foot));
+                    }
+                    break;
+                }
+            case LadderPhase.Dismount:
+                {
+                    float k = Math.Clamp(u.LadderTimer / LadderMountSeconds, 0, 1);
+                    u.Position = Vector3.Lerp(l.Base, u.ClimbFrom, k);
+                    if (k < 1)
+                        break;
+                    u.OnLadder = null;
+                    u.LadderStep = LadderPhase.None;
+                    u.Status = u.Path.Count > 0 ? "en route" : "attend les ordres";
+                    break;
+                }
         }
 
         void Next(LadderPhase p, string status)

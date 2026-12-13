@@ -1,4 +1,5 @@
 using System.Numerics;
+
 using OpenFD.Fire;
 using OpenFD.Formats;
 
@@ -40,7 +41,7 @@ public sealed partial class UnitManager
     /// devant le feu), sans mur entre eux et à peu près au même étage.</summary>
     /// <summary>Feux qu'un pompier a renoncé à atteindre (pas de chemin), et jusqu'à quand : tous retenus, sans quoi deux feux
     /// inaccessibles se relaient et il recherche sans fin un chemin de l'un à l'autre (Petrochemical : la partie se figeait).</summary>
-    private readonly Dictionary<int, Dictionary<uint, float>> _autoGiveUp = new();
+    private readonly Dictionary<int, Dictionary<uint, float>> _autoGiveUp = [];
 
     private void FiremanAutoAttack(Unit u)
     {
@@ -53,7 +54,7 @@ public sealed partial class UnitManager
         // le plus proche de lui parmi ceux qu'il voit (après un ordre d'attaque : le plus proche du dernier feu demandé ou
         // éteint, FireFocus), sauf celui qu'il vient de renoncer à atteindre
         if (!_autoGiveUp.TryGetValue(u.Id, out Dictionary<uint, float>? given))
-            _autoGiveUp[u.Id] = given = new();
+            _autoGiveUp[u.Id] = given = [];
         foreach (uint old in given.Where(kv => kv.Value <= _s.Time).Select(kv => kv.Key).ToList())
             given.Remove(old);
         // (mode défense : seulement à portée de sa lance, il ne se déplace pas)
@@ -90,14 +91,14 @@ public sealed partial class UnitManager
     /// </summary>
     private HotPoint? FindVisibleFire(Unit u, float range, float angle, bool nearest = false, IReadOnlyDictionary<uint, float>? skip = null, float? minRange = null)
     {
-        Vector2 me = new Vector2(u.Position.X, u.Position.Y);
+        Vector2 me = new(u.Position.X, u.Position.Y);
         HotPoint? best = null;
         float bs = float.MaxValue;
         foreach (HotPoint h in _s.Fire.HotPoints)
         {
             if (!h.IsBurning || skip?.ContainsKey(h.Id) == true || (h.Electrified && !WaterTruck(u)) || !AgentSuits(u, h))   // feu électrique sous tension, ou mauvais agent : jamais de leur plein gré
                 continue;
-            Vector2 f = new Vector2(h.Position.X, h.Position.Y);
+            Vector2 f = new(h.Position.X, h.Position.Y);
             float d = Vector2.Distance(me, f);
             if (d > range || d < (minRange ?? u.Nozzle!.RangeMin))
                 continue;
@@ -141,7 +142,7 @@ public sealed partial class UnitManager
     {
         bool high = u.IsVehicle || u.IsCanon;
         float dz = h.Position.Z - u.Position.Z;
-        Vector2 f = new Vector2(h.Position.X, h.Position.Y);
+        Vector2 f = new(h.Position.X, h.Position.Y);
         bool saved = Paths.PathingVehicle;
         int savedClear = Paths.Clearance;
         Paths.PathingVehicle = true;
@@ -172,7 +173,7 @@ public sealed partial class UnitManager
     /// <summary>Essais : l'unité, là où elle est, verrait ce feu et pourrait l'arroser (hauteur et ligne du jet).</summary>
     public bool JetSeesForTest(Unit u, HotPoint h)
     {
-        Vector2 me = new Vector2(u.Position.X, u.Position.Y);
+        Vector2 me = new(u.Position.X, u.Position.Y);
         return JetHeightOk(u, me, h, out bool slope) && JetLineFree(u, me, h, slope);
     }
 
@@ -213,7 +214,7 @@ public sealed partial class UnitManager
     /// <summary>Pourquoi le véhicule n'arrose pas le feu h de lui-même (essais).</summary>
     public string VehicleAutoDiag(Unit u, HotPoint h)
     {
-        Vector2 me = new Vector2(u.Position.X, u.Position.Y), f = new Vector2(h.Position.X, h.Position.Y);
+        Vector2 me = new(u.Position.X, u.Position.Y), f = new(h.Position.X, h.Position.Y);
         bool saved = Paths.PathingVehicle;
         Paths.PathingVehicle = true;
         bool seen = Paths.WaterLineFree(me, f - Vector2.Normalize(f - me + new Vector2(0.01f, 0)) * 120);
@@ -243,7 +244,7 @@ public sealed partial class UnitManager
         (int cx, int cy) = g.CellOf(new Vector3(p, 0));
         if (!FreeCell(cx, cy))
             return false;
-        Vector2 f = new Vector2(h.Position.X, h.Position.Y);
+        Vector2 f = new(h.Position.X, h.Position.Y);
         bool saved = Paths.PathingVehicle;
         Paths.PathingVehicle = true;
         bool ok = LineFree(p, f - Vector2.Normalize(f - p) * 120, ignoreFire: true);
@@ -253,15 +254,15 @@ public sealed partial class UnitManager
 
     public string AutoDiag(Unit u)
     {
-        Vector2 me = new Vector2(u.Position.X, u.Position.Y);
+        Vector2 me = new(u.Position.X, u.Position.Y);
         HotPoint? h = _s.Fire.HotPoints.Where(h => h.IsBurning).OrderBy(h => Vector2.Distance(me, new(h.Position.X, h.Position.Y))).FirstOrDefault();
         if (h == null)
             return "aucun feu";
-        Vector2 f = new Vector2(h.Position.X, h.Position.Y);
-        List<HotPoint> near = _s.Fire.HotPoints.Where(x => x.IsBurning && Vector2.Distance(me, new(x.Position.X, x.Position.Y)) < 1500).ToList();
+        Vector2 f = new(h.Position.X, h.Position.Y);
+        List<HotPoint> near = [.. _s.Fire.HotPoints.Where(x => x.IsBurning && Vector2.Distance(me, new(x.Position.X, x.Position.Y)) < 1500)];
         int vis = near.Count(x =>
         {
-            Vector2 g = new Vector2(x.Position.X, x.Position.Y);
+            Vector2 g = new(x.Position.X, x.Position.Y);
             return LineFree(me, g - Vector2.Normalize(g - me) * 120, ignoreFire: true);
         });
         return $"[{near.Count} feux < 15 m, {vis} visibles : {string.Join(",", near.Take(4).Select(x => x.Name))}] {h.Name} d {Vector2.Distance(me, f):0} dz {h.Position.Z - u.Position.Z:0} vue {LineFree(me, f - Vector2.Normalize(f - me) * 120, ignoreFire: true)} angle {MathF.IEEERemainder(MathF.Atan2(f.Y - me.Y, f.X - me.X) - u.Heading, 2 * MathF.PI):0.00}";

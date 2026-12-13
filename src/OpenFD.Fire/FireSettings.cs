@@ -1,4 +1,5 @@
 using System.Numerics;
+
 using OpenFD.Formats;
 
 namespace OpenFD.Fire;
@@ -21,7 +22,7 @@ public sealed class FireSettings
 
     public static FireSettings FromMission(ClassFile mis, string difficulty = "NORMAL")
     {
-        FireSettings s = new FireSettings();
+        FireSettings s = new();
         string d = "DIFFICULTY_" + difficulty;
         s.TempoFactor = mis.GetFloat(d, "Tempo", 1f);
         s.GrowthFactor = mis.GetFloat(d, "GrowthRate", 1f);

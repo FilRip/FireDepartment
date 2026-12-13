@@ -29,11 +29,11 @@ public static class Program
             Console.WriteLine($"Dossier Data du jeu invalide (pas de Design) : {data}");
             return 1;
         }
-        Fd1Data fd1 = new Fd1Data(fd1Root);
-        GameFiles fd3 = new GameFiles(data);
+        Fd1Data fd1 = new(fd1Root);
+        GameFiles fd3 = new(data);
         List<string> missions = args[2] == "*"
-            ? Directory.EnumerateDirectories(CasePath.Combine(fd1Root, "Logic", "Missions")).Select(Path.GetFileName).Where(n => n != null).Select(n => n!).ToList()
-            : new List<string> { args[2] };
+            ? [.. Directory.EnumerateDirectories(CasePath.Combine(fd1Root, "Logic", "Missions")).Select(Path.GetFileName).Where(n => n != null).Select(n => n!)]
+            : [args[2]];
         int errors = 0;
         foreach (string mission in missions)
         {
@@ -43,7 +43,7 @@ public static class Program
             string camel = string.Concat(safe.Split('_', StringSplitOptions.RemoveEmptyEntries).Select(w => char.ToUpperInvariant(w[0]) + w.Substring(1)));
             string name = args.Length > 3 && missions.Count == 1 ? args[3] : "FD1_" + camel;
             Console.WriteLine($"== {mission} → {name}");
-            MissionConverter c = new MissionConverter { Fd1 = fd1, Fd3 = fd3, Mission = mission, Name = name };
+            MissionConverter c = new() { Fd1 = fd1, Fd3 = fd3, Mission = mission, Name = name };
             try
             {
                 c.Run();

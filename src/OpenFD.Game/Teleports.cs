@@ -1,4 +1,5 @@
 using System.Numerics;
+
 using OpenFD.Formats;
 using OpenFD.Script;
 
@@ -11,7 +12,7 @@ namespace OpenFD.Game;
 /// </summary>
 public sealed partial class UnitManager
 {
-    public List<Teleport> Teleports { get; } = new();
+    public List<Teleport> Teleports { get; } = [];
 
     private void LoadTeleports(Level level)
     {
@@ -22,12 +23,16 @@ public sealed partial class UnitManager
             if (!byId.TryGetValue(o.Id + 1, out LevelObject? a) || !byId.TryGetValue(o.Id + 2, out LevelObject? b)
                 || !a.ClassPath.EndsWith("stair_symbol", StringComparison.OrdinalIgnoreCase) || !b.ClassPath.EndsWith("stair_symbol", StringComparison.OrdinalIgnoreCase))
                 continue;
-            Teleport t = new Teleport
+            Teleport t = new()
             {
-                Id = o.Id, Name = o.Name,
-                EndA = new Vector2(a.Position.X, a.Position.Y), EndB = new Vector2(b.Position.X, b.Position.Y),
-                HeightA = a.Position.Z, HeightB = b.Position.Z,
-                Active = true, StartHidden = !o.StartVisible,
+                Id = o.Id,
+                Name = o.Name,
+                EndA = new Vector2(a.Position.X, a.Position.Y),
+                EndB = new Vector2(b.Position.X, b.Position.Y),
+                HeightA = a.Position.Z,
+                HeightB = b.Position.Z,
+                Active = true,
+                StartHidden = !o.StartVisible,
             };
             ReadTeleportBlock(o, t);
             t.Fake = Vector2.Distance(t.EndA, t.EndB) < 50;   // « faux escalier » (Lab : Fake_Stair_Message) : les deux icônes au même endroit
@@ -77,11 +82,21 @@ public sealed partial class UnitManager
                 Log.Add($"Échelle verticale {o.Name} : points du modèle introuvables");
                 continue;
             }
-            Vector2 foot = new Vector2(b.X, b.Y), up = new Vector2(ex.X, ex.Y);
+            Vector2 foot = new(b.X, b.Y), up = new(ex.X, ex.Y);
             Teleports.Add(new Teleport
             {
-                Id = o.Id, Name = o.Name, EndA = up, HeightA = ex.Z, Active = true, StartHidden = !o.StartVisible, Walk = true, Vertical = true,
-                Foot = foot, LadderBottom = b, LadderTop = tp, LadderHeading = MathF.Atan2(up.Y - foot.Y, up.X - foot.X),
+                Id = o.Id,
+                Name = o.Name,
+                EndA = up,
+                HeightA = ex.Z,
+                Active = true,
+                StartHidden = !o.StartVisible,
+                Walk = true,
+                Vertical = true,
+                Foot = foot,
+                LadderBottom = b,
+                LadderTop = tp,
+                LadderHeading = MathF.Atan2(up.Y - foot.Y, up.X - foot.X),
                 Duration = 1,
             });
             Log.Add($"Échelle verticale : {o.Name}, du sol ({b.X:0},{b.Y:0},{b.Z:0}) au plancher ({ex.X:0},{ex.Y:0},{ex.Z:0})");
@@ -117,10 +132,15 @@ public sealed partial class UnitManager
             catch { }
             if (top is not { } tp)
                 continue;
-            Vector2 at = new Vector2(o.Position.X, o.Position.Y), up = new Vector2(tp.X, tp.Y);
+            Vector2 at = new(o.Position.X, o.Position.Y), up = new(tp.X, tp.Y);
             Teleports.Add(new Teleport
             {
-                Id = o.Id, Name = o.Name, EndA = up, HeightA = tp.Z, Active = true, Walk = true,
+                Id = o.Id,
+                Name = o.Name,
+                EndA = up,
+                HeightA = tp.Z,
+                Active = true,
+                Walk = true,
                 Foot = at + (at - up),   // au pied : à l'opposé du palier
                 Duration = 1,
             });
@@ -336,7 +356,7 @@ public sealed partial class UnitManager
         return CellIndex(g, p);
     }
 
-    private Vector2 CellCenter(Grid g, int cell) => new Vector2((cell % g.Width + 0.5f) * Grid.CellSize, (cell / g.Width + 0.5f) * Grid.CellSize);
+    private Vector2 CellCenter(Grid g, int cell) => new((cell % g.Width + 0.5f) * Grid.CellSize, (cell / g.Width + 0.5f) * Grid.CellSize);
 
     /// <summary>Ordre donné sur une icône d'escalier : le chemin se termine par l'autre bout (il entre, il ressort là-bas).</summary>
     private void TeleportAtDestination(Unit u, Vector2 dest)
@@ -411,7 +431,7 @@ public sealed partial class UnitManager
         bool up = u.StairsTo == t.EndA;
         float climb = t.Duration - VerticalTopSeconds;
         float e = t.Duration - u.StairsTimer;
-        Vector3 bottom = new Vector3(t.LadderBottom.X, t.LadderBottom.Y, t.HeightB);
+        Vector3 bottom = new(t.LadderBottom.X, t.LadderBottom.Y, t.HeightB);
         u.Heading = t.LadderHeading;
         if (up)
         {
@@ -475,7 +495,7 @@ public sealed partial class UnitManager
             // escalier extérieur : il suit la volée, du point de départ au bout, en montant ou en descendant
             float k = 1 - u.StairsTimer / t.Duration;
             float zTo = u.StairsTo == t.EndA ? t.HeightA : t.HeightB;
-            Vector3 to3 = new Vector3(u.StairsTo, zTo);
+            Vector3 to3 = new(u.StairsTo, zTo);
             u.Position = Vector3.Lerp(u.StairsFrom, to3, k);
             Vector2 d = u.StairsTo - new Vector2(u.StairsFrom.X, u.StairsFrom.Y);
             if (d.LengthSquared() > 1)

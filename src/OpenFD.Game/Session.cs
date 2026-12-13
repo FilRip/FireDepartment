@@ -1,4 +1,5 @@
 using System.Numerics;
+
 using OpenFD.Fire;
 using OpenFD.Formats;
 using OpenFD.Script;
@@ -25,13 +26,13 @@ public sealed class Session
     public IReadOnlyDictionary<uint, string> RoomOf { get; private set; } = new Dictionary<uint, string>();
     public Interpreter? Scripts { get; }
     public MissionHost? Host { get; }
-    public List<(Extinguisher unit, HotPoint target)> Sprayers { get; } = new();
+    public List<(Extinguisher unit, HotPoint target)> Sprayers { get; } = [];
     public UnitManager Units { get; }
     /// <summary>Objets qui explosent quand le feu les a trop abîmés (voitures…).</summary>
     public ExplosionSystem Explosions { get; }
-    private readonly string[] _mainLoops = Array.Empty<string>();
+    private readonly string[] _mainLoops = [];
     private readonly GameFiles _files;
-    private readonly Dictionary<string, ClassFile> _unitCache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, ClassFile> _unitCache = [with(StringComparer.OrdinalIgnoreCase)];
     private int _steps;
     /// <summary>Pas de simulation faits depuis le début de la mission (0,1 s chacun).</summary>
     public int Steps => _steps;
@@ -55,7 +56,7 @@ public sealed class Session
         Fire = FireWorld.Load(Level, files, FireSettings.FromMission(mis, Difficulty));
         Fire.Proximity3D = true;
         RoomList = Rooms.Load(files, mission);
-        Dictionary<uint, string> rooms = Rooms.Assign(Level, RoomList.ToList());
+        Dictionary<uint, string> rooms = Rooms.Assign(Level, [.. RoomList]);
         RoomOf = rooms;
         Fire.AddProximityNeighbours(null, rooms);
         Smoke = SmokeSystem.Load(Level, files, Fire, rooms);
@@ -67,7 +68,7 @@ public sealed class Session
         if (!runScripts)
             return;
         string scriptRoot = CasePath.Combine(files.DataDir, "Script");
-        string[] dirs = new[] { CasePath.Combine(scriptRoot, "_Common"), CasePath.Combine(scriptRoot, "Mission", mission) };
+        string[] dirs = [CasePath.Combine(scriptRoot, "_Common"), CasePath.Combine(scriptRoot, "Mission", mission)];
         Host = new MissionHost(Level, Fire) { Explosions = Explosions, Units = Units, Difficulty = Difficulty switch { "EASY" => 0, "HARD" => 2, _ => 1 } };
         Scripts = new Interpreter(Host);
         foreach (string d in dirs.Where(Directory.Exists))
@@ -81,8 +82,8 @@ public sealed class Session
         bool Calls(string fn) => System.Text.RegularExpressions.Regex.IsMatch(text, @"^[^/\r\n]*\b" + fn + @"\s*\(", System.Text.RegularExpressions.RegexOptions.Multiline | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         Units.ScriptDispatch(Calls("LEV_CallInitialDispatch"), Calls("LEV_GrantReinforcement") || Calls("LEV_CallReinforcement") || Calls("LEV_GrantReinforcementSet")
             || Calls("LEV_GrantSpecificReinforcement"));
-        _mainLoops = new[] { mis.Get("SCRIPT", "MissionScript1"), mis.Get("SCRIPT", "MissionScript2") }
-            .Where(x => !string.IsNullOrEmpty(x)).Select(x => x!).ToArray();
+        _mainLoops = [.. new[] { mis.Get("SCRIPT", "MissionScript1"), mis.Get("SCRIPT", "MissionScript2") }
+            .Where(x => !string.IsNullOrEmpty(x)).Select(x => x!)];
         string? autoexec = mis.Get("SCRIPT", "AutoExecScript");
         if (!string.IsNullOrEmpty(autoexec))
             Scripts.TryRun(autoexec!);
@@ -101,7 +102,7 @@ public sealed class Session
     /// <summary>Objets dont les scripts de la mission suivent la vie (ENT_GetDamage / ENT_SetFireDamageCoef(numéro, …)).</summary>
     private static HashSet<uint> ScriptDamageIds(GameFiles files, string mission)
     {
-        HashSet<uint> ids = new HashSet<uint>();
+        HashSet<uint> ids = [];
         string dir = CasePath.Combine(files.DataDir, "Script", "Mission", mission);
         if (!Directory.Exists(dir))
             return ids;
@@ -117,7 +118,7 @@ public sealed class Session
     /// </summary>
     private static HashSet<uint> ObjectiveLifeIds(GameFiles files, string mission)
     {
-        HashSet<uint> ids = new HashSet<uint>();
+        HashSet<uint> ids = [];
         string dir = CasePath.Combine(files.DataDir, "Script", "Mission", mission);
         if (!Directory.Exists(dir))
             return ids;

@@ -69,7 +69,7 @@ public sealed class MpegPlayer : IDisposable
                 return null;
             }
             MpegDemuxer d = MpegDemuxer.Read(file);
-            Mpeg1VideoDecoder v = new Mpeg1VideoDecoder(d.Video, d.VideoLength);
+            Mpeg1VideoDecoder v = new(d.Video, d.VideoLength);
             if (!v.Valid)
             {
                 LastError = "image MPEG-1 introuvable : " + path;
@@ -212,9 +212,9 @@ public sealed class MpegPlayer : IDisposable
     public static IEnumerable<byte[]> DecodeYuv(string path)
     {
         MpegDemuxer d = MpegDemuxer.Read(File.ReadAllBytes(path));
-        Mpeg1VideoDecoder v = new Mpeg1VideoDecoder(d.Video, d.VideoLength);
+        Mpeg1VideoDecoder v = new(d.Video, d.VideoLength);
         int w = v.Width, h = v.Height, cw = (w + 1) / 2, chh = (h + 1) / 2;
-        for (;;)
+        for (; ; )
         {
             Mpeg1Picture? p = v.Next();
             if (p == null)

@@ -4,10 +4,10 @@ namespace OpenFD.ConvFD1;
 public sealed class Fd1Data
 {
     public string Root { get; }
-    private readonly Dictionary<string, List<string>> _skins = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, List<string>> _images = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, List<string>> _skins = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, List<string>> _images = [with(StringComparer.OrdinalIgnoreCase)];
 
-    private static readonly string[] ImageExt = { ".bmp", ".tga", ".dds", ".jpg", ".png" };
+    private static readonly string[] ImageExt = [".bmp", ".tga", ".dds", ".jpg", ".png"];
 
     public Fd1Data(string root)
     {
@@ -26,7 +26,7 @@ public sealed class Fd1Data
     {
         if (!d.TryGetValue(key, out List<string>? l))
         {
-            l = new List<string>();
+            l = [];
             d[key] = l;
         }
         l.Add(path);

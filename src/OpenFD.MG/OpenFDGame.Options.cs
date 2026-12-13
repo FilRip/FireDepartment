@@ -1,10 +1,13 @@
 ﻿using System.Text.Json;
-using OpenFD.Game;
+
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
-using SN = System.Numerics;
+
 using OpenFD.Formats;
+using OpenFD.Game;
+
+using SN = System.Numerics;
 
 namespace OpenFD.MG;
 
@@ -26,12 +29,12 @@ public sealed partial class OpenFDGame
     private readonly int _msaaStart;
     /// <summary>Anticrénelage enregistré au démarrage du jeu (Settings.Antialiasing) : un autre choix attend le prochain lancement.</summary>
     private readonly int _aaAtStart;
-    private static readonly int[] AaValues = { 0, 2, 4, 8 };
-    private static readonly string[] TexQ = { "high", "med", "low" };
-    private static readonly string[] Nats = { "", "us", "fr", "gb", "gr", "ua", "lp" };
-    private static readonly string[] NatKeys = { "MissionNat", "USA", "France", "England", "Germany", "Ukraine", "SpecialUnit" };
+    private static readonly int[] AaValues = [0, 2, 4, 8];
+    private static readonly string[] TexQ = ["high", "med", "low"];
+    private static readonly string[] Nats = ["", "us", "fr", "gb", "gr", "ua", "lp"];
+    private static readonly string[] NatKeys = ["MissionNat", "USA", "France", "England", "Germany", "Ukraine", "SpecialUnit"];
     private static readonly Dictionary<string, string> LangNames = new(StringComparer.OrdinalIgnoreCase)
-        { ["FRA"] = "Français", ["ENG"] = "English", ["GER"] = "Deutsch", ["ITA"] = "Italiano", ["SPA"] = "Español", ["UKR"] = "Ukrainska", ["RUS"] = "Russkiy" };
+    { ["FRA"] = "Français", ["ENG"] = "English", ["GER"] = "Deutsch", ["ITA"] = "Italiano", ["SPA"] = "Español", ["UKR"] = "Ukrainska", ["RUS"] = "Russkiy" };
 
     /// <summary>
     /// Police du jeu : Data\Localize\Lang_XXX\Data\Fonte\font18.fnt pour la langue choisie s'il y en a une, sinon
@@ -66,7 +69,7 @@ public sealed partial class OpenFDGame
     private string? _appliedRes;
     private List<string> Resolutions()
     {
-        List<string> l = new List<string> { "" };
+        List<string> l = [""];
         try
         {
             l.AddRange(GraphicsAdapter.DefaultAdapter.SupportedDisplayModes.Where(m => m.Width >= 800 && m.Height >= 600)
@@ -273,10 +276,10 @@ public sealed partial class OpenFDGame
     }
 
     // ---- textes des menus : ceux du jeu (Data\Localize\Lang_XXX\Interface_XXX.loc), sinon le texte français donné ----
-    private readonly HashSet<string> _missingTexts = new();
+    private readonly HashSet<string> _missingTexts = [];
     /// <summary>Textes où languages\&lt;langue&gt;.ini passe avant le jeu (« Credits » : « Générique original », le
     /// générique du jeu d'origine, pas celui d'OpenFD).</summary>
-    private static readonly HashSet<string> OwnTextFirst = new(StringComparer.OrdinalIgnoreCase) { "Credits" };
+    private static readonly HashSet<string> OwnTextFirst = [with(StringComparer.OrdinalIgnoreCase), "Credits"];
     private string L(string key, string fallback)
     {
         _loc ??= Localization.Load(_files.DataDir);
@@ -319,37 +322,72 @@ public sealed partial class OpenFDGame
         ["InvertX"] = "Rotation : inverser l'axe horizontal",
         ["InvertY"] = "Rotation : inverser l'axe vertical",
         ["EdgeScroll"] = "Déplacer la caméra par la souris aux limites de l'écran",
-        ["Brightness"] = "Luminosité", ["HudScale"] = "Taille du HUD", ["Resolution"] = "Résolution de l'écran", ["Fullscreen"] = "Plein écran", ["Windowed"] = "Fenêtre",
-        ["Textures"] = "Qualité des textures", ["Shadows"] = "Ombres", ["Language"] = "Langue",
-        ["Antialiasing"] = "Anticrénelage", ["RestartNote"] = "Relancez le jeu pour appliquer les changements",
-        ["TabSound"] = "Sons", ["TabGraphics"] = "Graphiques", ["TabGame"] = "Jeu", ["TabGameplay"] = "Gameplay",
-        ["GpEnableDeath"] = "Activer la mort", ["GpOnlyOneOnLadder"] = "Seulement une unité simultanément sur les échelles",
-        ["GpReanimateFirefighter"] = "Autoriser la réanimation des pompiers", ["GpEnableHoses"] = "Activer la gestion des tuyaux",
-        ["CameraFollow"] = "Suivi caméra", ["Preview"] = "Caméra aperçu (touche P)", ["ShowMinimap"] = "Voir la mini-map (touche M)", ["RenderScale"] = "Résolution de rendu", ["ShowBattery"] = "Afficher la batterie", ["FireParticles"] = "Feu en particules", ["TreeWind"] = "Arbres dans la brise",
+        ["Brightness"] = "Luminosité",
+        ["HudScale"] = "Taille du HUD",
+        ["Resolution"] = "Résolution de l'écran",
+        ["Fullscreen"] = "Plein écran",
+        ["Windowed"] = "Fenêtre",
+        ["Textures"] = "Qualité des textures",
+        ["Shadows"] = "Ombres",
+        ["Language"] = "Langue",
+        ["Antialiasing"] = "Anticrénelage",
+        ["RestartNote"] = "Relancez le jeu pour appliquer les changements",
+        ["TabSound"] = "Sons",
+        ["TabGraphics"] = "Graphiques",
+        ["TabGame"] = "Jeu",
+        ["TabGameplay"] = "Gameplay",
+        ["GpEnableDeath"] = "Activer la mort",
+        ["GpOnlyOneOnLadder"] = "Seulement une unité simultanément sur les échelles",
+        ["GpReanimateFirefighter"] = "Autoriser la réanimation des pompiers",
+        ["GpEnableHoses"] = "Activer la gestion des tuyaux",
+        ["CameraFollow"] = "Suivi caméra",
+        ["Preview"] = "Caméra aperçu (touche P)",
+        ["ShowMinimap"] = "Voir la mini-map (touche M)",
+        ["RenderScale"] = "Résolution de rendu",
+        ["ShowBattery"] = "Afficher la batterie",
+        ["FireParticles"] = "Feu en particules",
+        ["TreeWind"] = "Arbres dans la brise",
         ["Nationality"] = "Nationalité des unités",
-        ["TabControls"] = "Commandes", ["TouchScreenOpt"] = "Utiliser l'écran tactile", ["GamepadOpt"] = "Utiliser la manette", ["ShowOrders"] = "Afficher les ordres en cours",
-        ["Yes"] = "Oui", ["No"] = "Non", ["High"] = "Haute", ["Medium"] = "Moyenne", ["Low"] = "Basse",
-        ["Auto"] = "Automatique (langue installée)", ["MissionNat"] = "Celle de la mission",
-        ["USA"] = "États-Unis", ["France"] = "France", ["England"] = "Angleterre", ["Germany"] = "Allemagne", ["Ukraine"] = "Ukraine",
+        ["TabControls"] = "Commandes",
+        ["TouchScreenOpt"] = "Utiliser l'écran tactile",
+        ["GamepadOpt"] = "Utiliser la manette",
+        ["ShowOrders"] = "Afficher les ordres en cours",
+        ["Yes"] = "Oui",
+        ["No"] = "Non",
+        ["High"] = "Haute",
+        ["Medium"] = "Moyenne",
+        ["Low"] = "Basse",
+        ["Auto"] = "Automatique (langue installée)",
+        ["MissionNat"] = "Celle de la mission",
+        ["USA"] = "États-Unis",
+        ["France"] = "France",
+        ["England"] = "Angleterre",
+        ["Germany"] = "Allemagne",
+        ["Ukraine"] = "Ukraine",
         ["SpecialUnit"] = "Special Unit",   // l'équipe pour rire cachée dans le jeu (« lp ») : même nom dans toutes les langues
-        ["NoSave"] = "Aucune sauvegarde", ["HelpLoad"] = "Haut / Bas · Entrée : charger · Suppr : effacer · Échap : retour",
-        ["HelpMain"] = "Haut / Bas · Entrée · Échap", ["HelpPause"] = "Haut / Bas · Entrée · Échap / Espace : reprendre",
+        ["NoSave"] = "Aucune sauvegarde",
+        ["HelpLoad"] = "Haut / Bas · Entrée : charger · Suppr : effacer · Échap : retour",
+        ["HelpMain"] = "Haut / Bas · Entrée · Échap",
+        ["HelpPause"] = "Haut / Bas · Entrée · Échap / Espace : reprendre",
         ["HelpOptions"] = "Tab : onglet · Haut / Bas · < > · Échap : retour",
         ["HelpEnd"] = "Entrée : rejouer · Échap : menu des missions",
         ["OtherMissions"] = "Autres missions",
         ["Credits"] = "Générique",
-        ["DiffEasy"] = "Facile", ["DiffNormal"] = "Normal", ["DiffHard"] = "Difficile", ["Difficulty"] = "Difficulté : {0}",
+        ["DiffEasy"] = "Facile",
+        ["DiffNormal"] = "Normal",
+        ["DiffHard"] = "Difficile",
+        ["Difficulty"] = "Difficulté : {0}",
         ["HelpMissions"] = "Haut / Bas ou souris : mission · < > : difficulté · Entrée ou clic : jouer · Échap : retour",
         ["OptionsNote"] = "Textures, langue des textes et nationalité : à la prochaine mission chargée.",
     };
     public const string DefaultLanguage = "FRA";
-    private readonly Dictionary<string, Dictionary<string, string>> _iniTexts = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Dictionary<string, string>> _iniTexts = [with(StringComparer.OrdinalIgnoreCase)];
 
     private Dictionary<string, string> IniTexts(string lang)
     {
         if (_iniTexts.TryGetValue(lang, out Dictionary<string, string>? d))
             return d;
-        d = new(StringComparer.OrdinalIgnoreCase);
+        d = [with(StringComparer.OrdinalIgnoreCase)];
         string dir = Path.Combine(AppDirs.Base, "languages");
         string? file = Directory.Exists(dir) ? Directory.EnumerateFiles(dir, "*.ini", CasePath.NoCase).FirstOrDefault(f => Path.GetFileNameWithoutExtension(f).Equals(lang, StringComparison.OrdinalIgnoreCase)) : null;
         bool editor = false;   // section [EDITOR] : textes de l'éditeur de missions, pas ceux du jeu
@@ -447,7 +485,7 @@ public sealed partial class OpenFDGame
     private void DrawAskButtons((float x, float y, float w, float h) yes, string yesLabel, (float x, float y, float w, float h) no, string noLabel)
     {
         float lh = _ui.LineHeight;
-        SN.Vector4 txt = new SN.Vector4(0.93f, 0.92f, 0.9f, 1);
+        SN.Vector4 txt = new(0.93f, 0.92f, 0.9f, 1);
         (float mx, float my) = Fb(PointerState().X, PointerState().Y);
         foreach (((float x, float y, float w, float h) b, string label, SN.Vector4 col, bool isNo) in new[] {
             (yes, yesLabel, new SN.Vector4(0.75f, 0.2f, 0.12f, 0.95f), false), (no, noLabel, new SN.Vector4(0.25f, 0.25f, 0.28f, 0.95f), true) })
@@ -491,7 +529,7 @@ public sealed partial class OpenFDGame
             return;
         (float x, float y, float w, float h, (float x, float y, float w, float h) yes, (float x, float y, float w, float h) no) = PauseAskLayout();
         float lh = _ui.LineHeight;
-        SN.Vector4 accent = new SN.Vector4(1f, 0.48f, 0.18f, 1), txt = new SN.Vector4(0.93f, 0.92f, 0.9f, 1), muted = new SN.Vector4(0.6f, 0.6f, 0.6f, 1);
+        SN.Vector4 accent = new(1f, 0.48f, 0.18f, 1), txt = new(0.93f, 0.92f, 0.9f, 1), muted = new(0.6f, 0.6f, 0.6f, 1);
         _ui.Rect(0, 0, _fbW, _fbH, new SN.Vector4(0, 0, 0, 0.55f));
         _ui.Rect(x, y, w, h, new SN.Vector4(0.09f, 0.09f, 0.11f, 0.97f));
         _ui.Frame(x, y, w, h, accent, MathF.Max(1, 2 * _scale));
@@ -678,8 +716,8 @@ public sealed partial class OpenFDGame
 
     private List<Row> Rows() => _screen switch { 0 => MainRows(), 3 => PauseRows(), _ => OptionRows() };
 
-    private List<Row> MainRows() => new()
-    {
+    private List<Row> MainRows() =>
+    [
         new(L("&Campaign", "Campagne"), null, true, _ => OpenGameFor(1)),
         new(O("OtherMissions"), null, true, _ => OpenGameFor(5)),
         new(L("&Multiplayer", "Multijoueur"), null, true, _ => OpenMultiplayer()),
@@ -693,7 +731,7 @@ public sealed partial class OpenFDGame
         }),
         new(L("&Credits", "Générique"), null, VideoPath("credits.bik") != null, _ => StartCredits()),
         new(L("&Exit", "Quitter"), null, true, _ => AskQuit()),
-    };
+    ];
 
     private List<Row> PauseRows()
     {
@@ -706,8 +744,8 @@ public sealed partial class OpenFDGame
         return rows;
     }
 
-    private List<Row> SoloPauseRows() => new()
-    {
+    private List<Row> SoloPauseRows() =>
+    [
         new(L("&ResumeGame", "Reprendre"), null, true, _ => ClosePause()),
         new(_savedNote ? L("&Save", "Sauver") + " - OK" : L("&Save", "Sauver"), null, !_ended && _replay == null, _ => { _savedNote = SaveGame() != null; }),
         new(L("&Load", "Charger"), null, true, _ => OpenLoadScreen(3)),
@@ -730,11 +768,11 @@ public sealed partial class OpenFDGame
             OpenMenu();
         })),
         new(L("&ExitGame", "Quitter le jeu"), null, true, _ => AskQuit()),
-    };
+    ];
 
     // partie en réseau : ni chargement ni recommencer ; « Abandonner » quitte la partie (le serveur ramène tout le monde au salon)
-    private List<Row> NetPauseRows() => new()
-    {
+    private List<Row> NetPauseRows() =>
+    [
         new(L("&ResumeGame", "Reprendre"), null, true, _ => ClosePause()),
         new(_savedNote ? L("&Save", "Sauver") + " - OK" : L("&Save", "Sauver"), null, !_ended && _replay == null, _ => { _savedNote = SaveGame() != null; }),
         new(L("&Options", "Options"), null, true, _ =>
@@ -749,7 +787,7 @@ public sealed partial class OpenFDGame
             LeaveNetwork();
             QuitGame();
         })),
-    };
+    ];
 
     private const int OptionTabCount = 5;
 
@@ -758,7 +796,7 @@ public sealed partial class OpenFDGame
 
 
     /// <summary>Noms des onglets des options, dans l'ordre de _optTab.</summary>
-    private string[] OptionTabNames() => new[] { O("TabSound"), O("TabGraphics"), O("TabGame"), O("TabGameplay"), O("TabControls") };
+    private string[] OptionTabNames() => [O("TabSound"), O("TabGraphics"), O("TabGame"), O("TabGameplay"), O("TabControls")];
 
     /// <summary>
     /// Lignes pour placer la liste : les options gardent la place de leur onglet le plus long (titre et onglets ne bougent
@@ -770,8 +808,7 @@ public sealed partial class OpenFDGame
 
     private List<Row> OptionRows(int tab)
     {
-        List<string> langs = new List<string> { "" };
-        langs.AddRange(Localization.Available(_files.DataDir));
+        List<string> langs = ["", .. Localization.Available(_files.DataDir)];
         string LangName(string c) => c == "" ? O("Auto") : LangNames.TryGetValue(c, out string? n) ? $"{n} ({c})" : c;
         T Cycle<T>(T[] arr, T cur, int d)
         {
@@ -786,7 +823,7 @@ public sealed partial class OpenFDGame
             _settings.Save();
         }
         string YN(bool b) => b ? O("Yes") : O("No");
-        string[] texNames = new[] { O("High"), O("Medium"), O("Low") };
+        string[] texNames = [O("High"), O("Medium"), O("Low")];
         string AaName(int n) => n <= 0 ? O("No") : $"{n}×";
         Row back = new(L("&Back", "Retour"), null, true, _ =>
         {
@@ -795,8 +832,8 @@ public sealed partial class OpenFDGame
         });
         List<Row> rows = tab switch
         {
-            0 => new()
-            {
+            0 =>
+            [
                 new(L("&VolumeMaster", "Volume général"), $"{_settings.Volume} %", true, d =>
                 {
                     _settings.Volume = Math.Clamp(_settings.Volume + 10 * d, 0, 100);
@@ -820,9 +857,9 @@ public sealed partial class OpenFDGame
                     _settings.VolumeMusic = Math.Clamp(_settings.VolumeMusic + 10 * d, 0, 100);
                     Changed();
                 }),
-            },
-            1 => new()
-            {
+            ],
+            1 =>
+            [
                 // Android : toujours l'écran entier (plein écran grisé) ; la résolution est celle de la scène 3D, agrandie
                 // à l'écran (OpenFDGame.SceneScale.cs)
                 AppPlatform.Mobile
@@ -883,10 +920,10 @@ public sealed partial class OpenFDGame
                     _settings.Antialiasing = Cycle(AaValues, _settings.Antialiasing, d);
                     _settings.Save();
                 }),
-            },
+            ],
             // réglages de la rubrique « Gameplay » du fichier d'options (les autres restent dans le fichier seulement)
-            3 => new()
-            {
+            3 =>
+            [
                 new(O("GpEnableDeath"), YN(Gp.EnableDeath), true, _ =>
                 {
                     Gp.EnableDeath = !Gp.EnableDeath;
@@ -913,10 +950,10 @@ public sealed partial class OpenFDGame
                     _settings.ShowOrders = !ShowOrdersNow;
                     _settings.Save();
                 }),
-            },
+            ],
             // « Commandes » : écran tactile (grisé, à « Non », s'il n'y en a pas), manette, rotation de la caméra, bords de l'écran
-            4 => new()
-            {
+            4 =>
+            [
                 // Android : toujours le tactile (grisé, à « Oui »)
                 new(O("TouchScreenOpt"), YN(TouchWanted), TouchAvailable && !AppPlatform.Mobile, _ =>
                 {
@@ -946,9 +983,9 @@ public sealed partial class OpenFDGame
                 }),
                 // clavier, souris, manette : la touche de chaque commande (OpenFDGame.KeysScreen.cs)
                 new(O("KeysButton"), null, true, _ => OpenKeysScreen()),
-            },
-            _ => new()
-            {
+            ],
+            _ =>
+            [
                 new(O("Preview"), YN(_settings.Preview), true, _ =>
                 {
                     _settings.Preview = !_settings.Preview;
@@ -975,7 +1012,7 @@ public sealed partial class OpenFDGame
                 }),
                 new(O("Language"), LangName(_settings.Language), true, d =>
                 {
-                    _settings.Language = Cycle(langs.ToArray(), _settings.Language, d);
+                    _settings.Language = Cycle([.. langs], _settings.Language, d);
                     Changed();
                 }),
                 new(O("Nationality"), O(NatKeys[Math.Max(0, Array.IndexOf(Nats, _settings.Nationality))]), true, d =>
@@ -983,7 +1020,7 @@ public sealed partial class OpenFDGame
                     _settings.Nationality = Cycle(Nats, _settings.Nationality, d);
                     Changed();
                 }),
-            },
+            ],
         };
         rows.Add(back);
         return rows;
@@ -1125,9 +1162,9 @@ public sealed partial class OpenFDGame
         else
             DrawMenuBack();
         (float lx, float ly, float lw, float lh) = ScreenLayout(LayoutRows(rows.Count));
-        SN.Vector4 accent = new SN.Vector4(1f, 0.48f, 0.18f, 1);
-        SN.Vector4 txt = new SN.Vector4(0.93f, 0.92f, 0.9f, 1);
-        SN.Vector4 muted = new SN.Vector4(0.5f, 0.5f, 0.5f, 1);
+        SN.Vector4 accent = new(1f, 0.48f, 0.18f, 1);
+        SN.Vector4 txt = new(0.93f, 0.92f, 0.9f, 1);
+        SN.Vector4 muted = new(0.5f, 0.5f, 0.5f, 1);
         string title = _screen == 0 ? "Open Fire Department" : _screen == 3 ? L("&GameInPause", "Jeu en pause") : L("&Options", "Options");
         float ts = _scale * 2f;
         if (_screen == 0 && OpenFdLogo() is { } logo)

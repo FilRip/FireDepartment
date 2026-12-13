@@ -21,7 +21,7 @@ internal sealed class BikVideo
     private const int SkipBlock = 0, ScaledBlock = 1, MotionBlock = 2, RunBlock = 3, ResidueBlock = 4, IntraBlock = 5,
         FillBlock = 6, InterBlock = 7, PatternBlock = 8, RawBlock = 9;
 
-    private static readonly int[] RleLens = { 4, 8, 12, 32 };
+    private static readonly int[] RleLens = [4, 8, 12, 32];
 
     private readonly int _version;
     private readonly bool _swapPlanes;
@@ -38,7 +38,7 @@ internal sealed class BikVideo
     private readonly Bundle[] _bundles = new Bundle[SrcCount];
     private readonly Tree[] _colHigh = new Tree[16];
     private int _colLastVal;
-    private readonly BikBits _gb = new BikBits();
+    private readonly BikBits _gb = new();
 
     // tampons d'un bloc
     private readonly int[] _dct = new int[64];
@@ -59,8 +59,8 @@ internal sealed class BikVideo
     private sealed class Bundle
     {
         public int Len;
-        public readonly Tree Tree = new Tree();
-        public int[] Data = Array.Empty<int>();
+        public readonly Tree Tree = new();
+        public int[] Data = [];
         public int CurDec;
         public int CurPtr;
         public bool DecDone;   // cur_dec = NULL de FFmpeg : plus rien à lire dans ce plan
@@ -86,7 +86,7 @@ internal sealed class BikVideo
             _planes[b][0] = new byte[_stride[0] * rows];
             _planes[b][1] = new byte[_stride[1] * rowsC];
             _planes[b][2] = new byte[_stride[2] * rowsC];
-            _planes[b][3] = HasAlpha ? new byte[_stride[3] * rows] : Array.Empty<byte>();
+            _planes[b][3] = HasAlpha ? new byte[_stride[3] * rows] : [];
         }
         int blocks = bw * bh;
         for (int i = 0; i < SrcCount; i++)

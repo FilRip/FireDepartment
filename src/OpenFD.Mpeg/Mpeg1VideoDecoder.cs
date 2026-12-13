@@ -40,7 +40,7 @@ public sealed class Mpeg1VideoDecoder
         Array.Copy(Mpeg1Tables.DefaultIntra, _intraQ, 64);
         Array.Fill(_interQ, (byte)16);
         // premier en-tête de séquence : taille et cadence
-        for (;;)
+        for (; ; )
         {
             int code = _br.NextStartCode();
             if (code < 0)
@@ -69,7 +69,7 @@ public sealed class Mpeg1VideoDecoder
     /// <summary>Image suivante dans l'ordre d'affichage, null en fin de flux.</summary>
     public Mpeg1Picture? Next()
     {
-        for (;;)
+        for (; ; )
         {
             int code = _br.NextStartCode();
             if (code == 0xB3)
@@ -171,7 +171,7 @@ public sealed class Mpeg1VideoDecoder
             _bwdShown = false;
             _cur = target;
         }
-        for (;;)
+        for (; ; )
         {
             int code = _br.NextStartCode();
             if (code >= 0x01 && code <= 0xAF)
@@ -204,10 +204,10 @@ public sealed class Mpeg1VideoDecoder
         int addr = row * _mbw - 1;
         bool first = true;
         int count = _mbw * _mbh;
-        for (;;)
+        for (; ; )
         {
             int inc = 0;
-            for (;;)
+            for (; ; )
             {
                 int v = Mpeg1Tables.MbAddressIncrement.Read(_br, out bool ok);
                 if (!ok)
@@ -399,7 +399,7 @@ public sealed class Mpeg1VideoDecoder
     /// <summary>Coefficients suivants d'un bloc, jusqu'à la fin de bloc ; quantification inverse.</summary>
     private bool Coefficients(int i, bool intra)
     {
-        for (;;)
+        for (; ; )
         {
             int v = Mpeg1Tables.Coeff.Read(_br, out bool ok);
             if (!ok)

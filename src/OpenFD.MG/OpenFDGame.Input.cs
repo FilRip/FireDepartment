@@ -1,8 +1,10 @@
-﻿using OpenFD.Fire;
-using OpenFD.Game;
-using Microsoft.Xna.Framework;
+﻿using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
+
+using OpenFD.Fire;
+using OpenFD.Game;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
@@ -184,7 +186,7 @@ public sealed partial class OpenFDGame
         // bouton du milieu tourne la vue (s'il ne sert pas à l'un d'eux) ; les autres commandes de la souris, plus bas
         InputBinding.MouseButton selB = MouseOf(GameCommand.Select), actB = MouseOf(GameCommand.Action);
         InputBinding.MouseButton rotB = selB == InputBinding.MouseButton.Middle || actB == InputBinding.MouseButton.Middle ? InputBinding.MouseButton.None : InputBinding.MouseButton.Middle;
-        List<GameCommand> mouseHits = inside ? MouseHits(m) : new List<GameCommand>();
+        List<GameCommand> mouseHits = inside ? MouseHits(m) : [];
         // boutons : appui / relâchement
         bool pressL = inside && MouseDown(m, selB) && !MouseDown(_mPrev, selB);
         bool pressR = inside && MouseDown(m, actB) && !MouseDown(_mPrev, actB);
@@ -364,7 +366,7 @@ public sealed partial class OpenFDGame
     }
 
     /// <summary>Commandes de débogage (Ctrl + D), affichées dans le panneau de droite (clés des textes, voir HudTexts).</summary>
-    private static readonly string[] DebugHelp = { "DebugSpeed", "DebugF1", "DebugF2", "DebugF3", "DebugF4", "DebugF5", "DebugF6", "DebugView" };
+    private static readonly string[] DebugHelp = ["DebugSpeed", "DebugF1", "DebugF2", "DebugF3", "DebugF4", "DebugF5", "DebugF6", "DebugView"];
 
     // F4 : le prochain clic gauche sur un feu l'éteint ; F5 : le prochain clic gauche y téléporte les unités choisies ;
     // F6 : le prochain clic gauche sur un civil le sauve
@@ -482,8 +484,8 @@ public sealed partial class OpenFDGame
             _mapCenter += new SN.Vector2(x, y) * (600 * _scale / _mapScale) * dt;
             return;
         }
-        SN.Vector3 back = new SN.Vector3(MathF.Cos(_yaw), MathF.Sin(_yaw), 0);
-        SN.Vector3 right = new SN.Vector3(-back.Y, back.X, 0);
+        SN.Vector3 back = new(MathF.Cos(_yaw), MathF.Sin(_yaw), 0);
+        SN.Vector3 right = new(-back.Y, back.X, 0);
         _target += (right * x - back * y) * (_dist * 0.8f) * dt;
     }
 
@@ -524,7 +526,7 @@ public sealed partial class OpenFDGame
         {
             StopFollow();   // bouton droit glissé : la vue change de place, le suivi caméra s'arrête
             SN.Vector3 fwd = SN.Vector3.Normalize(new SN.Vector3(MathF.Cos(_yaw), MathF.Sin(_yaw), 0));
-            SN.Vector3 right = new SN.Vector3(-fwd.Y, fwd.X, 0);
+            SN.Vector3 right = new(-fwd.Y, fwd.X, 0);
             float s = _dist * 0.0012f;
             _target += -right * dx * s - fwd * dy * s;   // bouton droit : souris à droite → la vue part à gauche
         }
@@ -639,7 +641,7 @@ public sealed partial class OpenFDGame
             return null;
         float Floor(float t)
         {
-            SN.Vector2 p = new SN.Vector2(o.X + d.X * t, o.Y + d.Y * t);
+            SN.Vector2 p = new(o.X + d.X * t, o.Y + d.Y * t);
             (int cx, int cy) = g.CellOf(new SN.Vector3(p, 0));
             if (!g.Inside(cx, cy))
                 return float.MinValue;
@@ -767,7 +769,7 @@ public sealed partial class OpenFDGame
                     return;
                 }
                 // un pompier qui porte un civil sur son dos refuse de monter à bord
-                List<Unit> carriers = walkers.Where(u => u.IsCarrying).ToList();
+                List<Unit> carriers = [.. walkers.Where(u => u.IsCarrying)];
                 if (carriers.Count > 0)
                     RefuseCarrying(carriers);
                 walkers.RemoveAll(u => u.IsCarrying);
@@ -1051,7 +1053,7 @@ public sealed partial class OpenFDGame
     {
         (float csx, float csy) = Fb(x, y);
         Civilian? civ = null;
-        SN.Vector2 mouse = new SN.Vector2(csx, csy);
+        SN.Vector2 mouse = new(csx, csy);
         float cd = Tol(30) * 1.4f;
         foreach (Civilian c in _session.Units.Civilians.Where(c => !c.Hidden && (c.State == CivilianState.Conscious || c.State == CivilianState.Unconscious)))
         {
@@ -1085,7 +1087,7 @@ public sealed partial class OpenFDGame
         (float csx, float csy) = Fb(x, y);
         float vd = Tol(48);
         uint? best = null;
-        List<OpenFD.Game.ExplosiveItem> cars = _session.Explosions.Items.Where(it => !it.Exploded && _session.Units.IsDrivableCar(it.Id)).ToList();
+        List<OpenFD.Game.ExplosiveItem> cars = [.. _session.Explosions.Items.Where(it => !it.Exploded && _session.Units.IsDrivableCar(it.Id))];
         foreach (OpenFD.Game.ExplosiveItem it in cars)
             if (Project(it.Position + new SN.Vector3(0, 0, 100)) is { } p && SN.Vector2.Distance(p, new(csx, csy)) is float d && d < vd)
             {
@@ -1120,7 +1122,7 @@ public sealed partial class OpenFDGame
         if (_session == null || !UnitManager.EnableHoses)
             return null;
         (float sx, float sy) = Fb(x, y);
-        SN.Vector2 m = new SN.Vector2(sx, sy);
+        SN.Vector2 m = new(sx, sy);
         float best = Tol(30);
         Hose? hit = null;
         foreach (Hose h in _session.Units.Hoses.Where(h => h.State == HoseState.Dropped))
@@ -1136,7 +1138,7 @@ public sealed partial class OpenFDGame
     private SupplyPoint? SupplyAt(double x, double y)
     {
         (float sx, float sy) = Fb(x, y);
-        SN.Vector2 m = new SN.Vector2(sx, sy);
+        SN.Vector2 m = new(sx, sy);
         float best = Tol(40);
         SupplyPoint? hit = null;
         foreach (SupplyPoint sp in _session.Units.Supplies)
@@ -1153,7 +1155,7 @@ public sealed partial class OpenFDGame
     private WaterReel? WaterReelAt(double x, double y)
     {
         (float sx, float sy) = Fb(x, y);
-        SN.Vector2 m = new SN.Vector2(sx, sy);
+        SN.Vector2 m = new(sx, sy);
         float best = Tol(40);
         WaterReel? hit = null;
         foreach (WaterReel r in _session.Units.WaterReels.Where(_session.Units.WaterReelActive))
@@ -1241,10 +1243,10 @@ public sealed partial class OpenFDGame
     private UsableObject? UsableAt(double x, double y)
     {
         (float sx, float sy) = Fb(x, y);
-        SN.Vector2 m = new SN.Vector2(sx, sy);
+        SN.Vector2 m = new(sx, sy);
         // objets sous la souris : près du pied de leur repère (pivot), ou souris sur l'emprise du modèle (le pivot peut être
         // à un bout de l'objet : générateur de Mriya) ; rang : 0 près du pivot, puis la taille de l'emprise
-        List<(UsableObject o, float rank)> hits = new List<(UsableObject o, float rank)>();
+        List<(UsableObject o, float rank)> hits = [];
         float tol = Tol(30);
         foreach (UsableObject o in _session.Units.Usables.Where(o => o.Enabled && UsableShown(o)))
         {
@@ -1277,7 +1279,7 @@ public sealed partial class OpenFDGame
     private GrapplePoint? GrappleAt(double x, double y)
     {
         (float sx, float sy) = Fb(x, y);
-        SN.Vector2 m = new SN.Vector2(sx, sy);
+        SN.Vector2 m = new(sx, sy);
         GrapplePoint? best = null;
         float bd = Tol(34);
         foreach (GrapplePoint gp in _session.Units.Grapples)
@@ -1301,7 +1303,7 @@ public sealed partial class OpenFDGame
     /// <summary>Objet à découper sous la souris : son icône de scie (à l'écran), ou une case de la grille qu'il couvre.</summary>
     private Opening? ExtricableAt(SN.Vector2 m, double x, double y)
     {
-        List<Opening> cut = _session.Units.Openings.Where(o => o.Extricate && o.State != OpeningState.Broken && ShownOpening(o)).ToList();
+        List<Opening> cut = [.. _session.Units.Openings.Where(o => o.Extricate && o.State != OpeningState.Broken && ShownOpening(o))];
         foreach (Opening o in cut)
             if (o.SawMark is { } sm && Project(sm) is { } q && SN.Vector2.Distance(q, m) < Tol(30))
                 return o;
@@ -1325,9 +1327,9 @@ public sealed partial class OpenFDGame
     private static bool InsideHull(List<SN.Vector2> pts, SN.Vector2 m)
     {
         // enveloppe (chaîne monotone), puis le point doit être du même côté de chaque bord
-        List<SN.Vector2> sorted = pts.OrderBy(p => p.X).ThenBy(p => p.Y).ToList();
+        List<SN.Vector2> sorted = [.. pts.OrderBy(p => p.X).ThenBy(p => p.Y)];
         static float Cross(SN.Vector2 o, SN.Vector2 a, SN.Vector2 b) => (a.X - o.X) * (b.Y - o.Y) - (a.Y - o.Y) * (b.X - o.X);
-        List<SN.Vector2> hull = new List<SN.Vector2>();
+        List<SN.Vector2> hull = [];
         foreach (SN.Vector2 p in sorted)
         {
             while (hull.Count >= 2 && Cross(hull[^2], hull[^1], p) <= 0)
@@ -1353,7 +1355,7 @@ public sealed partial class OpenFDGame
     private Opening? OpeningAt(double x, double y)
     {
         (float sx, float sy) = Fb(x, y);
-        SN.Vector2 m = new SN.Vector2(sx, sy);
+        SN.Vector2 m = new(sx, sy);
         Opening? best = null;
         float bd = Tol(26);
         // fenêtre d'étage déjà cassée : le camion échelle choisi peut encore y dresser son échelle
@@ -1375,7 +1377,7 @@ public sealed partial class OpenFDGame
         foreach (Opening o in _session.Units.Openings.Where(o => o.Lever != null && o.State != OpeningState.Broken))
         {
             SN.Vector2 lv = o.Lever!.Value;
-            SN.Vector3 lp = new SN.Vector3(lv, _session.Units.GroundZ(lv) + 10);
+            SN.Vector3 lp = new(lv, _session.Units.GroundZ(lv) + 10);
             if (Project(lp) is not { } c || Project(lp + new SN.Vector3(110, 0, 0)) is not { } e)
                 continue;
             float rr = MathF.Max(Tol(14), SN.Vector2.Distance(c, e));
@@ -1388,7 +1390,7 @@ public sealed partial class OpenFDGame
         if (best == null)
             foreach (Opening o in _session.Units.Openings.Where(o => o.Lever == null && o.OnGround && !o.IsWindow && o.State != OpeningState.Broken && Actionable(o) && o.BoxMax.X - o.BoxMin.X + o.BoxMax.Y - o.BoxMin.Y > 400))
             {
-                List<SN.Vector2> corners = new List<SN.Vector2>(8);
+                List<SN.Vector2> corners = [with(8)];
                 foreach (float cx in new[] { o.BoxMin.X, o.BoxMax.X })
                     foreach (float cy in new[] { o.BoxMin.Y, o.BoxMax.Y })
                         foreach (float cz in new[] { o.Center.Z - 100, o.Center.Z + 200 })
@@ -1419,7 +1421,7 @@ public sealed partial class OpenFDGame
     private HotPoint? FireAt(double x, double y)
     {
         (float sx, float sy) = Fb(x, y);
-        SN.Vector2 m = new SN.Vector2(sx, sy);
+        SN.Vector2 m = new(sx, sy);
         HotPoint? best = null;
         float bd = Tol(45);
         foreach (HotPoint h in _session.Fire.HotPoints.Where(h => h.IsBurning))
@@ -1452,9 +1454,9 @@ public sealed partial class OpenFDGame
     // ---- curseurs du jeu (Gfx\Textures\_cache\MouseCursors.dds, 8 par ligne ; cases de 32 × 32 dans le jeu, plus grandes
     // si la texture a été agrandie : la taille d'une case vient de la largeur de l'image) ----
     private enum Cur { Syringe = 7, Grapple = 12, Normal = 0, Unit = 1, Use = 2, Heal = 3, Axe = 4, Move = 5, Target = 8, Rescue = 3, Forbidden = 13, Enter = 14, Water = 15, Ladder = 11, HosePick = 10, Bulldozer = 20, Extricate = 16 }
-    private readonly Dictionary<Cur, MouseCursor> _cursors = new();
-    private readonly List<Texture2D> _cursorTex = new();
-    private readonly Dictionary<Cur, Texture2D> _cursorImg = new();
+    private readonly Dictionary<Cur, MouseCursor> _cursors = [];
+    private readonly List<Texture2D> _cursorTex = [];
+    private readonly Dictionary<Cur, Texture2D> _cursorImg = [];
     private Cur _cur = (Cur)(-1);
     private float _cursorScale;
 
@@ -1515,7 +1517,7 @@ public sealed partial class OpenFDGame
             Color[] px = CursorCell(im, (int)c, size);
             try
             {
-                Texture2D tex = new Texture2D(GraphicsDevice, size, size);
+                Texture2D tex = new(GraphicsDevice, size, size);
                 tex.SetData(px);
                 _cursorTex.Add(tex);
                 _cursorImg[c] = tex;   // aussi dessinés dans le cercle des actions du mode tactile (et sous Android, sans souris)
@@ -1574,7 +1576,7 @@ public sealed partial class OpenFDGame
     {
         List<Unit> walkers = _sel.Where(u => !u.IsVehicle).ToList();
         Cur want = Cur.Normal;
-        walkers = walkers.Where(u => !u.Unconscious).ToList();
+        walkers = [.. walkers.Where(u => !u.Unconscious)];
         if (_debugSave)
             want = CivilianAt(x, y) != null ? Cur.Rescue : Cur.Normal;   // débogage (F6) : viser le civil à sauver
         else if (_debugExtinguish)

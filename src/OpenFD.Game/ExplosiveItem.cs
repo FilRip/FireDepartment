@@ -1,6 +1,6 @@
 using System.Numerics;
+
 using OpenFD.Fire;
-using OpenFD.Formats;
 
 namespace OpenFD.Game;
 
@@ -17,11 +17,11 @@ public sealed class ExplosiveItem
     public float Life, MaxLife = 100, FireDamageCoef = 1;
     public float LpPower, LpRadius, HpPower, HpRadius, StaminaPower, StaminaRadius;
     public string? Sound;
-    public float[] Thresholds = Array.Empty<float>();   // [DAMAGE] DamageTresholdStep0…n (points de vie)
+    public float[] Thresholds = [];   // [DAMAGE] DamageTresholdStep0…n (points de vie)
     public bool Exploded;
     /// <summary>Faux : objet qui s'abîme au feu sans exploser (Mriya : le générateur, dont le script suit la vie).</summary>
     public bool CanExplode = true;
-    public readonly List<HotPoint> NearFires = new();
+    public readonly List<HotPoint> NearFires = [];
     /// <summary>
     /// Fonction du script appelée quand le feu l'a détruit (composant A024 : Stadium, les armoires électriques du paddock,
     /// « ElecOnDestruction1 » : le câble prend feu) ; DestroyRun : déjà appelée.

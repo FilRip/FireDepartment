@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 using System.Text;
+
 using OpenFD.Game;
 
 namespace OpenFD.MG;
@@ -13,7 +14,7 @@ namespace OpenFD.MG;
 internal sealed class ObjExport
 {
     private const float Scale = 0.01f;
-    private readonly List<(string name, SceneAssets.MeshAsset mesh, Matrix4x4 world)> _parts = new();
+    private readonly List<(string name, SceneAssets.MeshAsset mesh, Matrix4x4 world)> _parts = [];
 
     public int Count => _parts.Count;
 
@@ -30,15 +31,15 @@ internal sealed class ObjExport
         string texDir = baseName + "_textures";
         Directory.CreateDirectory(Path.Combine(dir, texDir));
         CultureInfo inv = CultureInfo.InvariantCulture;
-        StringBuilder obj = new StringBuilder();
-        StringBuilder mtl = new StringBuilder();
+        StringBuilder obj = new();
+        StringBuilder mtl = new();
         obj.AppendLine("# OpenFD : export d'un modèle de Fire Department 3 (mètres, Y vers le haut)");
         obj.AppendLine($"mtllib {baseName}.mtl");
-        Dictionary<string, string> materials = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        Dictionary<string, string?> pngs = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, string> materials = [with(StringComparer.OrdinalIgnoreCase)];
+        Dictionary<string, string?> pngs = [with(StringComparer.OrdinalIgnoreCase)];
         int written = 0;
         int vBase = 1;
-        HashSet<string> names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> names = [with(StringComparer.OrdinalIgnoreCase)];
         foreach ((string name, SceneAssets.MeshAsset asset, Matrix4x4 world) in _parts)
         {
             OpenFD.Formats.Mesh m = asset.Mesh;
@@ -147,7 +148,7 @@ internal sealed class ObjExport
 
     private static string Clean(string s)
     {
-        StringBuilder b = new StringBuilder();
+        StringBuilder b = new();
         foreach (char c in s)
             b.Append(char.IsLetterOrDigit(c) || c == '_' || c == '-' || c == '.' ? c : '_');
         return b.Length == 0 ? "piece" : b.ToString();

@@ -1,4 +1,5 @@
 using System.Numerics;
+
 using OpenFD.Formats;
 
 namespace OpenFD.Game;
@@ -54,7 +55,7 @@ public sealed partial class UnitManager
         for (int y = y0; y <= y1; y++)
             for (int x = x0; x <= x1; x++)
             {
-                Vector2 p = new Vector2((x + 0.5f) * Grid.CellSize, (y + 0.5f) * Grid.CellSize);
+                Vector2 p = new((x + 0.5f) * Grid.CellSize, (y + 0.5f) * Grid.CellSize);
                 int k = g.Index(x, y);
                 if (water[k] || MathF.Abs(g.GroundHeight[k] - z) > WaterTolerance || !InTriangle(p, a, b, c))
                     continue;

@@ -1,6 +1,5 @@
 using System.Numerics;
 using System.Text;
-using OpenFD.Formats;
 
 namespace OpenFD.ConvFD1;
 
@@ -27,7 +26,7 @@ public sealed partial class MissionConverter
     /// x min, x max, y min, y max), dans l'ordre où on les essaie (un foyer va au premier groupe qui le contient).
     /// </summary>
     private static readonly (int group, float x0, float x1, float y0, float y1)[] VillaGroups =
-    {
+    [
         // les vieux bidons au sud du garage
         (36, 5200, 6150, 5550, 6450),
         // la réserve de chlore (le cabanon près de la piscine), puis ses abords (« groupe de l'entrée »)
@@ -48,10 +47,10 @@ public sealed partial class MissionConverter
         (28, 10200, 15300, 5100, 9250),
         // la pelouse entre le garage, le tennis et la piscine (le vent y pousse le feu : FD1 « FeuPartout »)
         (35, 7500, 15300, 9250, 11000),
-    };
+    ];
 
     /// <summary>Groupes FD1 de la Villa qui attendent le script (Init_HPScenars) : ils ne brûlent pas avant.</summary>
-    private static readonly int[] VillaWaitingGroups = { 34, 35, 37, 38, 39, 31, 42, 40 };
+    private static readonly int[] VillaWaitingGroups = [34, 35, 37, 38, 39, 31, 42, 40];
 
     /// <summary>Intensité donnée aux foyers d'un groupe que le script allume.</summary>
     private const int VillaGroupStart = 20;
@@ -61,18 +60,18 @@ public sealed partial class MissionConverter
     private const int VillaDangerLost = 1000;
 
     /// <summary>Victimes de chaque acte de la Villa (FD1 : CheckScenario1, 3, 4).</summary>
-    private static readonly string[] VillaAct1Victims = { "Milliardaire", "Tennisman" };
-    private static readonly string[] VillaAct3Victims = { "Productrice", "Journaliste", "Cameraman" };
-    private static readonly string[] VillaAct4Victims = { "PopStar", "Jardinier" };
+    private static readonly string[] VillaAct1Victims = ["Milliardaire", "Tennisman"];
+    private static readonly string[] VillaAct3Victims = ["Productrice", "Journaliste", "Cameraman"];
+    private static readonly string[] VillaAct4Victims = ["PopStar", "Jardinier"];
 
     /// <summary>Voitures de collection de la Villa (la 1 : l'Excalibur, à conduire jusqu'à la route).</summary>
-    private static readonly string[] VillaCars = { "VoitureDeLuxe1", "VoitureDeLuxe2", "VoitureDeLuxe3", "VoitureDeLuxe4", "VoitureDeLuxe5" };
+    private static readonly string[] VillaCars = ["VoitureDeLuxe1", "VoitureDeLuxe2", "VoitureDeLuxe3", "VoitureDeLuxe4", "VoitureDeLuxe5"];
 
     /// <summary>Toits FD1 de la Villa enlevés par le script (nom de l'instance → nœuds « …_ROOF » du décor).</summary>
-    private readonly Dictionary<string, List<string>> _roofNodes = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, List<string>> _roofNodes = [with(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>Modèles convertis à l'avance pour les unités posées à part (nom FD1 de l'instance → modèle, maillages).</summary>
-    private readonly Dictionary<string, (string model, List<Fd3Mesh> meshes)> _unitModels = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (string model, List<Fd3Mesh> meshes)> _unitModels = [with(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>
     /// Surfaces FD1 sous le sol, montées juste au-dessus (sinon le sol du moteur les couvre), par mission : modèle, matériau,
@@ -198,13 +197,13 @@ public sealed partial class MissionConverter
 
     /// <summary>Lignes du script qui enlèvent (0) ou remettent (1) un toit FD1 de la Villa (nom de l'instance).</summary>
     private IEnumerable<string> RoofLines(string instance, int visible) =>
-        _roofNodes.TryGetValue(instance, out List<string>? nodes) ? nodes.Select(n => $"LEV_RoofVisibility(\"{n}\", {visible});") : Enumerable.Empty<string>();
+        _roofNodes.TryGetValue(instance, out List<string>? nodes) ? nodes.Select(n => $"LEV_RoofVisibility(\"{n}\", {visible});") : [];
 
     /// <summary>Script de la Villa (fonctions, départ, boucle).</summary>
     private (string functions, string start, string main) VillaScript(Fd1Level fd1)
     {
         string T(string key) => _hasTexts ? TextKey(key) : key;
-        StringBuilder f = new StringBuilder();
+        StringBuilder f = new();
         void L(string line) => f.Append(line).Append("\r\n");
         void Msg(string indent, string key) => L($"{indent}PNL_AddMessage(\"\", \"{T(key)}\", 0.0, 0.0);");
         void Cin(string indent, string name)
@@ -218,20 +217,20 @@ public sealed partial class MissionConverter
                 L(indent + line);
         }
         // groupes : tous les foyers (G_n) et ceux qui prennent quand le script allume le groupe (A_n : pas l'herbe)
-        Dictionary<int, List<string>> all = new Dictionary<int, List<string>>();
-        Dictionary<int, List<string>> ignite = new Dictionary<int, List<string>>();
+        Dictionary<int, List<string>> all = [];
+        Dictionary<int, List<string>> ignite = [];
         for (int i = 0; i < fd1.Fires.Count; i++)
         {
             int g = VillaGroupOf(fd1.Fires[i].at * WorldToCm);
             if (g == 0)
                 continue;
             if (!all.TryGetValue(g, out List<string>? list))
-                all[g] = list = new List<string>();
+                all[g] = list = [];
             list.Add($"foyer_{i + 1}");
             if (!Ignites(fd1.Fires[i].type))
                 continue;
             if (!ignite.TryGetValue(g, out List<string>? il))
-                ignite[g] = il = new List<string>();
+                ignite[g] = il = [];
             il.Add($"foyer_{i + 1}");
         }
         Report.Add($"script : groupes de foyers {string.Join(", ", all.OrderBy(g => g.Key).Select(g => $"{g.Key} ({g.Value.Count}, {(ignite.TryGetValue(g.Key, out List<string>? il) ? il.Count : 0)} qui prennent)"))}");

@@ -1,5 +1,4 @@
 using System.Numerics;
-using System.Text.RegularExpressions;
 
 namespace OpenFD.MG;
 
@@ -12,14 +11,17 @@ public sealed class Audio : IDisposable
 {
     private readonly SoundDb _db;
     public SoundDb Db => _db;
-    private readonly Dictionary<string, Microsoft.Xna.Framework.Audio.SoundEffect?> _cache = new(StringComparer.OrdinalIgnoreCase);
-    private sealed class Loop { public required Microsoft.Xna.Framework.Audio.SoundEffectInstance Inst;
+    private readonly Dictionary<string, Microsoft.Xna.Framework.Audio.SoundEffect?> _cache = [with(StringComparer.OrdinalIgnoreCase)];
+    private sealed class Loop
+    {
+        public required Microsoft.Xna.Framework.Audio.SoundEffectInstance Inst;
         public required string File;
-        public float Gain, Target; }
-    private readonly Dictionary<object, Loop> _loops = new();
-    private readonly HashSet<object> _touched = new();
-    private readonly List<Microsoft.Xna.Framework.Audio.SoundEffectInstance> _oneShots = new();
-    private readonly List<(float at, string label, System.Numerics.Vector3? pos, float vol)> _delayed = new();
+        public float Gain, Target;
+    }
+    private readonly Dictionary<object, Loop> _loops = [];
+    private readonly HashSet<object> _touched = [];
+    private readonly List<Microsoft.Xna.Framework.Audio.SoundEffectInstance> _oneShots = [];
+    private readonly List<(float at, string label, System.Numerics.Vector3? pos, float vol)> _delayed = [];
     private readonly Random _rng = new();
     private float _clock;
     public System.Numerics.Vector3 Listener;
@@ -31,7 +33,7 @@ public sealed class Audio : IDisposable
     private float GroupVolume(SoundDb.Entry e) => e.Group switch { "voice" => VoiceVolume, "music" => MusicVolume, _ => EffectsVolume };
     public bool Enabled { get; private set; }
     /// <summary>Sons enregistrés trop bas dans le jeu (on ne les entend pas sous la vidéo) : remontés à NormalizePeak au chargement.</summary>
-    private static readonly HashSet<string> Louder = new(StringComparer.OrdinalIgnoreCase) { "UI_BRIEFING_TEXT_DISPLAY" };
+    private static readonly HashSet<string> Louder = [with(StringComparer.OrdinalIgnoreCase), "UI_BRIEFING_TEXT_DISPLAY"];
     private const float NormalizePeak = 0.7f;
     /// <summary>
     /// Sons joués en même temps, au plus : MonoGame en permet 32 sur Android (256 ailleurs) et refuse les suivants par
@@ -176,7 +178,7 @@ public sealed class Audio : IDisposable
     /// <summary>Une étiquette au hasard parmi celles qui existent (« VOCAL_SELECTION1 » … « VOCAL_SELECTION6 »).</summary>
     public void PlayAny(IEnumerable<string> labels, System.Numerics.Vector3? pos = null)
     {
-        List<string> ok = labels.Where(l => _db.TryGet(l, out _)).ToList();
+        List<string> ok = [.. labels.Where(l => _db.TryGet(l, out _))];
         if (ok.Count > 0)
             Play(ok[_rng.Next(ok.Count)], pos);
     }

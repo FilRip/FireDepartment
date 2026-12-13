@@ -1,9 +1,12 @@
 using System.Text;
 using System.Text.Json;
+
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
+
 using OpenFD.Game;
 using OpenFD.Multiplayer;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
@@ -13,6 +16,8 @@ namespace OpenFD.MG;
 // au même pas de simulation partout (le serveur donne ce pas). Chaque joueur garde sa caméra et sa sélection.
 public sealed partial class OpenFDGame
 {
+    private const String strBack = "&Back";
+
     private NetSession? _net;
     private bool _netGame;                       // une partie en réseau est en cours (briefing compris)
     private string? _netNote;                    // message affiché dans les écrans multijoueur
@@ -32,7 +37,7 @@ public sealed partial class OpenFDGame
     private int _netLastProgress;
 
     /// <summary>Serveurs de la liste Internet qui ont répondu sur le port UDP du jeu (voir ServerDirectory).</summary>
-    private readonly List<ServerInfo> _serverList = new();
+    private readonly List<ServerInfo> _serverList = [];
     private Task<(List<ServerInfo> servers, string? error)>? _serverTask;   // liste en cours de lecture
     private bool _serverListFailed;                                           // la page de la liste n'a pas pu être lue
     private bool _serverRegistered;                                           // ce serveur s'est inscrit sur la liste (une fois)
@@ -64,7 +69,7 @@ public sealed partial class OpenFDGame
 
     private void ApplyNet(NetCommand c)
     {
-        JournalEntry e = new JournalEntry { Step = _session.Steps, Op = c.Op, A = c.A, B = c.B, X = c.X, Y = c.Y, S = c.S };
+        JournalEntry e = new() { Step = _session.Steps, Op = c.Op, A = c.A, B = c.B, X = c.X, Y = c.Y, S = c.S };
         _journal.Add(e);
         // les réponses vocales (« impossible d'y accéder »…) seulement pour le joueur qui a donné l'ordre
         _session.Units.PlayerCommand = c.Player == _net!.MyId;
@@ -223,16 +228,16 @@ public sealed partial class OpenFDGame
                 _screen = 8;
                 break;
             case NetEventKind.PlayerJoined:
-            {
-                // texte du jeu : « @@PLAYER_NAME a rejoint la partie » (le nom du joueur à la place de @@PLAYER_NAME)
-                string joined = L("&PlayerJoin", "@@PLAYER_NAME a rejoint la partie");
-                if (joined.Contains("@@PLAYER_NAME", StringComparison.OrdinalIgnoreCase))
-                    _netNote = joined.Replace("@@PLAYER_NAME", e.Text, StringComparison.OrdinalIgnoreCase);
-                else if (joined.Contains("%s"))
-                    _netNote = joined.Replace("%s", e.Text);
-                else
-                    _netNote = e.Text + " " + joined;
-            }
+                {
+                    // texte du jeu : « @@PLAYER_NAME a rejoint la partie » (le nom du joueur à la place de @@PLAYER_NAME)
+                    string joined = L("&PlayerJoin", "@@PLAYER_NAME a rejoint la partie");
+                    if (joined.Contains("@@PLAYER_NAME", StringComparison.OrdinalIgnoreCase))
+                        _netNote = joined.Replace("@@PLAYER_NAME", e.Text, StringComparison.OrdinalIgnoreCase);
+                    else if (joined.Contains("%s"))
+                        _netNote = joined.Replace("%s", e.Text);
+                    else
+                        _netNote = e.Text + " " + joined;
+                }
                 break;
             case NetEventKind.PlayerLeft:
                 _netNote = e.Text;
@@ -274,22 +279,22 @@ public sealed partial class OpenFDGame
                 _netNote = "Le serveur a terminé la partie";
                 break;
             case NetEventKind.Lost:
-            {
-                string why = e.Text.StartsWith('&') ? L(e.Text, e.Text.TrimStart('&')) : e.Text;
-                if (_netGame)
-                    EndNetGame();
-                _briefWaiting = false;
-                if (_briefing != null)
                 {
-                    _briefing.Dispose();
-                    _briefing = null;
+                    string why = e.Text.StartsWith('&') ? L(e.Text, e.Text.TrimStart('&')) : e.Text;
+                    if (_netGame)
+                        EndNetGame();
+                    _briefWaiting = false;
+                    if (_briefing != null)
+                    {
+                        _briefing.Dispose();
+                        _briefing = null;
+                    }
+                    _briefQueue.Clear();
+                    OpenMenu();
+                    _screen = 6;
+                    _netNote = why;
+                    break;
                 }
-                _briefQueue.Clear();
-                OpenMenu();
-                _screen = 6;
-                _netNote = why;
-                break;
-            }
         }
     }
 
@@ -315,7 +320,7 @@ public sealed partial class OpenFDGame
         NetSession n = _net!;
         ApplyNetSettings();
         _netGame = true;
-        _journal = new();
+        _journal = [];
         _lastHashStep = -1;
         _netLastProgress = 0;
         _menu = false;
@@ -340,12 +345,15 @@ public sealed partial class OpenFDGame
     {
         NetSession n = _net!;
         ApplyNetSettings();
-        List<NetCommand> all = n.ResyncCommands.ToList();
-        SavedGame g = new SavedGame
+        List<NetCommand> all = [.. n.ResyncCommands];
+        SavedGame g = new()
         {
-            Mission = n.Mission, Difficulty = n.Difficulty, Nationality = n.Nationality, Steps = step,
-            Journal = all.Where(c => c.Step <= step).Select(c => new JournalEntry { Step = c.Step, Op = c.Op, A = c.A, B = c.B, X = c.X, Y = c.Y, S = c.S }).ToList(),
-            Camera = new[] { _target.X, _target.Y, _target.Z, _yaw, _pitch, _dist },
+            Mission = n.Mission,
+            Difficulty = n.Difficulty,
+            Nationality = n.Nationality,
+            Steps = step,
+            Journal = [.. all.Where(c => c.Step <= step).Select(c => new JournalEntry { Step = c.Step, Op = c.Op, A = c.A, B = c.B, X = c.X, Y = c.Y, S = c.S })],
+            Camera = [_target.X, _target.Y, _target.Z, _yaw, _pitch, _dist],
             Night = n.Night,
         };
         bool menu = _menu;
@@ -464,9 +472,9 @@ public sealed partial class OpenFDGame
     {
         EnsureCampaign();
         EnsureMissionList();
-        List<string> list = _campaign.Select(p => p.Dir).ToList();
+        List<string> list = [.. _campaign.Select(p => p.Dir)];
         list.AddRange(_allMissions.Where(m => m.Playable).Select(m => m.Dir));
-        return list.Where(d => _files.List("Gfx\\Mission\\" + d + "\\").Any()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        return [.. list.Where(d => _files.List("Gfx\\Mission\\" + d + "\\").Any()).Distinct(StringComparer.OrdinalIgnoreCase)];
     }
 
     private void HostServer()
@@ -785,10 +793,10 @@ public sealed partial class OpenFDGame
         (float lx, float ly, float lw, float lh) = ServerListRect();
         _ui.Rect(lx, ly, lw, lh, new SN.Vector4(0.06f, 0.06f, 0.08f, 0.88f));
         float rowH = _ui.LineHeight + 12 * _scale;
-        SN.Vector4 head = new SN.Vector4(0.6f, 0.6f, 0.62f, 1), txt = new SN.Vector4(0.93f, 0.92f, 0.9f, 1);
+        SN.Vector4 head = new(0.6f, 0.6f, 0.62f, 1), txt = new(0.93f, 0.92f, 0.9f, 1);
         // colonnes : partie, mission, état (salon ouvert ou partie en cours), joueurs, ping
-        float[] cols = { 0, 0.36f, 0.62f, 0.8f, 0.9f };
-        string[] heads = { L("&GameDesc", "Partie"), L("&MissionName", "Mission"), L("&ServerState", "État"), L("&NumPlayers", "Joueurs"), L("&Ping", "Ping") };
+        float[] cols = [0, 0.36f, 0.62f, 0.8f, 0.9f];
+        string[] heads = [L("&GameDesc", "Partie"), L("&MissionName", "Mission"), L("&ServerState", "État"), L("&NumPlayers", "Joueurs"), L("&Ping", "Ping")];
         for (int c = 0; c < 5; c++)
             _ui.Text(lx + 14 * _scale + cols[c] * lw, ly + 6 * _scale, heads[c], head);
         _ui.Rect(lx, ly + rowH, lw, MathF.Max(1, _scale), new SN.Vector4(1, 1, 1, 0.15f));
@@ -809,7 +817,7 @@ public sealed partial class OpenFDGame
                 _ui.Rect(lx, y, lw, rowH, new SN.Vector4(0.85f, 0.35f, 0.1f, 0.5f));
             ServerInfo s = _serverList[i];
             string state = s.Playing ? L("&ServerPlaying", "Partie en cours") : L("&ServerLobby", "Salon ouvert");
-            string[] cells = { s.Name + "  (" + s.Address + ")" + (s.Lan ? "  (LAN)" : ""), MissionTitle(s.Mission), state, s.Players.ToString(), s.Ping + " ms" };
+            string[] cells = [s.Name + "  (" + s.Address + ")" + (s.Lan ? "  (LAN)" : ""), MissionTitle(s.Mission), state, s.Players.ToString(), s.Ping + " ms"];
             // état : vert salon ouvert, orange partie en cours
             SN.Vector4 stateCol = s.Playing ? new SN.Vector4(1f, 0.6f, 0.25f, 1) : new SN.Vector4(0.45f, 0.9f, 0.45f, 1);
             for (int c = 0; c < 5; c++)
@@ -822,7 +830,7 @@ public sealed partial class OpenFDGame
             _ui.Text(lx + (lw - _ui.Measure(err)) / 2, ly + lh - _ui.LineHeight - 8 * _scale, err, new SN.Vector4(1f, 0.35f, 0.3f, 1));
         }
         float bw = 210 * _scale;
-        Button(BottomLeft(bw), L("&Back", "Retour"));
+        Button(BottomLeft(bw), L(strBack, "Retour"));
         Button(BottomRight(2, bw), L("&JoinIP", "Rejoindre IP"));
         Button(BottomRight(1, bw), L("&Join", "Rejoindre"), _serverIndex >= 0 && _serverIndex < _serverList.Count && !_serverList[_serverIndex].Playing);
         Button(BottomRight(0, bw), L("&Create", "Créer"), true, true);
@@ -835,7 +843,7 @@ public sealed partial class OpenFDGame
             _ui.Frame(dx, dy, dw, dh, new SN.Vector4(1f, 0.48f, 0.18f, 1), MathF.Max(1, 2 * _scale));
             _ui.Text(dx + 20 * _scale, dy + 18 * _scale, L("&IPAddress", "Adresse IP :") + $"  (port UDP {NetProtocol.Port})", txt);
             TextField((dx + 20 * _scale, dy + 60 * _scale, dw - 40 * _scale, BtnH), _ipText, _textFocus == 2);
-            Button((dx + 20 * _scale, dy + dh - 20 * _scale - BtnH, 180 * _scale, BtnH), L("&Back", "Retour"));
+            Button((dx + 20 * _scale, dy + dh - 20 * _scale - BtnH, 180 * _scale, BtnH), L(strBack, "Retour"));
             Button((dx + dw - 20 * _scale - 180 * _scale, dy + dh - 20 * _scale - BtnH, 180 * _scale, BtnH), L("&Join", "Rejoindre"), _ipText.Trim().Length > 0 && _net == null, true);
         }
         // manette : Start pour changer le pseudo, et le clavier visuel quand il est ouvert
@@ -971,7 +979,7 @@ public sealed partial class OpenFDGame
             if (System.Net.IPAddress.TryParse(_wanIp, out _))
                 RegisterServer(_wanIp);
         }
-        SN.Vector4 accent = new SN.Vector4(1f, 0.48f, 0.18f, 1), txt = new SN.Vector4(0.93f, 0.92f, 0.9f, 1), muted = new SN.Vector4(0.62f, 0.62f, 0.64f, 1);
+        SN.Vector4 accent = new(1f, 0.48f, 0.18f, 1), txt = new(0.93f, 0.92f, 0.9f, 1), muted = new(0.62f, 0.62f, 0.64f, 1);
         float ts = _scale * 1.5f;
         _ui.Text(NetMargin, NetMargin, n.MyName, accent, ts);
         _ui.Text(NetMargin, NetMargin + _font.LineHeight * ts + 4 * _scale, $"Serveur · port UDP {NetProtocol.Port}", muted);
@@ -1005,7 +1013,7 @@ public sealed partial class OpenFDGame
             _ui.Rect(bx, by, bwid, bh, i == _menuDiff ? new SN.Vector4(0.85f, 0.35f, 0.1f, 0.95f) : new SN.Vector4(0.1f, 0.1f, 0.12f, 0.9f));
             _ui.Text(bx + (bwid - _ui.Measure(DiffNames[i])) / 2, by + (bh - _ui.LineHeight) / 2, DiffNames[i], txt);
         }
-        string[] dayNight = { O("NightNormal"), O("NightDark") };
+        string[] dayNight = [O("NightNormal"), O("NightDark")];
         for (int i = 0; i < 2; i++)
         {
             (float bx, float by, float bwid, float bh) = NetNightRect(i);
@@ -1035,7 +1043,7 @@ public sealed partial class OpenFDGame
             _ui.Rect(th.x, th.y, th.w, th.h, _netScrollDrag ? new SN.Vector4(1f, 0.55f, 0.25f, 1) : new SN.Vector4(0.85f, 0.35f, 0.1f, 0.9f));
         }
         float bw = 230 * _scale;
-        Button(BottomLeft(bw), L("&Back", "Retour"));
+        Button(BottomLeft(bw), L(strBack, "Retour"));
         bool canStart = n.AllReady && !string.IsNullOrEmpty(n.Mission);
         Button(BottomRight(0, bw), L("&StartMission", "Lancer Mission"), canStart, true);
         if (!canStart && n.Players.Count > 0)
@@ -1080,7 +1088,7 @@ public sealed partial class OpenFDGame
             _ui.End();
             return;
         }
-        SN.Vector4 accent = new SN.Vector4(1f, 0.48f, 0.18f, 1), txt = new SN.Vector4(0.93f, 0.92f, 0.9f, 1), muted = new SN.Vector4(0.62f, 0.62f, 0.64f, 1);
+        SN.Vector4 accent = new(1f, 0.48f, 0.18f, 1), txt = new(0.93f, 0.92f, 0.9f, 1), muted = new(0.62f, 0.62f, 0.64f, 1);
         float ts = _scale * 1.5f;
         _ui.Text(_fbW - NetMargin - _font.Measure(n.MyName) * ts, NetMargin, n.MyName, accent, ts);
         // au centre : le serveur, la mission choisie
@@ -1106,7 +1114,7 @@ public sealed partial class OpenFDGame
             cy += box + 10 * _scale;
         }
         float bw = 230 * _scale;
-        Button(BottomLeft(bw), L("&Back", "Retour"));
+        Button(BottomLeft(bw), L(strBack, "Retour"));
         (float rx, float ry, float rw, float rh) = BottomRight(0, bw);
         Button((rx, ry, rw, rh), "   " + L("&Ready", "Prêt"), true, _myReady);
         CheckBox(rx + 14 * _scale, ry + (rh - box) / 2, box, _myReady);
@@ -1165,7 +1173,7 @@ public sealed partial class OpenFDGame
     private bool _netTestStarted, _netTestDone;
     private double _netTestWait, _netTestLinger;
     private static readonly int NetTestStop = int.TryParse(Environment.GetEnvironmentVariable("FD3_NET_FIN"), out int stop) ? stop : int.MaxValue;
-    private readonly HashSet<string> _netTestOrders = new();
+    private readonly HashSet<string> _netTestOrders = [];
     private void NetTestHooks()
     {
         if (_frame < 4 || _netTestDone)
@@ -1210,7 +1218,7 @@ public sealed partial class OpenFDGame
         if (!_netGame || _session == null || _net.State != NetState.Playing)
             return;
         int step = _session.Steps;
-        List<Unit> men = _session.Units.Active.Where(u => !u.IsVehicle && !u.Unconscious).OrderBy(u => u.Id).ToList();
+        List<Unit> men = [.. _session.Units.Active.Where(u => !u.IsVehicle && !u.Unconscious).OrderBy(u => u.Id)];
         void Once(string key, Action a)
         {
             if (_netTestOrders.Add(key))

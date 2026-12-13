@@ -7,12 +7,12 @@ namespace OpenFD.ConvFD1;
 public sealed class Fd1SubMesh
 {
     public string Name = "";
-    public float[] Positions = Array.Empty<float>();
-    public uint[] Indices = Array.Empty<uint>();
+    public float[] Positions = [];
+    public uint[] Indices = [];
     public float[]? Uv;
     public float[]? Normals;
-    public List<Fd1Material> Materials = new();
-    public ushort[] FaceMaterial = Array.Empty<ushort>();
+    public List<Fd1Material> Materials = [];
+    public ushort[] FaceMaterial = [];
 
     public int VertexCount => Positions.Length / 3;
 }

@@ -1,21 +1,17 @@
-using System.Globalization;
-
 namespace OpenFD.Script;
 
-public sealed class Interpreter
+public sealed class Interpreter(IScriptHost host)
 {
-    private readonly Dictionary<string, Function> _functions = new(StringComparer.OrdinalIgnoreCase);
-    public IScriptHost Host { get; }
-    public Dictionary<string, Value> Globals { get; } = new(StringComparer.OrdinalIgnoreCase);
-    public Dictionary<string, int> UnknownCalls { get; } = new(StringComparer.OrdinalIgnoreCase);
-    public List<string> Log { get; } = new();
+    private readonly Dictionary<string, Function> _functions = [with(StringComparer.OrdinalIgnoreCase)];
+    public IScriptHost Host { get; } = host;
+    public Dictionary<string, Value> Globals { get; } = [with(StringComparer.OrdinalIgnoreCase)];
+    public Dictionary<string, int> UnknownCalls { get; } = [with(StringComparer.OrdinalIgnoreCase)];
+    public List<string> Log { get; } = [];
     public int StepBudget = 2_000_000;
 
     private readonly PriorityQueue<(string fn, Value[] args), (double t, long seq)> _queue = new();
     private long _seq;
     private int _steps;
-
-    public Interpreter(IScriptHost host) => Host = host;
 
     public IReadOnlyCollection<string> FunctionNames => _functions.Keys;
     public bool HasFunction(string name) => _functions.ContainsKey(name);
@@ -78,9 +74,9 @@ public sealed class Interpreter
     // ---------- exécution ----------
     private sealed class Frame
     {
-        public readonly Dictionary<string, (string type, Value v)> Vars = new(StringComparer.OrdinalIgnoreCase);
+        public readonly Dictionary<string, (string type, Value v)> Vars = [with(StringComparer.OrdinalIgnoreCase)];
     }
-    private sealed class ReturnSignal(Value v) : Exception { public Value V { get; } = v; }
+    public sealed class ReturnSignalException(Value v) : Exception { public Value V { get; } = v; }
 
     private Value Invoke(string name, Value[] args, int depth)
     {
@@ -88,7 +84,7 @@ public sealed class Interpreter
             throw new ScriptAbort("récursion trop profonde");
         if (!_functions.TryGetValue(name, out Function? f))
             throw new ScriptError($"fonction de script inconnue « {name} »");
-        Frame fr = new Frame();
+        Frame fr = new();
         for (int i = 0; i < f.Params.Count; i++)
         {
             (string? ty, string? pn) = f.Params[i];
@@ -100,7 +96,7 @@ public sealed class Interpreter
         {
             Exec(f.Body, fr, depth);
         }
-        catch (ReturnSignal r)
+        catch (ReturnSignalException r)
         {
             return Value.Convert(f.ReturnType, r.V);
         }
@@ -136,7 +132,7 @@ public sealed class Interpreter
         {
             Log.Add($"[{Host.GameTime:0.0}] {_current} : {e.Message}");
         }
-        catch (Exception e) when (e is not ReturnSignal)
+        catch (Exception e) when (e is not ReturnSignalException)
         {
             Log.Add($"[{Host.GameTime:0.0}] {_current} : erreur interne ({e.GetType().Name} : {e.Message})");
         }
@@ -182,7 +178,7 @@ public sealed class Interpreter
                     Tick();
                 }
                 break;
-            case Return r: throw new ReturnSignal(r.Value == null ? Value.Zero : Eval(r.Value, fr, depth));
+            case Return r: throw new ReturnSignalException(r.Value == null ? Value.Zero : Eval(r.Value, fr, depth));
             case Empty: break;
         }
     }
@@ -199,25 +195,25 @@ public sealed class Interpreter
                 throw new ScriptError($"ligne {v.Line} : variable inconnue « {v.Name} »");
             case Cast c: return Value.Convert(c.Type, Eval(c.E, fr, depth));
             case Unary u:
-            {
-                Value x = Eval(u.E, fr, depth);
-                return u.Op switch
                 {
-                    "-" => x.Kind == VKind.Int ? Value.I(-x.AsInt) : Value.F(-x.AsNum),
-                    "!" => Value.I(x.Truthy ? 0 : 1),
-                    _ => x,
-                };
-            }
+                    Value x = Eval(u.E, fr, depth);
+                    return u.Op switch
+                    {
+                        "-" => x.Kind == VKind.Int ? Value.I(-x.AsInt) : Value.F(-x.AsNum),
+                        "!" => Value.I(x.Truthy ? 0 : 1),
+                        _ => x,
+                    };
+                }
             case Assign a:
-            {
-                if (!fr.Vars.TryGetValue(a.Name, out (string type, Value v) cur))
-                    throw new ScriptError($"ligne {a.Line} : variable inconnue « {a.Name} »");
-                Value rhs = Eval(a.Value, fr, depth);
-                Value nv = a.Op == "=" ? rhs : Arith(a.Op[..1], cur.v, rhs);
-                nv = Value.Convert(cur.type, nv);
-                fr.Vars[a.Name] = (cur.type, nv);
-                return nv;
-            }
+                {
+                    if (!fr.Vars.TryGetValue(a.Name, out (string type, Value v) cur))
+                        throw new ScriptError($"ligne {a.Line} : variable inconnue « {a.Name} »");
+                    Value rhs = Eval(a.Value, fr, depth);
+                    Value nv = a.Op == "=" ? rhs : Arith(a.Op[..1], cur.v, rhs);
+                    nv = Value.Convert(cur.type, nv);
+                    fr.Vars[a.Name] = (cur.type, nv);
+                    return nv;
+                }
             case Binary b:
                 if (b.Op == "&&")
                     return Value.I(Eval(b.L, fr, depth).Truthy && Eval(b.R, fr, depth).Truthy ? 1 : 0);
@@ -263,10 +259,10 @@ public sealed class Interpreter
     private Value CallFn(Call c, Frame fr, int depth)
     {
         Tick();
-        List<Arg> args = new List<Arg>(c.Args.Count);
+        List<Arg> args = [with(c.Args.Count)];
         foreach (Expr ae in c.Args)
         {
-            Arg a = new Arg { Value = Eval(ae, fr, depth) };
+            Arg a = new() { Value = Eval(ae, fr, depth) };
             if (ae is Var v && fr.Vars.ContainsKey(v.Name))
             {
                 string name = v.Name;
@@ -280,7 +276,7 @@ public sealed class Interpreter
         }
         // fonctions de script de l'utilisateur d'abord
         if (_functions.ContainsKey(c.Name))
-            return Invoke(c.Name, args.Select(a => a.Value).ToArray(), depth + 1);
+            return Invoke(c.Name, [.. args.Select(a => a.Value)], depth + 1);
         Value? builtin = Builtin(c.Name, args);
         if (builtin.HasValue)
             return builtin.Value;
@@ -325,7 +321,7 @@ public sealed class Interpreter
                 Schedule(N(0), V(1).AsNum, V(2), V(3), V(4));
                 return Value.Zero;
             case "SCR_RUNDELAYEDMULTIARGS":
-                Schedule(N(0), V(1).AsNum, a.Skip(2).Select(x => x.Value).ToArray());
+                Schedule(N(0), V(1).AsNum, [.. a.Skip(2).Select(x => x.Value)]);
                 return Value.Zero;
             case "SCR_ISRUNNING": return Value.I(_queue.UnorderedItems.Any(q => q.Element.fn.Equals(N(0), StringComparison.OrdinalIgnoreCase)) ? 1 : 0);
             case "UTL_GETGAMETIME": return Value.F(Host.GameTime);

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -22,7 +23,7 @@ public sealed partial class OpenFDGame
     private bool _perfGlLogged;
     // détail de la scène 3D : temps et appels de dessin par partie ; une image par période est « sondée » : glFinish à
     // chaque limite, pour que le temps de la carte graphique soit compté dans la partie qui le demande
-    private static readonly string[] PerfSecNames = { "préparation", "décor", "eau et couvercles", "objets", "arbres", "unités", "portes", "voitures garées", "silhouettes", "gyrophares", "cercles et tuyaux", "particules (calcul)", "particules (dessin)" };
+    private static readonly string[] PerfSecNames = ["préparation", "décor", "eau et couvercles", "objets", "arbres", "unités", "portes", "voitures garées", "silhouettes", "gyrophares", "cercles et tuyaux", "particules (calcul)", "particules (dessin)"];
     private readonly double[] _perfSec = new double[13], _perfProbe = new double[13];
     private readonly long[] _perfSecDraws = new long[13];
     private long _perfSecT;
@@ -34,7 +35,7 @@ public sealed partial class OpenFDGame
     private static GlFinishFn? _glFinish;
     private static bool _glFinishTried;
     private static int _perfExceptions;
-    private static readonly List<string> PerfExSeen = new();
+    private static readonly List<string> PerfExSeen = [];
     private static bool _perfExHooked;
     [ThreadStatic] private static bool _perfInHandler;
 
@@ -244,7 +245,7 @@ public sealed partial class OpenFDGame
         {
             string S(uint n) => Marshal.PtrToStringAnsi(GlesGetString(n)) ?? "?";
             string ext = S(0x1F03);
-            string[] wanted = { "GL_EXT_color_buffer_float", "GL_EXT_color_buffer_half_float", "GL_OES_texture_float_linear", "GL_EXT_texture_compression_s3tc", "GL_EXT_texture_filter_anisotropic" };
+            string[] wanted = ["GL_EXT_color_buffer_float", "GL_EXT_color_buffer_half_float", "GL_OES_texture_float_linear", "GL_EXT_texture_compression_s3tc", "GL_EXT_texture_filter_anisotropic"];
             Console.WriteLine($"Carte graphique : {S(0x1F00)} {S(0x1F01)} ; {S(0x1F02)} ; écran {GraphicsDevice.PresentationParameters.BackBufferWidth}×{GraphicsDevice.PresentationParameters.BackBufferHeight}, échelle {_dpiScale} ; "
                 + string.Join(", ", wanted.Select(w => w + (ext.Contains(w) ? " oui" : " non"))));
         }

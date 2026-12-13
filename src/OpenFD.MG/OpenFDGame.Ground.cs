@@ -1,4 +1,5 @@
 using OpenFD.Game;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
@@ -82,13 +83,13 @@ public sealed partial class OpenFDGame
     /// </summary>
     private HashSet<int> DoorwayFloors(OpenFD.Formats.Grid g, float[] surf)
     {
-        HashSet<int> lowered = new HashSet<int>();   // cases abaissées (même sous la hauteur de la grille)
+        HashSet<int> lowered = [];   // cases abaissées (même sous la hauteur de la grille)
         float H(int cx, int cy)
         {
             int k = g.Index(cx, cy);
             return !float.IsNaN(surf[k]) ? MathF.Max(surf[k], g.GroundHeight[k]) : g.GroundHeight[k];
         }
-        HashSet<int> around = new HashSet<int>();   // cases des portes et celles qui les touchent (montants, mur voisin)
+        HashSet<int> around = [];   // cases des portes et celles qui les touchent (montants, mur voisin)
         foreach (OpenFD.Game.Opening d in _session.Units.Openings.Where(o => !o.IsWindow))
             foreach (int c in d.Cells)
                 for (int dy = -1; dy <= 1; dy++)
@@ -117,7 +118,7 @@ public sealed partial class OpenFDGame
     /// Case par case, la plus haute face du décor qui n'est pas un mur (sol, plancher, plafond, toit, même en pente) :
     /// plus haute que la tête d'un pompier, il a un toit au-dessus de lui (il est dedans). NaN : rien au-dessus de la case.
     /// </summary>
-    private float[] _roofTop = Array.Empty<float>();
+    private float[] _roofTop = [];
 
     private static void CoverFace(OpenFD.Formats.Grid g, SN.Vector3 a, SN.Vector3 b, SN.Vector3 c, float[] top)
     {
@@ -171,10 +172,10 @@ public sealed partial class OpenFDGame
         float[] roofTop = new float[n];
         Array.Fill(roofTop, float.NaN);
         _roofTop = roofTop;
-        HashSet<int> wallCells = new HashSet<int>();   // cases traversées par un mur du décor à hauteur d'homme (cloisons)
+        HashSet<int> wallCells = [];   // cases traversées par un mur du décor à hauteur d'homme (cloisons)
         const float Cell = OpenFD.Formats.Grid.CellSize;
         string? dbg = Environment.GetEnvironmentVariable("FD3_SOL");
-        System.Text.RegularExpressions.Regex groundRx = new System.Text.RegularExpressions.Regex(@"GROUND|FGD_|tile|road|street|walk|parking|asphalt", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        System.Text.RegularExpressions.Regex groundRx = new(@"GROUND|FGD_|tile|road|street|walk|parking|asphalt", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         foreach (SceneAssets.Node node in scenery)
         {
             bool isGround = groundRx.IsMatch(node.Mesh);
@@ -199,8 +200,8 @@ public sealed partial class OpenFDGame
                     string? probe = Environment.GetEnvironmentVariable("FD3_MUR");
                     if (probe != null)
                     {
-                        int[] pc = probe.Split(',').Select(int.Parse).ToArray();
-                        HashSet<int> tmp = new HashSet<int>();
+                        int[] pc = [.. probe.Split(',').Select(int.Parse)];
+                        HashSet<int> tmp = [];
                         WallFace(g, a, b, c, tmp);
                         if (tmp.Contains(g.Index(pc[0], pc[1])))
                             Console.WriteLine($"mur case {pc[0]},{pc[1]} : {node.Mesh} ({a.X:0},{a.Y:0},{a.Z:0}) ({b.X:0},{b.Y:0},{b.Z:0}) ({c.X:0},{c.Y:0},{c.Z:0})");

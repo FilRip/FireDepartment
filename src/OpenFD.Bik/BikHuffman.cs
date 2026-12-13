@@ -7,7 +7,7 @@ namespace OpenFD.Bik;
 internal static class BikHuffman
 {
     private static readonly int[][] Tables = Build();
-    private static readonly int[] MaxBits = Enumerable.Range(0, 16).Select(t => (int)BikTables.TreeLens[t * 16 + 15]).ToArray();
+    private static readonly int[] MaxBits = [.. Enumerable.Range(0, 16).Select(t => (int)BikTables.TreeLens[t * 16 + 15])];
 
     private static int[][] Build()
     {

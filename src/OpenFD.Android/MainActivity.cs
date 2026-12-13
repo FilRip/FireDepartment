@@ -1,12 +1,13 @@
-using Android.App;
 using Android.Content;
 using Android.Content.PM;
-using Android.OS;
 using Android.Provider;
 using Android.Views;
+
 using Microsoft.Xna.Framework;
+
 using OpenFD.Formats;
 using OpenFD.MG;
+
 using Uri = Android.Net.Uri;
 
 namespace OpenFD.Droid;
@@ -123,7 +124,7 @@ public partial class MainActivity : AndroidGameActivity
             T("AndroidContinue", "Continue"), () =>
             {
                 _waitingAllFiles = true;
-                Intent settings = new Intent(Android.Provider.Settings.ActionManageAppAllFilesAccessPermission, Uri.Parse("package:" + PackageName));
+                Intent settings = new(Android.Provider.Settings.ActionManageAppAllFilesAccessPermission, Uri.Parse("package:" + PackageName));
                 try
                 {
                     StartActivity(settings);
@@ -138,7 +139,7 @@ public partial class MainActivity : AndroidGameActivity
 
     private void OpenFolderPicker()
     {
-        Intent pick = new Intent(Intent.ActionOpenDocumentTree);
+        Intent pick = new(Intent.ActionOpenDocumentTree);
         StartActivityForResult(pick, PickFolder);
     }
 
@@ -158,7 +159,7 @@ public partial class MainActivity : AndroidGameActivity
             return;
         }
         string? dir = TreeUriToPath(data.Data);
-        List<(string License, string DataDir)> games = dir != null ? FindGames(dir) : new List<(string License, string DataDir)>();
+        List<(string License, string DataDir)> games = dir != null ? FindGames(dir) : [];
         if (games.Count == 0)
         {
             Ask(T("AndroidNoGame", "This folder contains neither Fire Department 2 nor Fire Department 3 (choose the folder of one game, containing “Data” with design.pak, or the folder containing the folders of both games)")
@@ -209,8 +210,8 @@ public partial class MainActivity : AndroidGameActivity
     /// <summary>Dossiers de jeu sous root (ou root lui-même) : ceux qui ont Data/design.pak, avec leur édition (FD3, FD2…).</summary>
     private static List<(string License, string DataDir)> FindGames(string root)
     {
-        List<(string License, string DataDir)> games = new List<(string License, string DataDir)>();
-        List<string> candidates = new List<string> { root };
+        List<(string License, string DataDir)> games = [];
+        List<string> candidates = [root];
         try
         {
             if (Directory.Exists(root))
@@ -232,7 +233,7 @@ public partial class MainActivity : AndroidGameActivity
             if (!games.Any(x => x.License == lic))
                 games.Add((lic, d));
         }
-        return games.OrderBy(x => x.License).ToList();
+        return [.. games.OrderBy(x => x.License)];
     }
 
     // ------------------------------------------------------------------ démo
@@ -344,7 +345,7 @@ public partial class MainActivity : AndroidGameActivity
                 try
                 {
                     Java.Lang.Thread? main = Android.OS.Looper.MainLooper?.Thread;
-                    Java.Lang.StackTraceElement[] stack = main?.GetStackTrace() ?? Array.Empty<Java.Lang.StackTraceElement>();
+                    Java.Lang.StackTraceElement[] stack = main?.GetStackTrace() ?? [];
                     CrashLog.Note($"Android : toujours pas de chargement après {(i + 1) * 10} s ; fil principal ({main?.GetState()}) :");
                     foreach (Java.Lang.StackTraceElement e in stack.Take(25))
                         CrashLog.Note("    " + e);
@@ -430,7 +431,7 @@ public partial class MainActivity : AndroidGameActivity
 
     private static Dictionary<string, string> LoadTexts()
     {
-        Dictionary<string, string> texts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, string> texts = [with(StringComparer.OrdinalIgnoreCase)];
         string device = Java.Util.Locale.Default.Language switch
         {
             "fr" => "FRA",
@@ -514,7 +515,7 @@ public partial class MainActivity : AndroidGameActivity
 
     private void CopyAssetDir(string assetPath, string destDir)
     {
-        string[] children = Assets!.List(assetPath) ?? Array.Empty<string>();
+        string[] children = Assets!.List(assetPath) ?? [];
         if (children.Length == 0)
         {
             // un fichier ; « .openfd » à la fin : ajouté au rangement (OpenFD.Android.csproj : fichiers .class), retiré ici

@@ -1,26 +1,25 @@
 using System.Numerics;
+
 using OpenFD.Formats;
 
 namespace OpenFD.Fire;
 
 /// <summary>Simulation du feu d'une mission. Pas de temps fixe ; aucune dépendance graphique.</summary>
-public sealed class FireWorld
+public sealed class FireWorld(FireSettings settings)
 {
-    public FireSettings Settings { get; }
-    public List<HotPoint> HotPoints { get; } = new();
-    public List<FireLink> Links { get; } = new();
-    public Dictionary<uint, HotPoint> ById { get; } = new();
+    public FireSettings Settings { get; } = settings;
+    public List<HotPoint> HotPoints { get; } = [];
+    public List<FireLink> Links { get; } = [];
+    public Dictionary<uint, HotPoint> ById { get; } = [];
     public float Time { get; private set; }
     /// <summary>[hypothèse] Une porte ou fenêtre fermée bloque un lien qui la traverse.</summary>
     public bool ClosedOpeningsBlock;
 
-    public FireWorld(FireSettings settings) => Settings = settings;
-
     public static FireWorld Load(Level level, GameFiles files, FireSettings settings)
     {
-        FireWorld world = new FireWorld(settings);
-        Dictionary<string, ClassFile> classCache = new Dictionary<string, ClassFile>(StringComparer.OrdinalIgnoreCase);
-        Dictionary<string, HotPointClass> hpClasses = new Dictionary<string, HotPointClass>(StringComparer.OrdinalIgnoreCase);
+        FireWorld world = new(settings);
+        Dictionary<string, ClassFile> classCache = [with(StringComparer.OrdinalIgnoreCase)];
+        Dictionary<string, HotPointClass> hpClasses = [with(StringComparer.OrdinalIgnoreCase)];
         foreach (LevelObject o in level.Objects.Where(o => o.Kind == EntityKind.HotPoint && o.HasTransform))
         {
             if (!hpClasses.TryGetValue(o.ClassPath, out HotPointClass? hc))
@@ -31,7 +30,7 @@ public sealed class FireWorld
                 hpClasses[o.ClassPath] = hc;
             }
             (bool lit, float current, float burnTime, HotPointClass cls)? inst = InstanceState(o, hc);
-            HotPoint hp = new HotPoint { Id = o.Id, Name = o.Name, Class = inst?.cls ?? hc, Position = o.Position };
+            HotPoint hp = new() { Id = o.Id, Name = o.Name, Class = inst?.cls ?? hc, Position = o.Position };
             if (BackdraftTags(o) is { } bd)
             {
                 hp.MakeBackdraft = bd.make;
@@ -61,9 +60,10 @@ public sealed class FireWorld
                 continue;
             world.ById.TryGetValue(a, out HotPoint? ha);
             world.ById.TryGetValue(b, out HotPoint? hb);
-            FireLink link = new FireLink
+            FireLink link = new()
             {
-                A = ha, B = hb,
+                A = ha,
+                B = hb,
                 OpeningId = BitConverter.ToUInt32(data, 0),
                 Tempo = BitConverter.ToSingle(data, 4),
                 Type = (LinkType)BitConverter.ToInt32(data, 13),
@@ -98,9 +98,17 @@ public sealed class FireWorld
         float F(int off) => BitConverter.ToSingle(b, t + off);
         HotPointClass cls = baseClass with
         {
-            IntensityMax = max, IntensityMin = F(46), LifeDamageRange = F(34), HeatRangeMax = F(54),
-            LightingRange = F(58), LightingThreshold = F(62), Tempo = F(66), GrowthRate = F(70),
-            DeathRate = F(74), GrowthTime = F(78), SlopeFactor = F(83),
+            IntensityMax = max,
+            IntensityMin = F(46),
+            LifeDamageRange = F(34),
+            HeatRangeMax = F(54),
+            LightingRange = F(58),
+            LightingThreshold = F(62),
+            Tempo = F(66),
+            GrowthRate = F(70),
+            DeathRate = F(74),
+            GrowthTime = F(78),
+            SlopeFactor = F(83),
         };
         return (lit, cur, F(42), cls);
     }
@@ -362,11 +370,21 @@ public sealed class FireWorld
     /// CAPACITIES_FIRE_ATTACK / FireAgentEfficiency_*). L'unité peut les redéfinir dans sa classe.</summary>
     public static float AgentEfficiency(string agent, char fireType) => (agent.ToUpperInvariant(), fireType) switch
     {
-        ("WATER", 'A') => 1f, ("WATER", 'B') => 0.3f, ("WATER", 'C') => 1f, ("WATER", 'D') => 0f,
-        ("FOAM", 'A') => 0.3f, ("FOAM", 'B') => 3f, ("FOAM", 'C') => 0.3f, ("FOAM", 'D') => 0f,
+        ("WATER", 'A') => 1f,
+        ("WATER", 'B') => 0.3f,
+        ("WATER", 'C') => 1f,
+        ("WATER", 'D') => 0f,
+        ("FOAM", 'A') => 0.3f,
+        ("FOAM", 'B') => 3f,
+        ("FOAM", 'C') => 0.3f,
+        ("FOAM", 'D') => 0f,
         ("HALON", _) => 1f,
-        ("POWDER", 'A') => 0.2f, ("POWDER", 'B') => 0.2f, ("POWDER", 'C') => 0f, ("POWDER", 'D') => 1f,
-        ("METAL", 'D') => 1f, ("METAL", _) => 0f,
+        ("POWDER", 'A') => 0.2f,
+        ("POWDER", 'B') => 0.2f,
+        ("POWDER", 'C') => 0f,
+        ("POWDER", 'D') => 1f,
+        ("METAL", 'D') => 1f,
+        ("METAL", _) => 0f,
         _ => 1f,
     };
 
@@ -399,7 +417,7 @@ public sealed class FireWorld
             hp.HeatingTime = 0f;
         }
     }
-    public List<string> ExtinguishLog { get; } = new();
+    public List<string> ExtinguishLog { get; } = [];
 
     /// <summary>Éteint un foyer d'un coup (débogage, F4), comme un arrosage qui l'amène à 0.</summary>
     public void Extinguish(HotPoint hp)

@@ -1,7 +1,5 @@
-using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using SN = System.Numerics;
 
 namespace OpenFD.MG;
 
@@ -9,15 +7,33 @@ namespace OpenFD.MG;
 public sealed class Font
 {
     public record struct Glyph(int X, int Y, int W, int H, int Ox, int Oy, int Adv);
-    public readonly Dictionary<char, Glyph> Glyphs = new();
+    public readonly Dictionary<char, Glyph> Glyphs = [];
     public int AtlasW, AtlasH, LineHeight, Ascent;
     public Texture2D Texture = null!;
 
     // caractères absents de la police du jeu : remplacés par des équivalents qu'elle contient
     private static readonly Dictionary<char, string> Subst = new()
     {
-        ['–'] = "-", ['—'] = "-", ['‒'] = "-", ['−'] = "-", ['…'] = "...", ['←'] = "<", ['→'] = ">", ['↑'] = "^", ['↓'] = "v",
-        ['‘'] = "'", ['’'] = "'", ['“'] = "\"", ['”'] = "\"", ['„'] = "\"", ['«'] = "\"", ['»'] = "\"", ['\u00a0'] = " ", ['\u202f'] = " ", ['✔'] = "OK", ['✓'] = "OK",
+        ['–'] = "-",
+        ['—'] = "-",
+        ['‒'] = "-",
+        ['−'] = "-",
+        ['…'] = "...",
+        ['←'] = "<",
+        ['→'] = ">",
+        ['↑'] = "^",
+        ['↓'] = "v",
+        ['‘'] = "'",
+        ['’'] = "'",
+        ['“'] = "\"",
+        ['”'] = "\"",
+        ['„'] = "\"",
+        ['«'] = "\"",
+        ['»'] = "\"",
+        ['\u00a0'] = " ",
+        ['\u202f'] = " ",
+        ['✔'] = "OK",
+        ['✓'] = "OK",
     };
 
     /// <summary>Le texte tel que la police peut l'écrire (caractères absents remplacés, ou retirés).</summary>
@@ -32,7 +48,7 @@ public sealed class Font
             }
         if (ok)
             return s;
-        System.Text.StringBuilder sb = new System.Text.StringBuilder(s.Length + 8);
+        System.Text.StringBuilder sb = new(s.Length + 8);
         foreach (char c in s)
         {
             if (Glyphs.ContainsKey(c))
@@ -67,7 +83,7 @@ public sealed class Font
             int img = d.Length - w * h * 2, rects = img - n * 8;
             if (rects < 32 + n * 2)
                 return null;
-            Font f = new Font { AtlasW = w, AtlasH = h, LineHeight = size, Ascent = asc };
+            Font f = new() { AtlasW = w, AtlasH = h, LineHeight = size, Ascent = asc };
             for (int i = 0; i < n; i++)
             {
                 char c = (char)BitConverter.ToUInt16(d, 32 + 2 * i);

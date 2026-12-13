@@ -1,5 +1,3 @@
-using System.Numerics;
-using System.Text.RegularExpressions;
 using OpenFD.Formats;
 
 namespace OpenFD.MG;
@@ -12,11 +10,11 @@ public sealed class SoundDb
 {
     /// <summary>Group : « voice » (SoundDB_Vocal et SoundDB_Interface : voix et interface), « music » (…_MUSIC), « fx » (le reste).</summary>
     public sealed record Entry(string Label, string File, float Volume, bool Loop, bool Use3D, float MinDist, float MaxDist, int Priority, float StartDelay, string Group = "fx");
-    public Dictionary<string, Entry> Entries { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, Entry> Entries { get; } = [with(StringComparer.OrdinalIgnoreCase)];
 
-    private Dictionary<string, Entry> _orig = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, Entry> _orig = [with(StringComparer.OrdinalIgnoreCase)];
     /// <summary>Dossiers des voix (langue choisie d'abord, puis Data\Sound\Vocal) : pour les voix absentes de la base.</summary>
-    private readonly List<string> _vocalDirs = new();
+    private readonly List<string> _vocalDirs = [];
     private string _baseVocal = "";
 
     /// <summary>
@@ -43,7 +41,7 @@ public sealed class SoundDb
 
     public static SoundDb Load(string dataDir)
     {
-        SoundDb db = new SoundDb();
+        SoundDb db = new();
         string root = Directory.GetParent(dataDir)?.FullName ?? dataDir;
         db.ReadInto(CasePath.Combine(dataDir, "Sound", "SoundDB.INI"), root);
         db._orig = new(db.Entries, StringComparer.OrdinalIgnoreCase);
@@ -97,14 +95,14 @@ public sealed class SoundDb
     private void ReadInto(string iniPath, string root)
     {
         SoundDb db = this;
-        HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> seen = [with(StringComparer.OrdinalIgnoreCase)];
         void Read(string file)
         {
             string? path = FindFile(file);
             if (path == null || !seen.Add(path))
                 return;
             string? section = null;
-            Dictionary<string, string> keys = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            Dictionary<string, string> keys = [with(StringComparer.OrdinalIgnoreCase)];
             void Flush()
             {
                 if (section == null)

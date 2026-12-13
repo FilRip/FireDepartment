@@ -1,6 +1,7 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
@@ -62,7 +63,7 @@ public sealed partial class OpenFDGame
         string? file = !string.IsNullOrEmpty(label) && _audio.Db.TryGet(label, out SoundDb.Entry? e) && File.Exists(e.File) ? e.File : null;
         return _ambience[_session.Mission] = file;
     }
-    private readonly Dictionary<string, string?> _ambience = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string?> _ambience = [with(StringComparer.OrdinalIgnoreCase)];
 
     private string? VideoPath(string name)
     {

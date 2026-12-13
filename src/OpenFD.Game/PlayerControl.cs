@@ -1,4 +1,5 @@
 using System.Numerics;
+
 using OpenFD.Fire;
 
 namespace OpenFD.Game;
@@ -25,7 +26,7 @@ public sealed partial class UnitManager
         if (u.Carry == CarryPhase.Lifting || u.Carry == CarryPhase.Dropping)
             return false;
         StopOrders(u);
-        Vector2 from = new Vector2(u.Position.X, u.Position.Y);
+        Vector2 from = new(u.Position.X, u.Position.Y);
         bool saved = Paths.PathingVehicle;
         int savedClear = Paths.Clearance, savedSelf = Paths.SelfId;
         Paths.PathingVehicle = false;
@@ -102,7 +103,7 @@ public sealed partial class UnitManager
     {
         if (u.Nozzle == null)
             return null;
-        Vector2 me = new Vector2(u.Position.X, u.Position.Y);
+        Vector2 me = new(u.Position.X, u.Position.Y);
         float range = MathF.Max(150, u.Nozzle.RangeMax) * 1.1f;
         HotPoint? best = null;
         float bestAngle = AimCone;
@@ -110,7 +111,7 @@ public sealed partial class UnitManager
         {
             if (!h.Lit)
                 continue;
-            Vector2 f = new Vector2(h.Position.X, h.Position.Y);
+            Vector2 f = new(h.Position.X, h.Position.Y);
             if (Vector2.Distance(me, f) > range)
                 continue;
             Vector3 to = h.Position + new Vector3(0, 0, 40) - eye;

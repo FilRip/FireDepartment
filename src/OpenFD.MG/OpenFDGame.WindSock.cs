@@ -1,7 +1,9 @@
-using OpenFD.Formats;
-using OpenFD.Game;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+
+using OpenFD.Formats;
+using OpenFD.Game;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
@@ -100,7 +102,7 @@ public sealed partial class OpenFDGame
         gd.RasterizerState = RasterizerState.CullNone;
         gd.SamplerStates[0] = SamplerState.LinearWrap;
         float pitch = Math.Clamp(_pitch, 0.3f, 0.75f);
-        SN.Vector3 target = new SN.Vector3(0, 0, 300);
+        SN.Vector3 target = new(0, 0, 300);
         SN.Vector3 eye = target + 680f * new SN.Vector3(MathF.Cos(pitch) * MathF.Cos(_yaw), MathF.Cos(pitch) * MathF.Sin(_yaw), MathF.Sin(pitch));
         Matrix view = SN.Matrix4x4.CreateLookAt(eye, target, SN.Vector3.UnitZ).X();
         Matrix proj = SN.Matrix4x4.CreatePerspectiveFieldOfView(40f * MathF.PI / 180, 1f, 20f, 10000f).X();
@@ -166,8 +168,8 @@ public sealed partial class OpenFDGame
         int n = s.Start.Length - 1;
         for (int v = 0; v < n; v++)
         {
-            SN.Vector3 bp = new SN.Vector3(p.BasePos[3 * v], p.BasePos[3 * v + 1], p.BasePos[3 * v + 2]);
-            SN.Vector3 bn = new SN.Vector3(p.BaseNrm[3 * v], p.BaseNrm[3 * v + 1], p.BaseNrm[3 * v + 2]);
+            SN.Vector3 bp = new(p.BasePos[3 * v], p.BasePos[3 * v + 1], p.BasePos[3 * v + 2]);
+            SN.Vector3 bn = new(p.BaseNrm[3 * v], p.BaseNrm[3 * v + 1], p.BaseNrm[3 * v + 2]);
             SN.Vector3 op = SN.Vector3.Zero;
             SN.Vector3 on = SN.Vector3.Zero;
             for (int k = s.Start[v]; k < s.Start[v + 1]; k++)

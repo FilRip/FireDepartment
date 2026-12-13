@@ -9,11 +9,11 @@ namespace OpenFD.Game;
 /// </summary>
 public sealed partial class UnitManager
 {
-    public List<Occupation> Occupations { get; } = new();
+    public List<Occupation> Occupations { get; } = [];
     /// <summary>Nom des objets du décor, pour retrouver leurs cases (PathFind.BlockedBy) quand le script les cache.</summary>
-    private readonly Dictionary<uint, string> _placeableNames = new();
+    private readonly Dictionary<uint, string> _placeableNames = [];
     /// <summary>Objets du décor cachés par le script : les cases qu'ils fermaient, rouvertes (refermées s'ils réapparaissent).</summary>
-    private readonly Dictionary<uint, List<int>> _hiddenFootprints = new();
+    private readonly Dictionary<uint, List<int>> _hiddenFootprints = [];
 
     /// <summary>
     /// Objet du décor qui n'est qu'une zone d'occupation (sa forme ne compte pas : seulement ses cases dessinées) : son nom
@@ -24,7 +24,7 @@ public sealed partial class UnitManager
         name.Contains("occupation", StringComparison.OrdinalIgnoreCase) || name.StartsWith("occup_", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Objets du décor dont les cases sont en ce moment fermées par leur propre forme (ObjectShown).</summary>
-    private readonly HashSet<uint> _objectsBlocking = new();
+    private readonly HashSet<uint> _objectsBlocking = [];
 
     /// <summary>
     /// Objet du décor que le script cache ou montre : ses cases (PathFind.ObjectCells) s'ouvrent, sauf celles qu'un autre
@@ -44,7 +44,7 @@ public sealed partial class UnitManager
         {
             // passage déjà dégagé (gravats cassés, porte enfoncée) : le débris que le script montre à sa place (London :
             // zaval1_break38, les gravats cassés posés sur l'escalier) ne le rebouche pas
-            HashSet<int> cleared = Openings.Where(d => d.State == OpeningState.Broken).SelectMany(d => d.Cells).ToHashSet();
+            HashSet<int> cleared = [.. Openings.Where(d => d.State == OpeningState.Broken).SelectMany(d => d.Cells)];
             int n = 0;
             foreach (int i in cells)
                 if (!Paths.Blocked[i] && !cleared.Contains(i))
@@ -60,7 +60,7 @@ public sealed partial class UnitManager
         }
         _objectsBlocking.Remove(id);
         // une case reste fermée si un autre objet visible la ferme aussi
-        HashSet<int> others = new HashSet<int>();
+        HashSet<int> others = [];
         foreach ((uint other, List<int> oc) in Paths.ObjectCells)
             if (other != id && (vis.TryGetValue(other, out bool ov) ? ov : Paths.ObjectStartVisible.GetValueOrDefault(other, true)))
                 others.UnionWith(oc);
@@ -76,7 +76,7 @@ public sealed partial class UnitManager
     }
 
     /// <summary>Objets dont le script a déjà changé la visibilité.</summary>
-    private readonly HashSet<uint> _objectsTouched = new();
+    private readonly HashSet<uint> _objectsTouched = [];
 
     private void LoadOccupations(Level level)
     {
@@ -92,8 +92,8 @@ public sealed partial class UnitManager
             if (list.Count == 0)
                 continue;
             (int cx, int cy) = g.CellOf(o.Position);
-            Occupation oc = new Occupation { Id = o.Id, Name = o.Name, StartVisible = o.StartVisible };
-            HashSet<int> wide = new HashSet<int>();
+            Occupation oc = new() { Id = o.Id, Name = o.Name, StartVisible = o.StartVisible };
+            HashSet<int> wide = [];
             foreach ((int dx, int dy) in list)
             {
                 int x = cx + dx, y = cy + dy;
@@ -144,7 +144,7 @@ public sealed partial class UnitManager
             {
                 // caché : ses cases (celles que BuildObstacles lui a données) se rouvrent
                 string prefix = name + " ";
-                List<int> freed = Paths.BlockedBy.Where(kv => kv.Value.StartsWith(prefix, StringComparison.Ordinal) && Paths.IsBlocked(kv.Key)).Select(kv => kv.Key).ToList();
+                List<int> freed = [.. Paths.BlockedBy.Where(kv => kv.Value.StartsWith(prefix, StringComparison.Ordinal) && Paths.IsBlocked(kv.Key)).Select(kv => kv.Key)];
                 foreach (int i in freed)
                     Paths.Blocked[i] = false;
                 _hiddenFootprints[id] = freed;

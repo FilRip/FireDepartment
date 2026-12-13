@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http;
 using System.Net.Sockets;
 
 namespace OpenFD.Multiplayer;
@@ -13,7 +12,7 @@ public static class NetAddresses
         try
         {
             // aucun paquet n'est envoyé : « connecter » une prise UDP choisit seulement la carte réseau
-            using Socket s = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+            using Socket s = new(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
             s.Connect("8.8.8.8", 65530);
             return ((IPEndPoint)s.LocalEndPoint!).Address.ToString();
         }
@@ -30,12 +29,12 @@ public static class NetAddresses
         }
     }
 
-    private static readonly string[] Services = { "https://api.ipify.org", "https://icanhazip.com", "https://checkip.amazonaws.com" };
+    private static readonly string[] Services = ["https://api.ipify.org", "https://icanhazip.com", "https://checkip.amazonaws.com"];
 
     /// <summary>Adresse Internet (WAN) : demandée à un service web ; null s'il ne répond pas.</summary>
     public static async Task<string?> WanAsync()
     {
-        using HttpClient http = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+        using HttpClient http = new() { Timeout = TimeSpan.FromSeconds(5) };
         foreach (string url in Services)
             try
             {

@@ -17,13 +17,13 @@ public sealed partial class UnitManager
     public const float SupplyHoseReach = 300f;
 
     /// <summary>Points de ravitaillement branchés (identifiants) : un tuyau rouge part de chacun.</summary>
-    public HashSet<uint> HosedSupplies { get; } = new();
+    public HashSet<uint> HosedSupplies { get; } = [];
 
     /// <summary>Longueur maximale (cm) d'un tuyau rouge, de la bouche au camion (réglage Gameplay.SupplyHoseMaxLength).</summary>
     public static float SupplyHoseMaxLength = 2000f;
 
     /// <summary>Bouches branchées dont le tuyau rouge est resté à terre (camion parti trop loin) : le bout du tuyau.</summary>
-    public Dictionary<uint, Vector3> SupplyHoseEnds { get; } = new();
+    public Dictionary<uint, Vector3> SupplyHoseEnds { get; } = [];
 
     /// <summary>Le pompier peut-il aller sur ce point : le débrancher (déjà branché), ou le brancher (il tient un tuyau) ?</summary>
     public bool CanGoToSupply(Unit u, SupplyPoint sp)
@@ -41,8 +41,8 @@ public sealed partial class UnitManager
     {
         if (!CanGoToSupply(u, sp))
             return;
-        Vector2 me = new Vector2(u.Position.X, u.Position.Y);
-        Vector2 at = new Vector2(sp.Position.X, sp.Position.Y);
+        Vector2 me = new(u.Position.X, u.Position.Y);
+        Vector2 at = new(sp.Position.X, sp.Position.Y);
         Vector2 dir = Vector2.Distance(me, at) > 1 ? Vector2.Normalize(me - at) : Vector2.UnitX;
         if (!Order(u, Walkable(at + dir * (SupplyHoseReach * 0.4f))))
             return;
@@ -97,7 +97,7 @@ public sealed partial class UnitManager
         {
             if (!v.IsVehicle || v.Destroyed || v.Hidden || v.OnBoard || v.Moving || !(v.Nozzle is { InfiniteReserve: false } || (v.Nozzle == null && v.TankMax > 0)))
                 continue;
-            Vector2 vp = new Vector2(v.Position.X, v.Position.Y);
+            Vector2 vp = new(v.Position.X, v.Position.Y);
             string agent = SupplyAgentOf(v);
             SupplyPoint? sp = Supplies.FirstOrDefault(s => s.Agent == agent && Vector2.Distance(vp, new Vector2(s.Position.X, s.Position.Y)) <= s.Radius);
             if (sp == null || v.AnnouncedSupply == sp.Id)
@@ -124,7 +124,7 @@ public sealed partial class UnitManager
             if (!v.IsVehicle)
                 continue;
             bool canLink = EnableHoses && !v.Destroyed && !v.Hidden && (v.Nozzle is { InfiniteReserve: false } || (v.Nozzle == null && v.TankMax > 0));
-            Vector2 vp = new Vector2(v.Position.X, v.Position.Y);
+            Vector2 vp = new(v.Position.X, v.Position.Y);
             if (v.SupplyLink is { } id)
             {
                 SupplyPoint? sp = Supplies.FirstOrDefault(s => s.Id == id);
@@ -133,7 +133,7 @@ public sealed partial class UnitManager
                     v.SupplyLink = null;
                     continue;
                 }
-                Vector2 at = new Vector2(sp.Position.X, sp.Position.Y);
+                Vector2 at = new(sp.Position.X, sp.Position.Y);
                 float d = Vector2.Distance(vp, at);
                 if (d <= SupplyHoseMaxLength)
                     continue;

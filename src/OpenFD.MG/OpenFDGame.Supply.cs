@@ -1,7 +1,9 @@
-using OpenFD.Fire;
-using OpenFD.Game;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+
+using OpenFD.Fire;
+using OpenFD.Game;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
@@ -61,14 +63,14 @@ public sealed partial class OpenFDGame
         // tout autour (ceux de l'angle de la lance d'abord, traits clairs ; les autres après une manœuvre)
         foreach (Unit v in _session.Units.Active.Where(v => v.IsVehicle && v.Nozzle != null && !v.Destroyed && _sel.Contains(v)))
         {
-            SN.Vector4 col = new SN.Vector4(0.3f, 0.75f, 1f, 0.8f);
+            SN.Vector4 col = new(0.3f, 0.75f, 1f, 0.8f);
             Circle(v.Position, v.Nozzle!.RangeMax, col);
             Circle(v.Position, v.Nozzle.RangeMin, col with { W = 0.35f });
             foreach (float side in new[] { -1f, 1f })
             {
                 float a = v.Heading + side * UnitManager.CannonAngle;
-                SN.Vector3 dir = new SN.Vector3(MathF.Cos(a), MathF.Sin(a), 0);
-                SN.Vector3 z = new SN.Vector3(0, 0, 12);
+                SN.Vector3 dir = new(MathF.Cos(a), MathF.Sin(a), 0);
+                SN.Vector3 z = new(0, 0, 12);
                 if (Project(v.Position + z + dir * v.Nozzle.RangeMin) is { } p0 && Project(v.Position + z + dir * v.Nozzle.RangeMax) is { } p1)
                     _ui.Line(p0.X, p0.Y, p1.X, p1.Y, col with { W = 0.5f }, 1.5f * MathF.Max(1, _scale));
             }
@@ -88,7 +90,7 @@ public sealed partial class OpenFDGame
             SN.Vector3 anchor = u.ClimbAnchor;
             if (u.Climb == ClimbPhase.Descend)
             {
-                SN.Vector2 wall = new SN.Vector2(u.ClimbAnchor.X, u.ClimbAnchor.Y);
+                SN.Vector2 wall = new(u.ClimbAnchor.X, u.ClimbAnchor.Y);
                 SN.Vector2 back = new SN.Vector2(u.ClimbWall.X, u.ClimbWall.Y) - wall;   // vers le côté de la montée
                 back = back.LengthSquared() > 1 ? SN.Vector2.Normalize(back) : SN.Vector2.UnitX;
                 SN.Vector2 edge = new SN.Vector2(u.ClimbTo.X, u.ClimbTo.Y) + back * 40;   // le bord du mur, au-dessus de l'arrivée
@@ -107,17 +109,17 @@ public sealed partial class OpenFDGame
         // tuyaux en 3D (option Gameplay.EnableHoses) : ils remplacent les flèches
         if (_map || _session == null || HosesOn)
             return;
-        SN.Vector4 green = new SN.Vector4(0.25f, 1f, 0.35f, 0.95f);
-        SN.Vector4 greenShade = new SN.Vector4(0, 0.15f, 0, 0.6f);
+        SN.Vector4 green = new(0.25f, 1f, 0.35f, 0.95f);
+        SN.Vector4 greenShade = new(0, 0.15f, 0, 0.6f);
         foreach (Unit v in _session.Units.Active.Where(u => u.IsVehicle && (u.Nozzle is { InfiniteReserve: false } || (u.Nozzle == null && u.TankMax > 0)) && !u.Moving))
         {
-            SN.Vector2 vp = new SN.Vector2(v.Position.X, v.Position.Y);
+            SN.Vector2 vp = new(v.Position.X, v.Position.Y);
             bool hydrant = false;
             foreach (SupplyPoint sp in _session.Units.Supplies)
             {
                 if (sp.Agent != UnitManager.SupplyAgentOf(v))
                     continue;
-                SN.Vector2 hp = new SN.Vector2(sp.Position.X, sp.Position.Y);
+                SN.Vector2 hp = new(sp.Position.X, sp.Position.Y);
                 float d = SN.Vector2.Distance(vp, hp);
                 if (d > sp.Radius || d < 50)
                     continue;
@@ -127,17 +129,17 @@ public sealed partial class OpenFDGame
             // sans bouche d'incendie à portée : le camion-citerne (ou le bateau-pompe) qui le ravitaille, de lui vers le camion
             if (!hydrant && _session.Units.VehicleDonor(v) is { } donor)
             {
-                SN.Vector2 dp = new SN.Vector2(donor.Position.X, donor.Position.Y);
+                SN.Vector2 dp = new(donor.Position.X, donor.Position.Y);
                 if (SN.Vector2.Distance(dp, vp) > 300)
                     Chevrons(dp, vp, 200, green, greenShade, time);
             }
         }
         // pompier « canon » : flèches bleues du camion qui l'alimente jusqu'à lui
-        SN.Vector4 blue = new SN.Vector4(0.3f, 0.6f, 1f, 0.95f);
-        SN.Vector4 blueShade = new SN.Vector4(0, 0.05f, 0.2f, 0.6f);
+        SN.Vector4 blue = new(0.3f, 0.6f, 1f, 0.95f);
+        SN.Vector4 blueShade = new(0, 0.05f, 0.2f, 0.6f);
         foreach (Unit u in _session.Units.Active.Where(u => u.IsCanon && u.FeedTruck != null))
         {
-            SN.Vector2 tp = new SN.Vector2(u.FeedTruck!.Position.X, u.FeedTruck.Position.Y), up = new SN.Vector2(u.Position.X, u.Position.Y);
+            SN.Vector2 tp = new(u.FeedTruck!.Position.X, u.FeedTruck.Position.Y), up = new(u.Position.X, u.Position.Y);
             if (SN.Vector2.Distance(tp, up) > 150)
                 Chevrons(tp, up, 60, blue, blueShade, time);
         }
@@ -197,7 +199,7 @@ public sealed partial class OpenFDGame
         _ringFx.View = Matrix.Identity;
         _ringFx.Projection = viewProj;
         const int N = 48;
-        List<VertexPositionColor> v = new List<VertexPositionColor>();
+        List<VertexPositionColor> v = [];
         List<(SN.Vector3 c, float r)> rings = _sel.Where(u => !u.OnBoard && !u.Hidden)
             .Select(u => (new SN.Vector3(u.Position.X, u.Position.Y, u.Position.Z + 8), u.IsVehicle ? VehicleRingRadius(u.Model) : 75f)).ToList();
         if (selector is { } sp)
@@ -216,8 +218,8 @@ public sealed partial class OpenFDGame
                 for (int i = 0; i < N; i++)
                 {
                     float a0 = i * MathF.Tau / N, a1 = (i + 1) * MathF.Tau / N;
-                    Vector3 i0 = new Vector3(c.X + MathF.Cos(a0) * r0, c.Y + MathF.Sin(a0) * r0, c.Z + dz), o0 = new Vector3(c.X + MathF.Cos(a0) * r1, c.Y + MathF.Sin(a0) * r1, c.Z + dz);
-                    Vector3 i1 = new Vector3(c.X + MathF.Cos(a1) * r0, c.Y + MathF.Sin(a1) * r0, c.Z + dz), o1 = new Vector3(c.X + MathF.Cos(a1) * r1, c.Y + MathF.Sin(a1) * r1, c.Z + dz);
+                    Vector3 i0 = new(c.X + MathF.Cos(a0) * r0, c.Y + MathF.Sin(a0) * r0, c.Z + dz), o0 = new(c.X + MathF.Cos(a0) * r1, c.Y + MathF.Sin(a0) * r1, c.Z + dz);
+                    Vector3 i1 = new(c.X + MathF.Cos(a1) * r0, c.Y + MathF.Sin(a1) * r0, c.Z + dz), o1 = new(c.X + MathF.Cos(a1) * r1, c.Y + MathF.Sin(a1) * r1, c.Z + dz);
                     v.Add(new(i0, col));
                     v.Add(new(o0, col));
                     v.Add(new(o1, col));
@@ -238,14 +240,14 @@ public sealed partial class OpenFDGame
         foreach (EffectPass pass in _ringFx.CurrentTechnique.Passes)
         {
             pass.Apply();
-            _ringStream.Draw(gd, v.ToArray(), 0, v.Count / 3);
+            _ringStream.Draw(gd, [.. v], 0, v.Count / 3);
         }
         gd.DepthStencilState = DepthStencilState.Default;
         gd.BlendState = BlendState.Opaque;
     }
 
     // rayon du cercle d'un véhicule : un peu plus que la moitié de sa longueur (d'après son modèle)
-    private readonly Dictionary<string, float> _ringRadius = new();
+    private readonly Dictionary<string, float> _ringRadius = [];
     private float VehicleRingRadius(string? model)
     {
         if (model == null)
@@ -345,7 +347,7 @@ public sealed partial class OpenFDGame
                 // chaque « emplacement » d'arc tire un nouvel arc toutes les 0,5 s, décalé des autres
                 double phase = time / 0.5 + k * 0.37 + (h.Id % 7) * 0.13;
                 long slot = (long)Math.Floor(phase);
-                System.Random rnd = new System.Random(unchecked((int)(h.Id * 7919 + k * 104729 + slot * 31)));
+                System.Random rnd = new(unchecked((int)(h.Id * 7919 + k * 104729 + slot * 31)));
                 if (rnd.NextDouble() < 0.35)
                     continue;   // pas d'arc cette fois-ci : apparitions irrégulières
                 float a0 = (float)(rnd.NextDouble() * MathF.Tau), a1 = a0 + (float)(rnd.NextDouble() - 0.5) * 2.4f;
@@ -357,7 +359,7 @@ public sealed partial class OpenFDGame
                 SN.Vector2? prev = null;
                 float grey = (float)rnd.NextDouble();
                 SN.Vector4 core = SN.Vector4.Lerp(new SN.Vector4(0.55f, 0.75f, 1f, 1f), new SN.Vector4(0.82f, 0.85f, 0.9f, 1f), grey);
-                SN.Vector4 glow = new SN.Vector4(0.3f, 0.5f, 1f, 0.35f);
+                SN.Vector4 glow = new(0.3f, 0.5f, 1f, 0.35f);
                 for (int i = 0; i <= N; i++)
                 {
                     float t = (float)i / N, j = MathF.Sin(t * MathF.PI) * 45;
@@ -386,7 +388,7 @@ public sealed partial class OpenFDGame
                 double phase = time / 0.5 + k * 0.37 + (h.Id % 7) * 0.13;
                 long slot = (long)Math.Floor(phase);
                 float life = (float)(phase - slot);
-                System.Random rnd = new System.Random(unchecked((int)(h.Id * 7919 + k * 104729 + slot * 31)));
+                System.Random rnd = new(unchecked((int)(h.Id * 7919 + k * 104729 + slot * 31)));
                 if (rnd.NextDouble() < 0.35)
                     continue;   // pas d'éclair cette fois-ci : apparitions irrégulières
                 float a = (float)(rnd.NextDouble() * MathF.Tau), r = 30 + (float)rnd.NextDouble() * 150;
@@ -405,7 +407,7 @@ public sealed partial class OpenFDGame
                     continue;
                 // crépitement : une autre des quatre images toutes les 0,08 s ; apparition et disparition rapides
                 int frame = (first + (int)(life * 0.5 / 0.08)) % 4;
-                Rectangle src = new Rectangle(frame % 2 * hw, frame / 2 * hh, hw, hh);
+                Rectangle src = new(frame % 2 * hw, frame / 2 * hh, hw, hh);
                 float alpha = MathF.Min(1, MathF.Min(life, 1 - life) * 8);
                 float w = size / 100 * perM;
                 // jamais plus grand qu'un tiers de l'écran ; hors de l'écran : rien

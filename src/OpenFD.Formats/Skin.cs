@@ -10,11 +10,11 @@ namespace OpenFD.Formats;
 /// </summary>
 public sealed class Skin
 {
-    public string[] Bones = Array.Empty<string>();
-    public Matrix4x4[] Bind = Array.Empty<Matrix4x4>();
-    public int[] Start = Array.Empty<int>();             // première influence de chaque sommet (taille n + 1)
-    public int[] Bone = Array.Empty<int>();
-    public float[] Weight = Array.Empty<float>();
+    public string[] Bones = [];
+    public Matrix4x4[] Bind = [];
+    public int[] Start = [];             // première influence de chaque sommet (taille n + 1)
+    public int[] Bone = [];
+    public float[] Weight = [];
 
     public static Skin? Parse(byte[] mesh, int vertexCount)
     {
@@ -37,7 +37,7 @@ public sealed class Skin
 
     private static Skin? TryParse(byte[] d, int p, int count, int n)
     {
-        Skin s = new Skin { Bones = new string[count], Bind = new Matrix4x4[count] };
+        Skin s = new() { Bones = new string[count], Bind = new Matrix4x4[count] };
         p += 4;
         for (int i = 0; i < count; i++)
         {
@@ -61,8 +61,8 @@ public sealed class Skin
             return null;
         p += 4;
         s.Start = new int[n + 1];
-        List<int> bone = new List<int>(n * 3);
-        List<float> w = new List<float>(n * 3);
+        List<int> bone = [with(n * 3)];
+        List<float> w = [with(n * 3)];
         for (int v = 0; v < n; v++)
         {
             if (p + 4 > d.Length)
@@ -84,8 +84,8 @@ public sealed class Skin
             }
         }
         s.Start[n] = bone.Count;
-        s.Bone = bone.ToArray();
-        s.Weight = w.ToArray();
+        s.Bone = [.. bone];
+        s.Weight = [.. w];
         return s;
     }
 }

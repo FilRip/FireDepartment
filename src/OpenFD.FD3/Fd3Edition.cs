@@ -10,5 +10,5 @@ public sealed class Fd3Edition : IEdition
     public bool WhiteCampaignArrows => false;
 
     public IReadOnlyList<string> CampaignStory(Localization loc, string missionDir, string? storyKey) =>
-        storyKey == null ? Array.Empty<string>() : new[] { storyKey.StartsWith('&') ? loc.Get(storyKey) : storyKey };
+        storyKey == null ? [] : new[] { storyKey.StartsWith('&') ? loc.Get(storyKey) : storyKey };
 }

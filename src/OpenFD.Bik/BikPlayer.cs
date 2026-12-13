@@ -12,7 +12,7 @@ public sealed class BikPlayer : IDisposable
     private readonly BikAudio? _audio;
     private readonly int _audioTrack = -1;
     private byte[] _packet = new byte[65536];
-    private readonly List<short[]> _blocks = new List<short[]>();
+    private readonly List<short[]> _blocks = [];
     private int _blockAt;
     private int _frame;
     private bool _imagePending;
@@ -142,7 +142,7 @@ public sealed class BikPlayer : IDisposable
         _imagePending = at < _packetLength;
     }
 
-    private int[] _rowU = Array.Empty<int>(), _rowV = Array.Empty<int>();
+    private int[] _rowU = [], _rowV = [];
 
     /// <summary>
     /// YUV 4:2:0 (BT.601, plage vidéo 16–235) vers RGBA. Chaque ligne de chrominance est entre deux lignes d'image :

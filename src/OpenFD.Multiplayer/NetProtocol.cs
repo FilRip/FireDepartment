@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace OpenFD.Multiplayer;
 
 /// <summary>Constantes du jeu en réseau.</summary>

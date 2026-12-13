@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace OpenFD.Multiplayer;
 
 /// <summary>Un ordre de joueur (même contenu qu'une ligne du journal d'une sauvegarde).</summary>
@@ -28,7 +26,7 @@ public sealed class NetCommand
 
     public static NetCommand Read(BinaryReader r)
     {
-        NetCommand c = new NetCommand { Step = r.ReadInt32(), Player = r.ReadInt32(), Op = r.ReadString(), A = r.ReadInt64(), B = r.ReadInt64(), X = r.ReadSingle(), Y = r.ReadSingle() };
+        NetCommand c = new() { Step = r.ReadInt32(), Player = r.ReadInt32(), Op = r.ReadString(), A = r.ReadInt64(), B = r.ReadInt64(), X = r.ReadSingle(), Y = r.ReadSingle() };
         if (r.ReadBoolean())
             c.S = r.ReadString();
         return c;

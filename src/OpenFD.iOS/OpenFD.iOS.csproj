@@ -32,6 +32,7 @@
     <MtouchInterpreter>-all</MtouchInterpreter>
     <!-- le jeu se sert de la réflexion (JSON) : seules les bibliothèques de .NET sont élaguées, pas celles du jeu -->
     <MtouchLink>SdkOnly</MtouchLink>
+    <LangVersion>latest</LangVersion>
   </PropertyGroup>
 
   <!-- signature : sans clé (CodesignKey vide), l'application est faite sans signature, à signer ensuite (voir LISEZMOI.md) -->

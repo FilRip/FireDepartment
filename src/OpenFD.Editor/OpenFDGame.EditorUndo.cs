@@ -1,5 +1,7 @@
 using System.Runtime.InteropServices;
+
 using Microsoft.Xna.Framework.Input;
+
 using OpenFD.Formats;
 
 namespace OpenFD.MG;
@@ -21,14 +23,14 @@ public sealed partial class OpenFDGame
     }
 
     private const int MaxUndo = 100;
-    private readonly List<EdSnapshot> _edUndo = new();
+    private readonly List<EdSnapshot> _edUndo = [];
     private readonly Stack<EdSnapshot> _edRedo = new();
     private EdSnapshot? _edUndoLast;   // l'état d'après la dernière étape
 
-    private EdSnapshot EdTakeSnapshot() => new EdSnapshot
+    private EdSnapshot EdTakeSnapshot() => new()
     {
-        Objects = _edObjects.Select(o => o.Copy()).ToList(),
-        Level = new List<LevelObject>(_edLevel.Objects),
+        Objects = [.. _edObjects.Select(o => o.Copy())],
+        Level = [.. _edLevel.Objects],
         Mis = _edMisText,
         Name = _edName,
         Packed = _edPacked,

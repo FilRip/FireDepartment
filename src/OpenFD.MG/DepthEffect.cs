@@ -1,4 +1,3 @@
-using System.Text;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace OpenFD.MG;
@@ -34,8 +33,8 @@ void main()
     if (ps_uniforms_vec4[0].x > 0.0 && texture2D(ps_s0, vD.yz).a < ps_uniforms_vec4[0].x) discard;
     gl_FragColor = vec4(vD.x, vD.x, vD.x, 1.0);
 }";
-        Fx = GlslEffect.Create(gd, vs, ps, new[] { new GlslEffect.Param("WorldViewProj", 4, true), new GlslEffect.Param("Params", 1, false) },
-            new[] { "Tex" }, new[] { ("vs_v0", VertexElementUsage.Position, 0), ("vs_v1", VertexElementUsage.TextureCoordinate, 0) }, "Depth");
+        Fx = GlslEffect.Create(gd, vs, ps, [new GlslEffect.Param("WorldViewProj", 4, true), new GlslEffect.Param("Params", 1, false)],
+            ["Tex"], [("vs_v0", VertexElementUsage.Position, 0), ("vs_v1", VertexElementUsage.TextureCoordinate, 0)], "Depth");
         _wvp = Fx.Parameters["WorldViewProj"];
         _params = Fx.Parameters["Params"];
         _tex = Fx.Parameters["Tex"];

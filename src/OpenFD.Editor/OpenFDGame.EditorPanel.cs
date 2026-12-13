@@ -1,5 +1,6 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
@@ -8,22 +9,22 @@ namespace OpenFD.MG;
 public sealed partial class OpenFDGame
 {
     private int _edTab;
-    private readonly ScrollBar[] _edBars = { new(), new(), new(), new(), new() };
-    private static string[] EdTabs => new[] { Tr("TabObjects", "Objets 3D"), Tr("TabDynamic", "Dynamiques"), Tr("TabCivilians", "Civils"), Tr("TabFiremen", "Pompiers"), Tr("TabTrees", "Arbres") };
+    private readonly ScrollBar[] _edBars = [new(), new(), new(), new(), new()];
+    private static string[] EdTabs => [Tr("TabObjects", "Objets 3D"), Tr("TabDynamic", "Dynamiques"), Tr("TabCivilians", "Civils"), Tr("TabFiremen", "Pompiers"), Tr("TabTrees", "Arbres")];
     private float _edTabScroll;          // décalage des onglets (flèches à gauche et à droite quand ils ne tiennent pas)
     private string _edListFilter = "";   // filtre de la liste de droite (noms qui contiennent ce texte)
 
     // aperçus : une image par élément, faite quand il devient visible ; celui sous la souris tourne sur lui-même
-    private readonly Dictionary<EditorItem, RenderTarget2D> _edPreviews = new();
+    private readonly Dictionary<EditorItem, RenderTarget2D> _edPreviews = [];
     private readonly LinkedList<EditorItem> _edPreviewAge = new();
-    private readonly List<EditorItem> _edWanted = new();
+    private readonly List<EditorItem> _edWanted = [];
     private EditorItem? _edHoverItem;
     private RenderTarget2D? _edHoverRt;
     private int _edPreviewSize;
     private const int MaxPreviews = 160;
     private const int PreviewsPerFrame = 6;
 
-    private List<EditorItem> EdTabItems => _edCatalog == null ? new List<EditorItem>() : _edTab switch
+    private List<EditorItem> EdTabItems => _edCatalog == null ? [] : _edTab switch
     {
         0 => _edCatalog.Objects,
         1 => _edCatalog.Dynamic,
@@ -67,7 +68,7 @@ public sealed partial class OpenFDGame
         {
             if (done >= PreviewsPerFrame || (it.Model == null && it.TreeModel == null) || _edPreviews.ContainsKey(it))
                 continue;
-            RenderTarget2D rt = new RenderTarget2D(GraphicsDevice, size, size, false, SurfaceFormat.Color, DepthFormat.Depth24, 4, RenderTargetUsage.PreserveContents);
+            RenderTarget2D rt = new(GraphicsDevice, size, size, false, SurfaceFormat.Color, DepthFormat.Depth24, 4, RenderTargetUsage.PreserveContents);
             EdRenderPreview(it, rt, -0.8f);
             _edPreviews[it] = rt;
             _edPreviewAge.AddLast(it);
@@ -155,7 +156,7 @@ public sealed partial class OpenFDGame
         EdFilterField("liste.filtre", x + pad, y + pad, w - 2 * pad, fh, _edListFilter, v => _edListFilter = v);
         float tabY = y + pad + fh + pad;
         // onglets à la largeur de leur nom ; s'ils ne tiennent pas, deux flèches les font défiler
-        float[] widths = EdTabs.Select(t => _ui.Measure(t) + 18 * s).ToArray();
+        float[] widths = [.. EdTabs.Select(t => _ui.Measure(t) + 18 * s)];
         float natural = widths.Sum(), avail = w - 2 * pad, arrowW = tabH * 0.8f;
         bool scrolls = natural > avail;
         float tabsX = x + pad + (scrolls ? arrowW + 2 * s : 0), tabsW = avail - (scrolls ? 2 * (arrowW + 2 * s) : 0);
@@ -222,7 +223,7 @@ public sealed partial class OpenFDGame
         _ui.End();
 
         string filter = EdFilterOf("liste.filtre", _edListFilter);
-        List<EditorItem> items = EdTabItems.Where(i => EdNameMatches(i.Name, filter)).ToList();
+        List<EditorItem> items = [.. EdTabItems.Where(i => EdNameMatches(i.Name, filter))];
         sbW = EdScrollW;
         float gap = 6 * s, tileW = MathF.Max(40, (cw - sbW - 3 * gap) / 2), imgH = tileW, tileH = imgH + _ui.LineHeight + 2 * gap;
         _edPreviewSize = (int)tileW;
@@ -328,35 +329,35 @@ public sealed partial class OpenFDGame
                 _ui.Rect(l, t, r - l, b - t, new SN.Vector4(0, 0, 0, 1));
                 break;
             case EditorItemKind.FlameJet:
-            {
-                // une gerbe : traits orange de plus en plus écartés, de gauche à droite
-                SN.Vector4 o1 = new SN.Vector4(1f, 0.55f, 0.1f, 1), o2 = new SN.Vector4(1f, 0.85f, 0.3f, 1);
-                float cy = (t + b) / 2, jw = r - l, hh = (b - t) * 0.3f;
-                _ui.Line(l + jw * 0.1f, cy, r - jw * 0.1f, cy, o2, 3 * s);
-                _ui.Line(l + jw * 0.1f, cy, r - jw * 0.1f, cy - hh, o1, 3 * s);
-                _ui.Line(l + jw * 0.1f, cy, r - jw * 0.1f, cy + hh, o1, 3 * s);
-                break;
-            }
+                {
+                    // une gerbe : traits orange de plus en plus écartés, de gauche à droite
+                    SN.Vector4 o1 = new(1f, 0.55f, 0.1f, 1), o2 = new(1f, 0.85f, 0.3f, 1);
+                    float cy = (t + b) / 2, jw = r - l, hh = (b - t) * 0.3f;
+                    _ui.Line(l + jw * 0.1f, cy, r - jw * 0.1f, cy, o2, 3 * s);
+                    _ui.Line(l + jw * 0.1f, cy, r - jw * 0.1f, cy - hh, o1, 3 * s);
+                    _ui.Line(l + jw * 0.1f, cy, r - jw * 0.1f, cy + hh, o1, 3 * s);
+                    break;
+                }
             case EditorItemKind.Camera:
-            {
-                SN.Vector4 c = new SN.Vector4(0.4f, 0.7f, 1, 1);
-                float bh = (b - t) * 0.5f, by = (t + b) / 2 - bh / 2;
-                _ui.Rect(l, by, (r - l) * 0.62f, bh, c);
-                float lx = l + (r - l) * 0.62f;
-                _ui.Line(lx, (t + b) / 2, r, by - bh * 0.2f, c, 4 * s);
-                _ui.Line(lx, (t + b) / 2, r, by + bh * 1.2f, c, 4 * s);
-                _ui.Line(r, by - bh * 0.2f, r, by + bh * 1.2f, c, 4 * s);
-                break;
-            }
+                {
+                    SN.Vector4 c = new(0.4f, 0.7f, 1, 1);
+                    float bh = (b - t) * 0.5f, by = (t + b) / 2 - bh / 2;
+                    _ui.Rect(l, by, (r - l) * 0.62f, bh, c);
+                    float lx = l + (r - l) * 0.62f;
+                    _ui.Line(lx, (t + b) / 2, r, by - bh * 0.2f, c, 4 * s);
+                    _ui.Line(lx, (t + b) / 2, r, by + bh * 1.2f, c, 4 * s);
+                    _ui.Line(r, by - bh * 0.2f, r, by + bh * 1.2f, c, 4 * s);
+                    break;
+                }
             case EditorItemKind.Waypoint:
-            {
-                SN.Vector4 c = new SN.Vector4(0.45f, 0.75f, 1, 1);
-                float cxm = (l + r) / 2;
-                _ui.Line(cxm, t, cxm, b, c, 4 * s);
-                _ui.Rect(cxm, t, (r - l) * 0.4f, (b - t) * 0.3f, c);
-                _ui.Disc(cxm, b, 6 * s, c);
-                break;
-            }
+                {
+                    SN.Vector4 c = new(0.45f, 0.75f, 1, 1);
+                    float cxm = (l + r) / 2;
+                    _ui.Line(cxm, t, cxm, b, c, 4 * s);
+                    _ui.Rect(cxm, t, (r - l) * 0.4f, (b - t) * 0.3f, c);
+                    _ui.Disc(cxm, b, 6 * s, c);
+                    break;
+                }
         }
     }
 

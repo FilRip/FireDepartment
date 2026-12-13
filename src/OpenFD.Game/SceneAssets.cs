@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Numerics;
 using System.Text.RegularExpressions;
+
 using OpenFD.Formats;
 
 namespace OpenFD.Game;
@@ -11,10 +12,10 @@ namespace OpenFD.Game;
 /// Les chemins de modèles sont relatifs à Gfx et sans extension : « Placeable\bank_chair_01 »,
 /// « Unit\CivilianVehicle\veh_c_ford4 ».
 /// </summary>
-public sealed class SceneAssets
+public sealed class SceneAssets(GameFiles files)
 {
-    private readonly GameFiles _files;
-    private readonly Dictionary<string, ClassFile> _classCache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly GameFiles _files = files;
+    private readonly Dictionary<string, ClassFile> _classCache = [with(StringComparer.OrdinalIgnoreCase)];
     private readonly ConcurrentDictionary<string, Dictionary<string, string>> _texIndex = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, MeshAsset> _meshes = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>
@@ -24,7 +25,7 @@ public sealed class SceneAssets
     private readonly ConcurrentDictionary<string, List<Node>> _parts = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Pièces gardées pour cette clé, sinon cherchées une fois (une erreur n'est pas gardée : redonnée à chaque appel).</summary>
-    private List<Node> CachedParts(string key, Func<List<Node>> find) => new List<Node>(_parts.GetOrAdd(key, _ => find()));
+    private List<Node> CachedParts(string key, Func<List<Node>> find) => [.. _parts.GetOrAdd(key, _ => find())];
     private static readonly ConcurrentDictionary<string, byte> _missing = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
@@ -37,7 +38,6 @@ public sealed class SceneAssets
             Console.WriteLine($"Fichier manquant ({what}) : Data\\{path}" + (forWhat != null ? $"  — pour {forWhat}" : ""));
     }
 
-    public SceneAssets(GameFiles files) => _files = files;
     public GameFiles Files => _files;
 
     /// <summary>Oublie ce qui a été lu (l'éditeur de missions vient d'écrire des fichiers).</summary>
@@ -85,9 +85,9 @@ public sealed class SceneAssets
         lock (_sceneNames)
             if (_sceneNames.TryGetValue(mission, out List<string>? known))
                 return known;
-        List<string> names = new List<string> { mission, "level_" + mission };
+        List<string> names = [mission, "level_" + mission];
         string prefix = $"Gfx\\Mission\\{GfxDir(mission)}\\";
-        List<string> files = _files.List(prefix).Select(p => p[(p.LastIndexOf('\\') + 1)..]).ToList();
+        List<string> files = [.. _files.List(prefix).Select(p => p[(p.LastIndexOf('\\') + 1)..])];
         bool found = names.Any(n => files.Any(f => f.Equals(n + ".sg", StringComparison.OrdinalIgnoreCase) || f.Equals("FGD_" + n + ".sg", StringComparison.OrdinalIgnoreCase)));
         if (!found)
             foreach (string f in files)
@@ -98,7 +98,7 @@ public sealed class SceneAssets
         return names;
     }
 
-    private readonly Dictionary<string, List<string>> _sceneNames = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, List<string>> _sceneNames = [with(StringComparer.OrdinalIgnoreCase)];
 
     public bool HasGfx(string mission) => _files.List("Gfx\\Mission\\" + mission + "\\").Any();
 
@@ -120,7 +120,7 @@ public sealed class SceneAssets
     public List<Node> Scenery(string mission, bool onlyMasks = false)
     {
         string prefix = $"Gfx\\Mission\\{GfxDir(mission)}\\";
-        List<Node> list = new List<Node>();
+        List<Node> list = [];
         bool masks = onlyMasks;
         foreach (string sg in _files.List(prefix).Where(p =>
                  {
@@ -152,7 +152,7 @@ public sealed class SceneAssets
 
     public static string GfxPath(string baseDir, string model)
     {
-        List<string> parts = new List<string>(baseDir.Split('\\'));
+        List<string> parts = [.. baseDir.Split('\\')];
         foreach (string seg in model.Replace('/', '\\').Split('\\', StringSplitOptions.RemoveEmptyEntries))
             if (seg == "..")
             {
@@ -167,8 +167,8 @@ public sealed class SceneAssets
     /// <summary>Objets posés et civils : classe → [DISPLAY] Model → Gfx\&lt;dossier&gt;\&lt;modèle&gt;.sg.</summary>
     public List<Placed> Placeables(Level level)
     {
-        List<Placed> res = new List<Placed>();
-        Dictionary<string, string?> models = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        List<Placed> res = [];
+        Dictionary<string, string?> models = [with(StringComparer.OrdinalIgnoreCase)];
         foreach (LevelObject o in level.Objects.Where(o => (o.Kind == EntityKind.Placeable || o.Kind == EntityKind.Civilian) && o.HasTransform))
         {
             if (!models.TryGetValue(o.ClassPath, out string? model))
@@ -192,7 +192,7 @@ public sealed class SceneAssets
     /// <summary>Arbres SpeedTree : modèle, hauteur, graine et textures d'écorce et de feuillage.</summary>
     public List<TreeInfo> Trees(Level level)
     {
-        List<TreeInfo> res = new List<TreeInfo>();
+        List<TreeInfo> res = [];
         foreach (LevelObject o in level.Objects.Where(o => o.Kind == EntityKind.Placeable && o.HasTransform))
         {
             ClassFile? c = Class(o);
@@ -202,7 +202,7 @@ public sealed class SceneAssets
             byte[]? spt = _files.TryRead("Gfx\\Speedtree\\" + model + ".spt");
             if (spt == null)
                 ReportMissing("arbre", "Gfx\\Speedtree\\" + model + ".spt", o.ClassPath);
-            List<string> tex = new List<string>();
+            List<string> tex = [];
             if (spt != null)
                 foreach (Match mt in Regex.Matches(System.Text.Encoding.Latin1.GetString(spt), @"([A-Za-z0-9_]+)\.tga"))
                     tex.Add(mt.Groups[1].Value);
@@ -238,10 +238,9 @@ public sealed class SceneAssets
         if (!model.Contains('\\'))
             model = "Placeable\\" + model;
         if (_files.TryRead("Gfx\\" + model + ".sg") is not { } sg)
-            return new List<Node>();
+            return [];
         Dictionary<string, (string parent, Matrix4x4 m)> nodes = Rooms.SceneNodes(sg);
-        return nodes.Keys.Where(k => _files.TryRead("Gfx\\" + dir + "\\" + k + ".mesh") != null)
-            .Select(k => new Node(dir + "\\" + k, PartWorld(nodes, k))).ToList();
+        return [.. nodes.Keys.Where(k => _files.TryRead("Gfx\\" + dir + "\\" + k + ".mesh") != null).Select(k => new Node(dir + "\\" + k, PartWorld(nodes, k)))];
     }
 
     private static readonly Regex WreckRootRx = new(@"(_e0?2|_dead(_e0?2)?)$", RegexOptions.IgnoreCase);
@@ -259,10 +258,10 @@ public sealed class SceneAssets
         if (!model.Contains('\\'))
             model = "Placeable\\" + model;
         if (_files.TryRead("Gfx\\" + model + ".sg") is not { } sg)
-            return new List<Node>();
+            return [];
         Dictionary<string, (string parent, Matrix4x4 m)> nodes = Rooms.SceneNodes(sg);
         HashSet<string> roots = nodes.Keys.Where(k => WreckRootRx.IsMatch(k)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        List<Node> parts = new List<Node>();
+        List<Node> parts = [];
         foreach (string k in nodes.Keys)
         {
             if (!UnderAny(nodes, k, roots))
@@ -303,10 +302,9 @@ public sealed class SceneAssets
         if (!model.Contains('\\'))
             model = "Placeable\\" + model;
         if (_files.TryRead("Gfx\\" + model + ".sg") is not { } sg)
-            return new List<Node>();
+            return [];
         Dictionary<string, (string parent, Matrix4x4 m)> nodes = Rooms.SceneNodes(sg);
-        return nodes.Keys.Where(k => k.ToUpperInvariant().Contains("_MASK") && _files.TryRead("Gfx\\" + dir + "\\" + k + ".mesh") != null)
-            .Select(k => new Node(dir + "\\" + k, PartWorld(nodes, k))).ToList();
+        return [.. nodes.Keys.Where(k => k.ToUpperInvariant().Contains("_MASK") && _files.TryRead("Gfx\\" + dir + "\\" + k + ".mesh") != null).Select(k => new Node(dir + "\\" + k, PartWorld(nodes, k)))];
     }
 
     /// <summary>
@@ -317,8 +315,8 @@ public sealed class SceneAssets
     private static Matrix4x4 PartWorld(Dictionary<string, (string parent, Matrix4x4 m)> nodes, string k)
     {
         Matrix4x4 w = Rooms.World(nodes, k);
-        List<Vector3> stateOffsets = nodes.Where(kv => StateRx.IsMatch(kv.Key) && !nodes.ContainsKey(kv.Value.parent))
-            .Select(kv => kv.Value.m.Translation).Distinct().ToList();
+        List<Vector3> stateOffsets = [.. nodes.Where(kv => StateRx.IsMatch(kv.Key) && !nodes.ContainsKey(kv.Value.parent))
+            .Select(kv => kv.Value.m.Translation).Distinct()];
         if (stateOffsets.Count < 2)
             return w;
         // nœud d'état (au sommet) qui porte cette pièce
@@ -354,13 +352,12 @@ public sealed class SceneAssets
         string path = model.Contains('\\') ? model : "Placeable\\" + model;
         byte[]? sg = _files.TryRead("Gfx\\" + path + ".sg");
         if (sg == null)
-            return new List<Node>();
+            return [];
         Dictionary<string, (string parent, Matrix4x4 m)> nodes = Rooms.SceneNodes(sg);
-        return nodes.Keys
+        return [.. nodes.Keys
             .Where(k => LightPartRx.IsMatch(k) && !BeaconSkipRx.IsMatch(k) && StateNumber(k) is -1 or 1
                         && _files.TryRead("Gfx\\" + dir + "\\" + k + ".mesh") != null)
-            .Select(k => new Node(dir + "\\" + k, PartWorld(nodes, k)))
-            .ToList();
+            .Select(k => new Node(dir + "\\" + k, PartWorld(nodes, k)))];
     }
 
     /// <summary>Pièces d'un modèle (état intact _e1, niveau de détail maximal, sans débris).</summary>
@@ -381,31 +378,29 @@ public sealed class SceneAssets
             Dictionary<string, (string parent, Matrix4x4 m)> nodes0 = Rooms.SceneNodes(_files.Read("Gfx\\" + m0 + ".sg"));
             string suffix = "_" + state;
             int wanted = state.Length > 1 && (state[0] == 'e' || state[0] == 'E') && int.TryParse(state[1..], out int n) ? n : -1;
-            List<string> hit = nodes0.Keys.Where(k => (wanted > 0 ? StateNumber(k) == wanted : k.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)) && _files.TryRead("Gfx\\" + dir0 + "\\" + k + ".mesh") != null).ToList();
+            List<string> hit = [.. nodes0.Keys.Where(k => (wanted > 0 ? StateNumber(k) == wanted : k.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)) && _files.TryRead("Gfx\\" + dir0 + "\\" + k + ".mesh") != null)];
             if (hit.Count > 0)
             {
                 // pièces de cet état, plus celles qui n'ont pas d'état (roues…)
                 IEnumerable<string> plain = nodes0.Keys.Where(k => !StateRx.IsMatch(k) && !k.EndsWith("_dead", StringComparison.OrdinalIgnoreCase)
                     && _files.TryRead("Gfx\\" + dir0 + "\\" + k + ".mesh") != null
                     && !k.ToUpperInvariant().Contains("_COLL") && !k.ToUpperInvariant().Contains("MASK") && !SkipRx.IsMatch(k));
-                return hit.Concat(state == "dead" ? Enumerable.Empty<string>() : plain).Distinct()
-                    .Select(k => new Node(dir0 + "\\" + k, PartWorld(nodes0, k))).ToList();
+                return [.. hit.Concat(state == "dead" ? [] : plain).Distinct().Select(k => new Node(dir0 + "\\" + k, PartWorld(nodes0, k)))];
             }
         }
         string dir = model.Contains('\\') ? model[..model.LastIndexOf('\\')] : "Placeable";
         if (!model.Contains('\\'))
             model = "Placeable\\" + model;
         Dictionary<string, (string parent, Matrix4x4 m)> nodes = Rooms.SceneNodes(_files.Read("Gfx\\" + model + ".sg"));
-        List<string> withMesh = nodes.Keys.Where(k => _files.TryRead("Gfx\\" + dir + "\\" + k + ".mesh") != null).ToList();
+        List<string> withMesh = [.. nodes.Keys.Where(k => _files.TryRead("Gfx\\" + dir + "\\" + k + ".mesh") != null)];
         // (un modèle sans pièce intacte, comme Mall_Big_shopwindow_2_e02 seul : tout est dessiné)
         bool hasStates = withMesh.Any(k => StateNumber(k) == 1);
-        return withMesh
+        return [.. withMesh
             .Where(k => !hasStates || StateNumber(k) is -1 or 1)
             .Where(k => !k.ToUpperInvariant().Contains("_COLL") && !k.ToUpperInvariant().Contains("MASK") && !SkipRx.IsMatch(k))
             .Select(k => new Node(dir + "\\" + k, PartWorld(nodes, k)))
             // pièces de l'état brûlé (texture « …_brul ») : seulement après destruction
-            .Where(n => { try { return !LoadMesh("", n.Mesh, "gfx").Groups.All(g => g.Diffuse != null && g.Diffuse.Contains("_brul", StringComparison.OrdinalIgnoreCase)); } catch { return true; } })
-            .ToList();
+            .Where(n => { try { return !LoadMesh("", n.Mesh, "gfx").Groups.All(g => g.Diffuse != null && g.Diffuse.Contains("_brul", StringComparison.OrdinalIgnoreCase)); } catch { return true; } })];
     }
 
     /// <summary>
@@ -437,7 +432,7 @@ public sealed class SceneAssets
             // ajouté la rendrait illisible et le personnage resterait figé, bras écartés, avec toutes ses pièces
             if (src != null && Skin.Parse(meshBytes, m.VertexCount) == null)
                 CoplanarFix.Separate(m);
-            List<Group> groups = m.Groups.Select(gr =>
+            List<Group> groups = [.. m.Groups.Select(gr =>
             {
                 byte[]? matBytes = _files.TryRead(prefix + "Shaders\\" + gr.material);
                 Material? mat = matBytes != null ? Material.Load(matBytes, gr.material) : null;
@@ -449,7 +444,7 @@ public sealed class SceneAssets
                 string? dirt = mat?.Textures.Skip(1).FirstOrDefault(t => !Regex.IsMatch(t, "burn|light|refl|_spe|_opa|dummy", RegexOptions.IgnoreCase));
                 (string? env, string? cube) = Reflection(mission, mat);
                 return new Group(gr.start, gr.count, gr.material, mat?.Diffuse, CutOut(mission, mat?.Diffuse), dirt, env, cube);
-            }).ToList();
+            })];
             // uv0 = couleur (premier emplacement) ; uv1 = éclairage précalculé (dernier emplacement présent)
             int uvA = Array.FindIndex(m.Uv, u => u != null), uvB = Array.FindLastIndex(m.Uv, u => u != null);
             if (uvB == uvA)
@@ -471,7 +466,8 @@ public sealed class SceneAssets
                 lightmap = null;
             return new MeshAsset
             {
-                Mesh = m, Groups = groups,
+                Mesh = m,
+                Groups = groups,
                 Uv0 = uvA >= 0 ? m.Uv[uvA]! : new float[2 * m.VertexCount],
                 Uv1 = uvB >= 0 ? m.Uv[uvB] : null,
                 Lightmap = uvB >= 0 ? lightmap : null,
@@ -486,14 +482,14 @@ public sealed class SceneAssets
     public bool GroundLightmaps;
 
     /// <summary>Tuile du sol : « FGD_&lt;nom&gt;_tile_&lt;x&gt;_&lt;y&gt; ».</summary>
-    private static readonly Regex GroundTileRx = new Regex(@"^FGD_(.+)_tile_\d+_\d+$", RegexOptions.IgnoreCase);
+    private static readonly Regex GroundTileRx = new(@"^FGD_(.+)_tile_\d+_\d+$", RegexOptions.IgnoreCase);
 
     /// <summary>Chemin de la texture (DDS) dans les banques ; cherche aussi dans celles des autres missions.</summary>
     public string? ResolveTex(string mission, string name, bool fallback = true)
     {
         Dictionary<string, string> idx = _texIndex.GetOrAdd(mission, mi =>
         {
-            Dictionary<string, string> dict = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            Dictionary<string, string> dict = [with(StringComparer.OrdinalIgnoreCase)];
             foreach (string p in _files.List("Gfx\\Textures\\"))
             {
                 string[] parts = p.Split('\\');
@@ -516,7 +512,7 @@ public sealed class SceneAssets
                  .Select(kv => kv.Value).FirstOrDefault();
         if (found != null || !fallback)
             return found;
-        _missions ??= _files.List("Gfx\\Textures\\").Select(p => p.Split('\\')[2]).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(m => m == "_cache" ? 1 : 0).ToList();
+        _missions ??= [.. _files.List("Gfx\\Textures\\").Select(p => p.Split('\\')[2]).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(m => m == "_cache" ? 1 : 0)];
         foreach (string other in _missions)
             if (!other.Equals(mission, StringComparison.OrdinalIgnoreCase) && ResolveTex(other, name, false) is { } f)
                 return f;
@@ -548,7 +544,7 @@ public sealed class SceneAssets
     public bool MayHaveLightmap(string mission, string name) =>
         _lightmapNames.GetOrAdd(mission, mi =>
         {
-            HashSet<string> set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            HashSet<string> set = [with(StringComparer.OrdinalIgnoreCase)];
             foreach (string p in _files.List("Gfx\\Textures\\"))
             {
                 string b = p[(p.LastIndexOf('\\') + 1)..];
@@ -598,7 +594,7 @@ public sealed class SceneAssets
     {
         if (mat?.Diffuse is not { } diff || ResolveTex(mission, diff) is not { } dp || !Leaf(dp).Contains("spe", StringComparison.OrdinalIgnoreCase))
             return (null, null);
-        List<string> faces = mat.Textures.Skip(1).Where(t => CubeFaceRx.IsMatch(Leaf(t)) && !SphereRx.IsMatch(t)).ToList();
+        List<string> faces = [.. mat.Textures.Skip(1).Where(t => CubeFaceRx.IsMatch(Leaf(t)) && !SphereRx.IsMatch(t))];
         if (faces.Count >= 2)
             return (null, ResolveCube(mission, Path.GetFileNameWithoutExtension(Leaf(faces[0])).Trim()));
         string? sphere = mat.Textures.Skip(1).FirstOrDefault(t => SphereRx.IsMatch(t));
@@ -608,8 +604,8 @@ public sealed class SceneAssets
     /// <summary>Décor de reflet (« …_cube ») qui commence par cette face : celui de la mission, sinon d'une autre.</summary>
     public string? ResolveCube(string mission, string face)
     {
-        _cubes ??= _files.List("Gfx\\Textures\\").Where(p => Regex.IsMatch(p, @"_cube(\.dds)?$", RegexOptions.IgnoreCase)).ToList();
-        List<string> match = _cubes.Where(p => Leaf(p).StartsWith(face, StringComparison.OrdinalIgnoreCase)).ToList();
+        _cubes ??= [.. _files.List("Gfx\\Textures\\").Where(p => Regex.IsMatch(p, @"_cube(\.dds)?$", RegexOptions.IgnoreCase))];
+        List<string> match = [.. _cubes.Where(p => Leaf(p).StartsWith(face, StringComparison.OrdinalIgnoreCase))];
         return match.FirstOrDefault(p => p.Split('\\')[2].Equals(mission, StringComparison.OrdinalIgnoreCase)) ?? match.FirstOrDefault();
     }
     private List<string>? _cubes;

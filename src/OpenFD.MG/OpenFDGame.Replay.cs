@@ -1,9 +1,10 @@
 ﻿using System.Text.Json;
+
+using Microsoft.Xna.Framework.Input;
+
 using OpenFD.Formats;
 using OpenFD.Game;
-using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Graphics;
-using Microsoft.Xna.Framework.Input;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
@@ -16,13 +17,13 @@ namespace OpenFD.MG;
 public sealed partial class OpenFDGame
 {
     private SavedGame? _replay;                    // partie revue, ou null
-    private List<JournalEntry> _replayTodo = new();
+    private List<JournalEntry> _replayTodo = [];
     private int _replayNext;                       // prochain ordre à redonner
     private bool _listReplays;                     // l'écran 4 montre les replays (et non les sauvegardes)
     private bool _replayGameplay;                  // réglages de jeu du replay ou de la partie rechargée en place (ceux du joueur reviennent après)
 
     private const int ReplayJump = 300;            // ±30 s (pas de 0,1 s)
-    private static readonly float[] ReplaySpeeds = { 1, 2, 4, 8 };
+    private static readonly float[] ReplaySpeeds = [1, 2, 4, 8];
 
     private static string ReplaysDir => Path.Combine(Settings.SaveDir, "FD3_CSharp_replays");
 
@@ -35,10 +36,15 @@ public sealed partial class OpenFDGame
         if (_replay != null || EditorMode || TestMission != null || _session == null)
             return;
         bool net = _netGame && _net != null;
-        SavedGame g = new SavedGame
+        SavedGame g = new()
         {
-            Mission = _mission, Difficulty = _difficulty, Nationality = _gameNationality, Date = DateTime.Now,
-            Steps = _session.Steps, Journal = _journal.ToList(), Won = won,
+            Mission = _mission,
+            Difficulty = _difficulty,
+            Nationality = _gameNationality,
+            Date = DateTime.Now,
+            Steps = _session.Steps,
+            Journal = [.. _journal],
+            Won = won,
             Gameplay = net && !string.IsNullOrEmpty(_net!.Settings) ? _net.Settings : _activeGameplay,
             Players = net ? _net!.Players.Count + 1 : 0,   // les autres joueurs, et soi-même
             Night = _night,   // revu de nuit si la partie était jouée de nuit
@@ -60,7 +66,7 @@ public sealed partial class OpenFDGame
     /// <summary>Liste des replays (les plus récents d'abord).</summary>
     private List<(string path, SavedGame game)> Replays()
     {
-        List<(string path, SavedGame game)> list = new();
+        List<(string path, SavedGame game)> list = [];
         try
         {
             if (Directory.Exists(ReplaysDir))
@@ -110,7 +116,7 @@ public sealed partial class OpenFDGame
         {
             Console.WriteLine("Replay, réglages de jeu : " + ex.Message);
         }
-        _replayTodo = g.Journal.OrderBy(e => e.Step).ToList();
+        _replayTodo = [.. g.Journal.OrderBy(e => e.Step)];
         _replayNext = 0;
         _speed = 1;
         _paused = false;
@@ -364,9 +370,9 @@ public sealed partial class OpenFDGame
         if (_replay is not { } g || _menu || _session == null)
             return;
         ReplayLayout l = ReplayPanel();
-        SN.Vector4 accent = new SN.Vector4(1f, 0.48f, 0.18f, 1);
-        SN.Vector4 txt = new SN.Vector4(0.93f, 0.92f, 0.9f, 1);
-        SN.Vector4 muted = new SN.Vector4(0.62f, 0.62f, 0.62f, 1);
+        SN.Vector4 accent = new(1f, 0.48f, 0.18f, 1);
+        SN.Vector4 txt = new(0.93f, 0.92f, 0.9f, 1);
+        SN.Vector4 muted = new(0.62f, 0.62f, 0.62f, 1);
         (float mx, float my) = Fb(PointerState().X, PointerState().Y);
         _ui.Begin();
         _ui.Rect(l.X, l.Y, l.W, l.H, new SN.Vector4(0.07f, 0.07f, 0.09f, 0.82f));
@@ -421,7 +427,7 @@ public sealed partial class OpenFDGame
     /// <summary>Deux triangles accolés (reculer : vers la gauche ; avancer : vers la droite), centrés dans le bouton.</summary>
     private void DrawTriangles((float X, float Y, float W, float H) r, float ih, bool right)
     {
-        SN.Vector4 c = new SN.Vector4(0.93f, 0.92f, 0.9f, 1);
+        SN.Vector4 c = new(0.93f, 0.92f, 0.9f, 1);
         float tw = ih * 0.62f, x0 = r.X + (r.W - 2 * tw) / 2, y0 = r.Y + (r.H - ih) / 2;
         Triangle(x0, y0, tw, ih, right, c);
         Triangle(x0 + tw, y0, tw, ih, right, c);
@@ -446,7 +452,7 @@ public sealed partial class OpenFDGame
     private void ReplaySelfTest()
     {
         UnitManager um = _session.Units;
-        Dictionary<int, string> marks = new Dictionary<int, string>();
+        Dictionary<int, string> marks = [];
         void RunTo(int step)
         {
             while (_session.Steps < step)
@@ -456,7 +462,7 @@ public sealed partial class OpenFDGame
         SkipCinematic();
         RunTo(_session.Steps + 50);
         int s0 = _session.Steps;
-        List<Unit> men = um.Active.Where(u => !u.IsVehicle).ToList();
+        List<Unit> men = [.. um.Active.Where(u => !u.IsVehicle)];
         if (_session.Fire.HotPoints.FirstOrDefault(h => h.IsBurning) is { } fire && men.Count > 0)
             DoAttack(men[0], fire);
         if (men.Count > 1)
@@ -469,7 +475,7 @@ public sealed partial class OpenFDGame
             DoFetch(men[3], civ);
         RunTo(s0 + 900);
         RunTo(s0 + 1500);
-        SavedGame g = new SavedGame { Mission = _mission, Difficulty = _difficulty, Nationality = _gameNationality, Date = DateTime.Now, Steps = _session.Steps, Journal = _journal.ToList(), Won = true };
+        SavedGame g = new() { Mission = _mission, Difficulty = _difficulty, Nationality = _gameNationality, Date = DateTime.Now, Steps = _session.Steps, Journal = [.. _journal], Won = true };
         // FD3_REPLAY_TEST=liste : le replay est enregistré comme à la fin d'une mission, puis la liste des replays s'ouvre
         if (Environment.GetEnvironmentVariable("FD3_REPLAY_TEST") == "liste")
         {

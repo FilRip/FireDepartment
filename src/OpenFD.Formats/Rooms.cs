@@ -22,7 +22,7 @@ public static class Rooms
     /// <summary>Nœuds du graphe de scène : nom → (parent, matrice locale, convention vecteur-ligne).</summary>
     public static Dictionary<string, (string parent, Matrix4x4 m)> SceneNodes(byte[] d)
     {
-        Dictionary<string, (string, Matrix4x4)> res = new Dictionary<string, (string, Matrix4x4)>();
+        Dictionary<string, (string, Matrix4x4)> res = [];
         static bool Printable(ReadOnlySpan<byte> b)
         {
             if (b.Length == 0)
@@ -64,7 +64,7 @@ public static class Rooms
                 continue;
             if (new[] { f[0], f[1], f[2], f[4], f[5], f[6], f[8], f[9], f[10] }.Any(v => MathF.Abs(v) > 1e3f))
                 continue;
-            Matrix4x4 m = new Matrix4x4(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8], f[9], f[10], f[11], f[12], f[13], f[14], f[15]);
+            Matrix4x4 m = new(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8], f[9], f[10], f[11], f[12], f[13], f[14], f[15]);
             res.TryAdd(Encoding.ASCII.GetString(name), (Encoding.ASCII.GetString(parent), m));
         }
         return res;
@@ -104,9 +104,9 @@ public static class Rooms
         string prefix = "Gfx\\Mission\\" + mission + "\\";
         string? sg = files.List(prefix).FirstOrDefault(p => p[(p.LastIndexOf('\\') + 1)..].Equals(mission + ".sg", StringComparison.OrdinalIgnoreCase));
         if (sg == null)
-            return new();
+            return [];
         Dictionary<string, (string parent, Matrix4x4 m)> nodes = SceneNodes(files.Read(sg));
-        List<Room> rooms = new List<Room>();
+        List<Room> rooms = [];
         foreach (string k in nodes.Keys)
         {
             string up = k.ToUpperInvariant();
@@ -115,8 +115,8 @@ public static class Rooms
             if (files.TryRead(prefix + k + ".mesh") is not { } mesh || MeshBox(mesh) is not { } box)
                 continue;
             Matrix4x4 w = World(nodes, k);
-            Vector3 lo = new Vector3(float.MaxValue);
-            Vector3 hi = new Vector3(float.MinValue);
+            Vector3 lo = new(float.MaxValue);
+            Vector3 hi = new(float.MinValue);
             foreach (float x in new[] { box.min.X, box.max.X })
                 foreach (float y in new[] { box.min.Y, box.max.Y })
                     foreach (float z in new[] { box.min.Z, box.max.Z })

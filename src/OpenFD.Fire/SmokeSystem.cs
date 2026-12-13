@@ -1,4 +1,5 @@
 using System.Numerics;
+
 using OpenFD.Formats;
 
 namespace OpenFD.Fire;
@@ -13,22 +14,22 @@ namespace OpenFD.Fire;
 /// </summary>
 public sealed class SmokeSystem
 {
-    public List<SmokePoint> Points { get; } = new();
-    public Dictionary<uint, SmokePoint> ById { get; } = new();
-    public List<(HotPoint hp, SmokePoint sp)> Sources { get; } = new();
-    private readonly Dictionary<string, List<SmokePoint>> _rooms = new();
-    private readonly Dictionary<string, List<HotPoint>> _roomHotPoints = new();
-    private readonly Dictionary<string, (float timer, bool first)> _flashover = new();
+    public List<SmokePoint> Points { get; } = [];
+    public Dictionary<uint, SmokePoint> ById { get; } = [];
+    public List<(HotPoint hp, SmokePoint sp)> Sources { get; } = [];
+    private readonly Dictionary<string, List<SmokePoint>> _rooms = [];
+    private readonly Dictionary<string, List<HotPoint>> _roomHotPoints = [];
+    private readonly Dictionary<string, (float timer, bool first)> _flashover = [];
     /// <summary>Vitesse d'échange (par seconde, pour un poids 1). Ajustée : 0,3.</summary>
     public float DiffusionRate = 0.3f;
     /// <summary>Si renseignée, deux points séparés par un mur de la grille n'échangent pas.</summary>
     public Grid? Walls;
     private List<(int i, int j, float w)>? _pairs;
-    private float[] _delta = Array.Empty<float>();
+    private float[] _delta = [];
 
     private void BuildPairs()
     {
-        _pairs = new();
+        _pairs = [];
         _delta = new float[Points.Count];
         for (int i = 0; i < Points.Count; i++)
             for (int j = i + 1; j < Points.Count; j++)
@@ -46,13 +47,13 @@ public sealed class SmokeSystem
                 _pairs.Add((i, j, 1 - d / r));
             }
     }
-    public List<string> Log { get; } = new();
+    public List<string> Log { get; } = [];
 
     public static SmokeSystem Load(Level level, GameFiles files, FireWorld fire, IReadOnlyDictionary<uint, string>? rooms)
     {
-        SmokeSystem sys = new SmokeSystem();
-        Dictionary<string, ClassFile> cache = new Dictionary<string, ClassFile>(StringComparer.OrdinalIgnoreCase);
-        Dictionary<string, SmokePointClass> classes = new Dictionary<string, SmokePointClass>(StringComparer.OrdinalIgnoreCase);
+        SmokeSystem sys = new();
+        Dictionary<string, ClassFile> cache = [with(StringComparer.OrdinalIgnoreCase)];
+        Dictionary<string, SmokePointClass> classes = [with(StringComparer.OrdinalIgnoreCase)];
         foreach (LevelObject o in level.Objects.Where(o => o.Kind == EntityKind.SmokePoint && o.HasTransform))
         {
             if (!classes.TryGetValue(o.ClassPath, out SmokePointClass? sc))
@@ -61,7 +62,7 @@ public sealed class SmokeSystem
                 sc = SmokePointClass.From(o.ClassName, ClassFile.Load(files, rel, cache));
                 classes[o.ClassPath] = sc;
             }
-            SmokePoint sp = new SmokePoint { Id = o.Id, Name = o.Name, Class = sc, Position = o.Position, Max = sc.IntensityMax };
+            SmokePoint sp = new() { Id = o.Id, Name = o.Name, Class = sc, Position = o.Position, Max = sc.IntensityMax };
             // état initial : composant FE01, bloc v3 (+5 actif, +10 intensité, +14 max)
             if (o.GetComponent(0xFE01) is { } c)
             {
@@ -90,7 +91,7 @@ public sealed class SmokeSystem
         foreach (SmokePoint sp in sys.Points.Where(p => p.Room != ""))
         {
             if (!sys._rooms.TryGetValue(sp.Room, out List<SmokePoint>? l))
-                sys._rooms[sp.Room] = l = new();
+                sys._rooms[sp.Room] = l = [];
             l.Add(sp);
         }
         if (rooms != null)
@@ -98,7 +99,7 @@ public sealed class SmokeSystem
                 if (rooms.TryGetValue(hp.Id, out string? r) && r != "")
                 {
                     if (!sys._roomHotPoints.TryGetValue(r, out List<HotPoint>? l))
-                        sys._roomHotPoints[r] = l = new();
+                        sys._roomHotPoints[r] = l = [];
                     l.Add(hp);
                 }
         return sys;
@@ -192,8 +193,8 @@ public sealed class SmokeSystem
 
     public float Total => Points.Sum(p => p.Intensity);
 
-    private List<(int i, int j, float w)> _openingPairs = new();
-    private List<(int i, float w)> _vents = new();
+    private List<(int i, int j, float w)> _openingPairs = [];
+    private List<(int i, float w)> _vents = [];
     /// <summary>Part de sa fumée qu'un point tout près d'une ouverture vers le dehors perd chaque seconde (poids 1).</summary>
     public float VentRate = 0.25f;
     /// <summary>
@@ -204,12 +205,12 @@ public sealed class SmokeSystem
     /// </summary>
     public void SetOpenings(IEnumerable<Vector3> openings)
     {
-        _openingPairs = new();
-        _vents = new();
-        HashSet<(int, int)> seen = new HashSet<(int, int)>();
+        _openingPairs = [];
+        _vents = [];
+        HashSet<(int, int)> seen = [];
         foreach (Vector3 o in openings)
         {
-            List<(int idx, float w)> near = new List<(int idx, float w)>();
+            List<(int idx, float w)> near = [];
             for (int k = 0; k < Points.Count; k++)
             {
                 SmokePoint p = Points[k];

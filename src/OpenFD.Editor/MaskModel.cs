@@ -46,8 +46,8 @@ public static class MaskModel
     /// <summary>.sg : un seul nœud, au centre de l'objet.</summary>
     private static byte[] Scene(string node)
     {
-        using MemoryStream ms = new MemoryStream();
-        using BinaryWriter b = new BinaryWriter(ms);
+        using MemoryStream ms = new();
+        using BinaryWriter b = new(ms);
         b.Write(102);
         b.Write(101);
         b.Write(1);
@@ -57,7 +57,7 @@ public static class MaskModel
         Str(b, node);
         Str(b, "[ROOT OBJECT]");
         // matrice (identité), position, rotation (quaternion comme dans les fichiers du jeu), échelle, puis 1
-        float[] m = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
+        float[] m = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
         foreach (float f in m)
             b.Write(f);
         foreach (float f in new[] { 0f, 0f, 0f, -0f, -0f, -0f, -1f, 1f, 1f, 1f })
@@ -69,23 +69,23 @@ public static class MaskModel
     }
 
     // sommets : dessus (0..3, normale vers le haut), dessous (4..7, normale vers le bas)
-    private static readonly ushort[] Indices = { 0, 1, 2, 2, 3, 0, 4, 6, 5, 6, 4, 7 };
+    private static readonly ushort[] Indices = [0, 1, 2, 2, 3, 0, 4, 6, 5, 6, 4, 7];
 
     private static (float x, float y, float z)[] Corners(int w, int h)
     {
         float x = w / 2f, y = h / 2f;
-        return new[]
-        {
+        return
+        [
             (-x, -y, Thickness), (x, -y, Thickness), (x, y, Thickness), (-x, y, Thickness),
             (-x, -y, 0f), (x, -y, 0f), (x, y, 0f), (-x, y, 0f),
-        };
+        ];
     }
 
     /// <summary>.mesh : triangles, matériau noir Roof1.stdmat, boîte englobante (comme Angar_ROOM1_MASK.mesh).</summary>
     private static byte[] MeshFile(string node, int w, int h)
     {
-        using MemoryStream ms = new MemoryStream();
-        using BinaryWriter b = new BinaryWriter(ms);
+        using MemoryStream ms = new();
+        using BinaryWriter b = new(ms);
         b.Write(106);
         b.Write(Indices.Length);
         foreach (ushort i in Indices)
@@ -113,9 +113,9 @@ public static class MaskModel
     {
         (float x, float y, float z)[] v = Corners(w, h);
         int n = v.Length;
-        float[] min = { -w / 2f, -h / 2f, 0 }, ext = { w, h, Thickness };
-        using MemoryStream ms = new MemoryStream();
-        using BinaryWriter b = new BinaryWriter(ms);
+        float[] min = [-w / 2f, -h / 2f, 0], ext = [w, h, Thickness];
+        using MemoryStream ms = new();
+        using BinaryWriter b = new(ms);
         b.Write(Encoding.ASCII.GetBytes("TRDT"));
         b.Write(0x67);
         b.Write(Encoding.ASCII.GetBytes("MPAK"));
@@ -149,7 +149,7 @@ public static class MaskModel
             b.Write(0);
         b.Write(n);
         for (int i = 0; i < n; i++)
-            b.Write(new byte[] { 0, 0, 0, 255 });
+            b.Write([0, 0, 0, 255]);
         Str(b, "");
         b.Flush();
         return ms.ToArray();

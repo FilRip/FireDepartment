@@ -38,7 +38,7 @@ public static class IniText
     public static string Set(string text, string section, string key, string value)
     {
         string nl = text.Contains("\r\n") ? "\r\n" : "\n";
-        List<string> lines = text.Replace("\r\n", "\n").Split('\n').ToList();
+        List<string> lines = [.. text.Replace("\r\n", "\n").Split('\n')];
         string cur = "";
         int sectionEnd = -1;
         for (int i = 0; i < lines.Count; i++)

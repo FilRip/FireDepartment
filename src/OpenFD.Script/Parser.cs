@@ -1,12 +1,10 @@
 using System.Globalization;
-using System.Text;
 
 namespace OpenFD.Script;
 
 public sealed class Parser
 {
-    public static readonly HashSet<string> Types = new(StringComparer.Ordinal)
-        { "void", "s32", "f32", "mcString", "mcBool", "EntityID", "u32", "s16", "u16", "u8", "s8", "bool", "int", "float" };
+    public static readonly HashSet<string> Types = [with(StringComparer.Ordinal), "void", "s32", "f32", "mcString", "mcBool", "EntityID", "u32", "s16", "u16", "u8", "s8", "bool", "int", "float"];
 
     private readonly List<Token> _t;
     private int _p;
@@ -19,8 +17,8 @@ public sealed class Parser
 
     public static List<Function> ParseFile(string src, string file)
     {
-        Parser p = new Parser(Lexer.Tokenize(src), file);
-        List<Function> res = new List<Function>();
+        Parser p = new(Lexer.Tokenize(src), file);
+        List<Function> res = [];
         while (p.Peek.Kind != Tok.End)
         {
             if (p.IsOp(";"))
@@ -40,13 +38,13 @@ public sealed class Parser
     private void Expect(string op)
     {
         if (!IsOp(op))
-            throw new ParseError($"{_file}:{Peek.Line} « {op} » attendu, trouvé « {Peek.Text} »");
+            throw new ParseErrorException($"{_file}:{Peek.Line} « {op} » attendu, trouvé « {Peek.Text} »");
         _p++;
     }
     private string ExpectIdent()
     {
         if (Peek.Kind != Tok.Ident)
-            throw new ParseError($"{_file}:{Peek.Line} nom attendu, trouvé « {Peek.Text} »");
+            throw new ParseErrorException($"{_file}:{Peek.Line} nom attendu, trouvé « {Peek.Text} »");
         return Next().Text;
     }
     private bool AtType => Peek.Kind == Tok.Ident && Types.Contains(Peek.Text)
@@ -57,7 +55,7 @@ public sealed class Parser
         string ret = ExpectIdent();
         string name = ExpectIdent();
         Expect("(");
-        List<(string, string)> ps = new List<(string, string)>();
+        List<(string, string)> ps = [];
         while (!IsOp(")"))
         {
             string ty = ExpectIdent();
@@ -74,7 +72,7 @@ public sealed class Parser
         if (IsOp(";"))
         {
             _p++;
-            return new Function(ret, name, ps, new Block(Peek.Line, new()), _file);
+            return new Function(ret, name, ps, new Block(Peek.Line, []), _file);
         } // prototype
         return new Function(ret, name, ps, ParseBlock(), _file);
     }
@@ -83,11 +81,11 @@ public sealed class Parser
     {
         int line = Peek.Line;
         Expect("{");
-        List<Stmt> body = new List<Stmt>();
+        List<Stmt> body = [];
         while (!IsOp("}"))
         {
             if (Peek.Kind == Tok.End)
-                throw new ParseError($"{_file}: accolade fermante manquante (bloc ligne {line})");
+                throw new ParseErrorException($"{_file}: accolade fermante manquante (bloc ligne {line})");
             body.Add(ParseStmt());
         }
         _p++;
@@ -163,7 +161,7 @@ public sealed class Parser
     {
         int line = Peek.Line;
         string ty = ExpectIdent();
-        List<(string, Expr?)> vars = new List<(string, Expr?)>();
+        List<(string, Expr?)> vars = [];
         do
         {
             if (vars.Count > 0)
@@ -191,7 +189,7 @@ public sealed class Parser
             int line = Peek.Line;
             string op = Next().Text;
             if (left is not Var v)
-                throw new ParseError($"{_file}:{line} affectation impossible");
+                throw new ParseErrorException($"{_file}:{line} affectation impossible");
             return new Assign(line, op, v.Name, ParseAssign());
         }
         return left;
@@ -302,14 +300,14 @@ public sealed class Parser
                 if (IsOp("("))
                 {
                     _p++;
-                    List<Expr> args = new List<Expr>();
+                    List<Expr> args = [];
                     while (!IsOp(")"))
                     {
                         args.Add(ParseExpr());
                         if (IsOp(","))
                             _p++;
                         else if (!IsOp(")"))
-                            throw new ParseError($"{_file}:{Peek.Line} « , » ou « ) » attendu dans l'appel de {t.Text}");
+                            throw new ParseErrorException($"{_file}:{Peek.Line} « , » ou « ) » attendu dans l'appel de {t.Text}");
                     }
                     _p++;
                     return new Call(t.Line, t.Text, args);
@@ -320,6 +318,6 @@ public sealed class Parser
                 Expect(")");
                 return e;
         }
-        throw new ParseError($"{_file}:{t.Line} expression attendue, trouvé « {t.Text} »");
+        throw new ParseErrorException($"{_file}:{t.Line} expression attendue, trouvé « {t.Text} »");
     }
 }

@@ -1,6 +1,7 @@
-using OpenFD.Game;
-using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+
+using OpenFD.Game;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
@@ -8,11 +9,11 @@ namespace OpenFD.MG;
 // explosions : objets explosifs dessinés selon leur état (intact, abîmé, épave), boule de feu et fumée, son, secousse
 public sealed partial class OpenFDGame
 {
-    private readonly List<(ExplosiveItem item, string model, SN.Matrix4x4 world)> _explosives = new();
-    private readonly Dictionary<(string model, string state), List<(MeshGpu mesh, SN.Matrix4x4 part)>> _stateModels = new();
+    private readonly List<(ExplosiveItem item, string model, SN.Matrix4x4 world)> _explosives = [];
+    private readonly Dictionary<(string model, string state), List<(MeshGpu mesh, SN.Matrix4x4 part)>> _stateModels = [];
     // objet intact qui a son propre éclairage précalculé (citernes de Subway) : ses maillages à lui (null : aucun éclairage)
-    private readonly Dictionary<uint, List<(MeshGpu mesh, SN.Matrix4x4 part)>?> _litExplosives = new();
-    private readonly List<(SN.Vector3 pos, float t0, float radius)> _blastFx = new();
+    private readonly Dictionary<uint, List<(MeshGpu mesh, SN.Matrix4x4 part)>?> _litExplosives = [];
+    private readonly List<(SN.Vector3 pos, float t0, float radius)> _blastFx = [];
     private float _clock;          // temps réel (s) pour les effets
     private float _shake;          // secousse de la caméra (0 → 1)
     private float _flash;          // éclair de l'explosion : la scène s'éclaire un instant
@@ -45,7 +46,7 @@ public sealed partial class OpenFDGame
     {
         if (_stateModels.TryGetValue((model, state), out List<(MeshGpu mesh, SN.Matrix4x4 part)>? l))
             return l;
-        l = new();
+        l = [];
         try
         {
             foreach (SceneAssets.Node part in _assets.ModelParts(model, state))
@@ -68,12 +69,10 @@ public sealed partial class OpenFDGame
         try
         {
             List<SceneAssets.Node> nodes = _assets.ModelParts(model);
-            List<(SceneAssets.Node node, SceneAssets.MeshAsset asset, string? lm)> parts = nodes
-                .Select(n => (n, _assets.LoadMesh(_mission, n.Mesh, "gfx"), ObjectLightmap(_mission, n.Mesh, it.Id)))
-                .ToList();
+            List<(SceneAssets.Node node, SceneAssets.MeshAsset asset, string? lm)> parts = [.. nodes.Select(n => (n, _assets.LoadMesh(_mission, n.Mesh, "gfx"), ObjectLightmap(_mission, n.Mesh, it.Id)))];
             if (parts.Any(p => p.lm != null && p.asset.Uv1 != null && TexOf(p.lm) != null))
             {
-                l = new();
+                l = [];
                 foreach ((SceneAssets.Node node, SceneAssets.MeshAsset asset, string? lm) in parts)
                 {
                     Texture2D? lmTex = lm != null && asset.Uv1 != null ? TexOf(lm) : null;
@@ -235,7 +234,7 @@ public sealed partial class OpenFDGame
                     continue;
                 float ang = q * 2.4f, el = 0.3f + 0.7f * Frac(q * 0.37f);
                 float dist = r * MathF.Sqrt(t) * (0.5f + 0.6f * ph);
-                SN.Vector3 dir = new SN.Vector3(MathF.Cos(ang) * (1 - el * 0.6f), MathF.Sin(ang) * (1 - el * 0.6f), el);
+                SN.Vector3 dir = new(MathF.Cos(ang) * (1 - el * 0.6f), MathF.Sin(ang) * (1 - el * 0.6f), el);
                 SN.Vector3 p = pos + new SN.Vector3(0, 0, 80) + dir * dist + new SN.Vector3(0, 0, t * t * 300);
                 SN.Vector4 col = SN.Vector4.Lerp(new SN.Vector4(1f, 0.75f, 0.35f, 1f), new SN.Vector4(0.85f, 0.18f, 0.03f, 1f), Math.Clamp(t * 2f, 0, 1));
                 col.W = (1 - t) * 0.5f;

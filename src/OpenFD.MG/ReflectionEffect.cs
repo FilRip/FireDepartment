@@ -57,13 +57,13 @@ void main()
 
     public ReflectionEffect(GraphicsDevice gd)
     {
-        Fx = GlslEffect.Create(gd, Vs, Ps, new[]
-            {
+        Fx = GlslEffect.Create(gd, Vs, Ps,
+            [
                 new GlslEffect.Param("WorldViewProj", 4, true), new GlslEffect.Param("World", 4, true), new GlslEffect.Param("View", 4, true),
                 new GlslEffect.Param("Eye", 1, true), new GlslEffect.Param("Mode", 1, false),
-            },
-            new[] { "DiffTex", "EnvTex", "CubeTex" },
-            new[] { ("vs_v0", VertexElementUsage.Position, 0), ("vs_v1", VertexElementUsage.Normal, 0), ("vs_v2", VertexElementUsage.TextureCoordinate, 0) }, "Reflection");
+            ],
+            ["DiffTex", "EnvTex", "CubeTex"],
+            [("vs_v0", VertexElementUsage.Position, 0), ("vs_v1", VertexElementUsage.Normal, 0), ("vs_v2", VertexElementUsage.TextureCoordinate, 0)], "Reflection");
         EffectParameterCollection p = Fx.Parameters;
         _wvp = p["WorldViewProj"];
         _world = p["World"];
@@ -75,7 +75,7 @@ void main()
         _cube = p["CubeTex"];
         _empty = new TextureCube(gd, 1, false, SurfaceFormat.Color);
         for (int f = 0; f < 6; f++)
-            _empty.SetData((CubeMapFace)f, new[] { Color.Black });
+            _empty.SetData((CubeMapFace)f, [Color.Black]);
     }
 
     private readonly TextureCube _empty;

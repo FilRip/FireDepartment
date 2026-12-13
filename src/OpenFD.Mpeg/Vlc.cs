@@ -12,7 +12,7 @@ internal sealed class Vlc
 
     public Vlc(IEnumerable<(string code, int value)> codes)
     {
-        List<(string code, int value)> list = codes.Select(c => (c.code.Replace(" ", ""), c.value)).ToList();
+        List<(string code, int value)> list = [.. codes.Select(c => (c.code.Replace(" ", ""), c.value))];
         _maxBits = list.Max(c => c.code.Length);
         _len = new short[1 << _maxBits];
         _value = new int[1 << _maxBits];

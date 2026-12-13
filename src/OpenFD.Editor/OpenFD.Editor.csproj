@@ -27,6 +27,7 @@
     <ApplicationManifest>..\OpenFD.MG\app.manifest</ApplicationManifest>
     <ApplicationIcon>..\OpenFD.MG\openfd.ico</ApplicationIcon>
     <TieredPGO>true</TieredPGO>
+    <LangVersion>latest</LangVersion>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\OpenFD.MG\*.cs" Exclude="..\OpenFD.MG\Program.cs" Link="Jeu\%(Filename)%(Extension)" />

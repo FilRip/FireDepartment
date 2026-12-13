@@ -14,12 +14,12 @@ public static class Fd1Skin
 {
     public static List<Fd1SubMesh> Load(byte[] data)
     {
-        Fd1Reader r = new Fd1Reader(data, 13);
+        Fd1Reader r = new(data, 13);
         uint count = r.U32();
-        List<Fd1SubMesh> list = new List<Fd1SubMesh>();
+        List<Fd1SubMesh> list = [];
         for (uint m = 0; m < count; m++)
         {
-            Fd1SubMesh s = new Fd1SubMesh { Name = r.Str() };
+            Fd1SubMesh s = new() { Name = r.Str() };
             int nv = r.I32();
             s.Positions = new float[3 * nv];
             for (int i = 0; i < 3 * nv; i++)

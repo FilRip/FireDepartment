@@ -1,12 +1,9 @@
-using System.Numerics;
-using System.Text.RegularExpressions;
-
 namespace OpenFD.MG;
 
 /// <summary>Son décodé : échantillons 16 bits (mono ou stéréo entrelacé) et fréquence.</summary>
 public sealed class SoundData
 {
-    public short[] Samples = Array.Empty<short>();
+    public short[] Samples = [];
     public int Channels = 1, Rate = 22050;
     public int Frames => Samples.Length / Channels;
 
@@ -35,7 +32,7 @@ public sealed class SoundData
                     if (fmt != 1 || ch < 1 || ch > 2)
                         return null;
                     sz = Math.Min(sz, d.Length - p - 8);
-                    SoundData s = new SoundData { Channels = ch, Rate = rate };
+                    SoundData s = new() { Channels = ch, Rate = rate };
                     if (bits == 16)
                     {
                         s.Samples = new short[sz / 2];

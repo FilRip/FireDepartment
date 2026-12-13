@@ -1,7 +1,9 @@
 ﻿using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+
 using OpenFD.Fire;
 using OpenFD.Game;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
@@ -24,10 +26,10 @@ public sealed partial class OpenFDGame
         public string Model;
     }
 
-    private readonly List<FireParticle> _fireParticles = new();
-    private readonly Dictionary<object, float> _fireEmitDebt = new();   // flammèches dues par source (fraction gardée d'une image à l'autre)
-    private readonly HashSet<object> _fireEmitSeen = new();             // sources qui ont émis à cette image (les autres sont oubliées)
-    private readonly Random _fireRandom = new Random(1234);
+    private readonly List<FireParticle> _fireParticles = [];
+    private readonly Dictionary<object, float> _fireEmitDebt = [];   // flammèches dues par source (fraction gardée d'une image à l'autre)
+    private readonly HashSet<object> _fireEmitSeen = [];             // sources qui ont émis à cette image (les autres sont oubliées)
+    private readonly Random _fireRandom = new(1234);
     private float _fireParticlesTime = -1;
 
     private const int MaxFireParticles = 9000;
@@ -110,7 +112,7 @@ public sealed partial class OpenFDGame
     {
         if (_fireParticles.Count == 0)
             return;
-        SN.Vector3 flat = new SN.Vector3(right.X, right.Y, 0);
+        SN.Vector3 flat = new(right.X, right.Y, 0);
         flat = flat.LengthSquared() > 1e-6f ? SN.Vector3.Normalize(flat) : SN.Vector3.UnitX;
         SN.Vector3 upDir = camUp.Z > 0.05f ? SN.Vector3.Normalize(camUp) : SN.Vector3.UnitZ;
         int frames = FlameCols * FlameRows;
@@ -163,9 +165,9 @@ public sealed partial class OpenFDGame
             if (alpha < 0.02f)
                 continue;
             if (!_fv.TryGetValue(p.Model, out List<VertexPositionColorTexture>? list))
-                _fv[p.Model] = list = new List<VertexPositionColorTexture>();
+                _fv[p.Model] = list = [];
             if (!_fvSoot.TryGetValue(p.Model, out List<VertexPositionColorTexture>? soot))
-                _fvSoot[p.Model] = soot = new List<VertexPositionColorTexture>();
+                _fvSoot[p.Model] = soot = [];
             SN.Vector3 bottom = p.Pos - upDir * (hgt * 0.2f);
             SN.Vector3 r = flat * (w / 2);
             SN.Vector3 up = upDir * hgt;
@@ -270,7 +272,7 @@ public sealed partial class OpenFDGame
         if (pr.Length > 2 && pr[2] == "jet" && _session.Units.Active.FirstOrDefault(u => u.IsVehicle) is { } at)
         {
             SN.Vector3 s0 = at.Position + new SN.Vector3(0, 400, 120);
-            FlameJet test = new FlameJet { Id = 999999, Name = "essai", Start = s0, End = s0 + new SN.Vector3(600, 0, 0), Width = 120 };
+            FlameJet test = new() { Id = 999999, Name = "essai", Start = s0, End = s0 + new SN.Vector3(600, 0, 0), Width = 120 };
             test.Zone.Active = true;
             _session.Units.FlameJets.Add(test);
             _target = s0 + new SN.Vector3(300, 0, 0);

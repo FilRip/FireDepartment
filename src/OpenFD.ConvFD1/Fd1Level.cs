@@ -11,15 +11,15 @@ namespace OpenFD.ConvFD1;
 /// </summary>
 public sealed class Fd1Level
 {
-    public List<Fd1Object> Objects = new();
+    public List<Fd1Object> Objects = [];
     /// <summary>Sol : une dalle de 1 × 1 unité (10 m) par texture « &lt;MISSION&gt;_Xnn_Ynn.BMP » nommée dans le niveau.</summary>
-    public List<(int x, int y, string texture)> GroundTiles = new();
-    public List<(long offset, string text)> Strings = new();
+    public List<(int x, int y, string texture)> GroundTiles = [];
+    public List<(long offset, string text)> Strings = [];
     /// <summary>
     /// Points de feu FD1 (enregistrements 0x2329 : position monde, nom du type de feu « Feux_type_I.ini », « torche_… ») ;
     /// sans ceux attachés à un objet (position nulle : feux des véhicules).
     /// </summary>
-    public List<(Vector3 at, string type)> Fires = new();
+    public List<(Vector3 at, string type)> Fires = [];
 
     /// <summary>Type de point FD1 qui n'est pas un feu (lumières, jets d'eau).</summary>
     private static bool NotFire(string ini, bool centrale) =>
@@ -32,19 +32,19 @@ public sealed class Fd1Level
     /// en ont, leurs numéros de foyers en dépendent.
     /// </summary>
     private static readonly string[] NotFireTypes =
-    {
+    [
         "lampad", "fx_fontaine", "phare", "feu_orange", "nico_glow", "jet_flamme", "jet_gaz", "fumee_porte",
-    };
+    ];
 
     /// <summary>
     /// Centrale seulement : sprinklers, jets d'huile des turbines, coulées de sodium, fumée des ventilateurs. Banque et
     /// StationService ont aussi des « sprinklers » : ils restent des foyers, leurs numéros de foyers en dépendent.
     /// </summary>
-    private static readonly string[] CentraleNotFireTypes = { "sprinklers", "jet_oil", "flux_sodium", "fum_ventilo" };
+    private static readonly string[] CentraleNotFireTypes = ["sprinklers", "jet_oil", "flux_sodium", "fum_ventilo"];
 
     public static Fd1Level Load(byte[] d, bool centrale)
     {
-        Fd1Level lv = new Fd1Level();
+        Fd1Level lv = new();
         lv.Strings = ScanStrings(d);
         for (int k = 0; k < lv.Strings.Count; k++)
         {
@@ -61,8 +61,8 @@ public sealed class Fd1Level
                 world = MatrixAt(d, i);
             if (world == null)
                 continue;
-            Fd1Object o = new Fd1Object { Model = s[..^4], World = world.Value, Offset = off };
-            List<string> next = lv.Strings.Skip(k + 1).Take(8).Select(x => x.text).ToList();
+            Fd1Object o = new() { Model = s[..^4], World = world.Value, Offset = off };
+            List<string> next = [.. lv.Strings.Skip(k + 1).Take(8).Select(x => x.text)];
             int at = 0;
             if (next.Count > 0 && next[0].EndsWith(".flx", StringComparison.OrdinalIgnoreCase))
                 at = 1;
@@ -86,7 +86,7 @@ public sealed class Fd1Level
         {
             if (off < 152 || !s.EndsWith(".ini", StringComparison.OrdinalIgnoreCase) || BitConverter.ToUInt32(d, (int)off - 152) != 0x2329)
                 continue;
-            Vector3 at = new Vector3(BitConverter.ToSingle(d, (int)off - 136), BitConverter.ToSingle(d, (int)off - 132), BitConverter.ToSingle(d, (int)off - 128));
+            Vector3 at = new(BitConverter.ToSingle(d, (int)off - 136), BitConverter.ToSingle(d, (int)off - 132), BitConverter.ToSingle(d, (int)off - 128));
             if (!float.IsFinite(at.X) || !float.IsFinite(at.Y) || !float.IsFinite(at.Z) || (at.X == 0 && at.Y == 0))
                 continue;
             // effets du décor posés comme des points de feu (Villa : « lampad » les lampadaires, « fx_fontaine » les jets
@@ -95,7 +95,7 @@ public sealed class Fd1Level
                 continue;
             lv.Fires.Add((at, s[..^4]));
         }
-        HashSet<(int, int)> seen = new HashSet<(int, int)>();
+        HashSet<(int, int)> seen = [];
         foreach ((long _, string s) in lv.Strings)
         {
             System.Text.RegularExpressions.Match m = TileRx.Match(s);
@@ -133,7 +133,7 @@ public sealed class Fd1Level
     /// <summary>Toutes les chaînes « u32 longueur + texte imprimable + 0 » du fichier.</summary>
     public static List<(long, string)> ScanStrings(byte[] d)
     {
-        List<(long, string)> res = new List<(long, string)>();
+        List<(long, string)> res = [];
         int i = 0;
         while (i + 5 < d.Length)
         {

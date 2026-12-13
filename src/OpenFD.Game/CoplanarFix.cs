@@ -1,4 +1,5 @@
 ﻿using System.Numerics;
+
 using OpenFD.Formats;
 
 namespace OpenFD.Game;
@@ -32,7 +33,7 @@ public static class CoplanarFix
         Vector3[] n = new Vector3[tris], c = new Vector3[tris];
         float[] d = new float[tris];
         bool[] ok = new bool[tris];
-        Dictionary<(int, int, int, int), List<int>> planes = new Dictionary<(int, int, int, int), List<int>>();
+        Dictionary<(int, int, int, int), List<int>> planes = [];
         for (int t = 0; t < tris; t++)
         {
             Vector3 p0 = Pos(m, m.Indices[t * 3]), p1 = Pos(m, m.Indices[t * 3 + 1]), p2 = Pos(m, m.Indices[t * 3 + 2]);
@@ -47,7 +48,7 @@ public static class CoplanarFix
             (Vector3 cn, float cd) = Canonical(n[t], d[t]);
             (int, int, int, int) key = ((int)MathF.Round(cn.X * 100), (int)MathF.Round(cn.Y * 100), (int)MathF.Round(cn.Z * 100), (int)MathF.Floor(cd));
             if (!planes.TryGetValue(key, out List<int>? l))
-                planes[key] = l = new List<int>();
+                planes[key] = l = [];
             l.Add(t);
         }
         // pour chaque triangle : l'écart à lui donner (le long de sa normale), 0 si aucun ; un calque est écarté d'autant
@@ -56,23 +57,23 @@ public static class CoplanarFix
         int[] below = new int[tris];
         bool[] verso = new bool[tris];
         // petit modèle (objet posé) : tous les triangles comparés deux à deux ; grand : par plan (arrondi), le voisin compris
-        List<(List<int> list, List<int> others)> sets = new List<(List<int> list, List<int> others)>();
+        List<(List<int> list, List<int> others)> sets = [];
         if (tris <= MaxPerPlane * 2)
         {
-            List<int> all = Enumerable.Range(0, tris).Where(t => ok[t]).ToList();
+            List<int> all = [.. Enumerable.Range(0, tris).Where(t => ok[t])];
             sets.Add((all, all));
         }
         else
             foreach (((int a, int b, int e, int f) key, List<int> list) in planes)
             {
                 // le plan voisin (arrondi de la distance) peut porter le même plan à 1 cm près
-                List<int> others = planes.TryGetValue((key.a, key.b, key.e, key.f + 1), out List<int>? next) ? list.Concat(next).ToList() : list;
+                List<int> others = planes.TryGetValue((key.a, key.b, key.e, key.f + 1), out List<int>? next) ? [.. list, .. next] : list;
                 if (others.Count <= MaxPerPlane)
                     sets.Add((list, others));
             }
         foreach ((List<int> list, List<int> others) in sets)
         {
-            HashSet<int> inList = list.ToHashSet();
+            HashSet<int> inList = [.. list];
             foreach (int i in list)
                 foreach (int j in others)
                 {
@@ -94,9 +95,9 @@ public static class CoplanarFix
         for (int t = 0; t < tris; t++)
             push[t] = Offset * (below[t] + (verso[t] ? 1 : 0));
         int moved = 0;
-        List<float> pos = new List<float>(m.Positions), nrm = new List<float>(m.Normals);
-        List<float>?[] uv = m.Uv.Select(u => u != null ? new List<float>(u) : null).ToArray();
-        List<byte>? col = m.Colors != null ? new List<byte>(m.Colors) : null;
+        List<float> pos = [.. m.Positions], nrm = [.. m.Normals];
+        List<float>?[] uv = [.. m.Uv.Select(u => u != null ? new List<float>(u) : null)];
+        List<byte>? col = m.Colors != null ? [.. m.Colors] : null;
         int count = m.VertexCount;
         for (int t = 0; t < tris; t++)
         {
@@ -126,18 +127,18 @@ public static class CoplanarFix
         }
         if (moved == 0)
             return 0;
-        m.Positions = pos.ToArray();
-        m.Normals = nrm.ToArray();
+        m.Positions = [.. pos];
+        m.Normals = [.. nrm];
         for (int s = 0; s < uv.Length; s++)
             if (uv[s] is { } list)
-                m.Uv[s] = list.ToArray();
+                m.Uv[s] = [.. list];
         if (col != null)
-            m.Colors = col.ToArray();
+            m.Colors = [.. col];
         m.VertexCount = count;
         return moved;
     }
 
-    private static Vector3 Pos(Mesh m, uint i) => new Vector3(m.Positions[i * 3], m.Positions[i * 3 + 1], m.Positions[i * 3 + 2]);
+    private static Vector3 Pos(Mesh m, uint i) => new(m.Positions[i * 3], m.Positions[i * 3 + 1], m.Positions[i * 3 + 2]);
 
     /// <summary>Normale et distance d'un plan, la normale toujours du même côté (premier axe non nul positif).</summary>
     private static (Vector3 n, float d) Canonical(Vector3 n, float d)

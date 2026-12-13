@@ -1,4 +1,5 @@
 using System.Numerics;
+
 using OpenFD.Fire;
 
 namespace OpenFD.Game;
@@ -80,8 +81,8 @@ public sealed partial class UnitManager
     /// <summary>Véhicule à lance : s'il est trop loin, il roule jusqu'à portée (aux 2/3), l'avant tourné vers le feu.</summary>
     private void VehicleAttack(Unit v, HotPoint h)
     {
-        Vector2 me = new Vector2(v.Position.X, v.Position.Y);
-        Vector2 f = new Vector2(h.Position.X, h.Position.Y);
+        Vector2 me = new(v.Position.X, v.Position.Y);
+        Vector2 f = new(h.Position.X, h.Position.Y);
         float d = Vector2.Distance(me, f), range = v.Nozzle!.RangeMax;
         if (d <= range * 0.95f && d >= v.Nozzle.RangeMin)
         {
@@ -110,7 +111,7 @@ public sealed partial class UnitManager
     {
         if (_s.Grid is not { } g)
             return true;
-        Vector2 fwd = new Vector2(MathF.Cos(heading), MathF.Sin(heading));
+        Vector2 fwd = new(MathF.Cos(heading), MathF.Sin(heading));
         int saved = Paths.SelfId;
         bool savedPv = Paths.PathingVehicle;
         Paths.SelfId = v.Id;
@@ -134,7 +135,7 @@ public sealed partial class UnitManager
     /// <summary>Un pas de manœuvre : avance (dir 1) ou recule (dir -1) de s en tournant vers « turn » (signe) ; false si bloqué.</summary>
     private bool DriveArc(Unit v, float s, int dir, float turn)
     {
-        Vector2 p = new Vector2(v.Position.X, v.Position.Y);
+        Vector2 p = new(v.Position.X, v.Position.Y);
         float h = v.Heading + turn * s / v.TurnRadius;
         Vector2 np = p + new Vector2(MathF.Cos(h), MathF.Sin(h)) * s * dir;
         if (!VehicleFits(v, np, h))
@@ -177,8 +178,8 @@ public sealed partial class UnitManager
     {
         if (!v.IsVehicle || v.IsBoat)
             return null;
-        Vector2 p = new Vector2(v.Position.X, v.Position.Y);
-        Vector2 fwd = new Vector2(MathF.Cos(v.Heading), MathF.Sin(v.Heading));
+        Vector2 p = new(v.Position.X, v.Position.Y);
+        Vector2 fwd = new(MathF.Cos(v.Heading), MathF.Sin(v.Heading));
         Vector2 d = dest - p;
         float behind = -Vector2.Dot(d, fwd);
         float side = MathF.Abs(d.X * fwd.Y - d.Y * fwd.X);
@@ -197,8 +198,8 @@ public sealed partial class UnitManager
     /// <summary>Marche arrière tout droit jusqu'au point du chemin (ordre juste derrière le véhicule) ; arrêt si bloqué.</summary>
     private void VehicleReverse(Unit v, float dt)
     {
-        Vector2 p = new Vector2(v.Position.X, v.Position.Y);
-        Vector2 fwd = new Vector2(MathF.Cos(v.Heading), MathF.Sin(v.Heading));
+        Vector2 p = new(v.Position.X, v.Position.Y);
+        Vector2 fwd = new(MathF.Cos(v.Heading), MathF.Sin(v.Heading));
         float left = -Vector2.Dot(v.Path.Peek() - p, fwd);
         float back = v.BackSpeed > 0 ? v.BackSpeed : v.Speed * 0.5f;   // marche arrière : BackwardSpeed
         float want = MathF.Min(back, MathF.Sqrt(2 * MathF.Max(1, v.Decel) * MathF.Max(0, left)));
@@ -235,7 +236,7 @@ public sealed partial class UnitManager
         }
         // vitesse du moment : il accélère jusqu'à sa vitesse, et freine pour s'arrêter au bout du chemin
         float left = 0;
-        Vector2 from = new Vector2(v.Position.X, v.Position.Y);
+        Vector2 from = new(v.Position.X, v.Position.Y);
         foreach (Vector2 q in v.Path)
         {
             left += Vector2.Distance(from, q);
@@ -251,7 +252,7 @@ public sealed partial class UnitManager
         int guard = 0;
         while (step > 0.5f && v.Path.Count > 0 && guard++ < 8)
         {
-            Vector2 p = new Vector2(v.Position.X, v.Position.Y);
+            Vector2 p = new(v.Position.X, v.Position.Y);
             Vector2 t = v.Path.Peek();
             Vector2 d = t - p;
             float len = d.Length();

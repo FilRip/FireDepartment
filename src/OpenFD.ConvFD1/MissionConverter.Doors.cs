@@ -1,7 +1,7 @@
 using System.Numerics;
 using System.Text;
+
 using OpenFD.Formats;
-using OpenFD.MG;
 
 namespace OpenFD.ConvFD1;
 
@@ -43,12 +43,12 @@ public sealed partial class MissionConverter
     /// fenêtre et la cloison à casser, le mur du sapeur) et la grille du local du gaz dans la cour.
     /// </summary>
     private static readonly string[] QuartierBreakable =
-    {
+    [
         "QUA_PORTE_CASSER", "PORTE_BACKDRAFT", "QUA_FENETRE_BUT", "QUA_CLOISONA_BUT", "QUART_MUR_SAP", "QUA_PORTELOCALGRILLE",
-    };
+    ];
 
     /// <summary>Portes cassables trouvées dans le niveau FD1.</summary>
-    private readonly List<(Fd1Object o, List<Fd3Mesh> meshes)> _breakableDoors = new List<(Fd1Object, List<Fd3Mesh>)>();
+    private readonly List<(Fd1Object o, List<Fd3Mesh> meshes)> _breakableDoors = [];
 
     /// <summary>Grandes portes ouvertes au départ, par mission (Entrepot : Init_Global ouvre GPorte5).</summary>
     private static readonly Dictionary<string, string[]> DoorsOpenAtStart = new(StringComparer.OrdinalIgnoreCase)
@@ -60,7 +60,7 @@ public sealed partial class MissionConverter
     private const float DoorOpenSeconds = 3f;
 
     /// <summary>Grandes portes trouvées dans le niveau FD1 (objet, maillages en cm dans le repère du modèle).</summary>
-    private readonly List<(Fd1Object o, List<Fd3Mesh> meshes)> _bigDoors = new List<(Fd1Object, List<Fd3Mesh>)>();
+    private readonly List<(Fd1Object o, List<Fd3Mesh> meshes)> _bigDoors = [];
 
     /// <summary>
     /// Modèle de la porte (WritePlaceableModel), animation d'ouverture
@@ -94,7 +94,7 @@ public sealed partial class MissionConverter
         }
         // ouverture : la porte monte de sa hauteur (moins 30 cm : le bas reste visible sous le linteau, comme dans FD1)
         // (barrage du script : ouvert, il est caché sous le plancher, de toute sa hauteur ; fermé, il remonte dans l'embrasure)
-        (float t, Vector3 p)[] keys = { (0f, Vector3.Zero), (DoorOpenSeconds, new Vector3(0, 0, sinks ? -(top + 20) : MathF.Max(100, top - 30))) };
+        (float t, Vector3 p)[] keys = [(0f, Vector3.Zero), (DoorOpenSeconds, new Vector3(0, 0, sinks ? -(top + 20) : MathF.Max(100, top - 30)))];
         string animDir = Path.Combine(Data, "Gfx", "Anim", "SingleItem");
         Directory.CreateDirectory(animDir);
         File.WriteAllBytes(Path.Combine(animDir, safe + ".anim"), Fd3Writer.Anim(nodes.Select(n => (n.node, keys)).ToList()));
@@ -142,13 +142,13 @@ public sealed partial class MissionConverter
         Directory.CreateDirectory(Path.Combine(dir, "Shaders"));
         byte[] template = Fd3.TryRead("Gfx\\Placeable\\Shaders\\lv_Autom_022.stdmat")
             ?? throw new FileNotFoundException("matériau modèle introuvable : Gfx\\Placeable\\Shaders\\lv_Autom_022.stdmat");
-        List<(string node, Matrix4x4 world)> nodes = new List<(string, Matrix4x4)>();
+        List<(string node, Matrix4x4 world)> nodes = [];
         float top = 0;
         for (int i = 0; i < meshes.Count; i++)
         {
             string node = $"{safe}_{i}";
             Fd3Mesh m = meshes[i];
-            Fd3Mesh copy = new Fd3Mesh { Name = node, Positions = m.Positions, Normals = m.Normals, Uv = m.Uv, Indices = m.Indices, Groups = m.Groups };
+            Fd3Mesh copy = new() { Name = node, Positions = m.Positions, Normals = m.Normals, Uv = m.Uv, Indices = m.Indices, Groups = m.Groups };
             File.WriteAllBytes(Path.Combine(dir, node + ".mesh"), Fd3Writer.MeshFile(copy));
             File.WriteAllBytes(Path.Combine(dir, node + ".meshdata"), Fd3Writer.MeshData(copy));
             nodes.Add((node, Matrix4x4.Identity));
@@ -165,7 +165,7 @@ public sealed partial class MissionConverter
     /// Modèles FD1 cassables qui sont des fenêtres (on les casse depuis l'échelle) : Ecole, les fenêtres de l'étage du
     /// bâtiment administratif (aucun escalier n'y mène).
     /// </summary>
-    private static readonly string[] WindowModels = { "ECO_FENETRE_BUT1" };
+    private static readonly string[] WindowModels = ["ECO_FENETRE_BUT1"];
 
     /// <summary>
     /// Portes cassables doublées d'un « barrage » du script, par mission : nom FD1 de la porte → nom du barrage. Le barrage
@@ -188,7 +188,7 @@ public sealed partial class MissionConverter
             Report.Add("portes cassables : porte modèle introuvable dans les missions du jeu");
             return;
         }
-        Dictionary<string, string> classes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, string> classes = [with(StringComparer.OrdinalIgnoreCase)];
         int k = 0;
         foreach ((Fd1Object o, List<Fd3Mesh> meshes) in _breakableDoors)
         {
@@ -246,7 +246,7 @@ public sealed partial class MissionConverter
     private const float DemolishLife = 100;
 
     /// <summary>Obstacles à déblayer trouvés dans le niveau FD1 (objet, maillages en cm dans le repère du modèle).</summary>
-    private readonly List<(Fd1Object o, List<Fd3Mesh> meshes)> _demolishables = new List<(Fd1Object, List<Fd3Mesh>)>();
+    private readonly List<(Fd1Object o, List<Fd3Mesh> meshes)> _demolishables = [];
 
     private bool IsDemolishable(string model) =>
         DemolishModels.TryGetValue(Mission, out string[]? models) && models.Any(m => model.StartsWith(m, StringComparison.OrdinalIgnoreCase));
@@ -277,7 +277,7 @@ public sealed partial class MissionConverter
         }
         string classDir = Path.Combine(Data, "Design", "placeable", "levels");
         Directory.CreateDirectory(classDir);
-        Dictionary<string, string> classes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, string> classes = [with(StringComparer.OrdinalIgnoreCase)];
         int k = 0;
         foreach ((Fd1Object o, List<Fd3Mesh> meshes) in _demolishables)
         {
@@ -323,7 +323,7 @@ public sealed partial class MissionConverter
     private const float ExtricableLife = 100;
 
     /// <summary>Gravats à découper trouvés dans le niveau FD1 (objet, maillages en cm dans le repère du modèle).</summary>
-    private readonly List<(Fd1Object o, List<Fd3Mesh> meshes)> _extricables = new List<(Fd1Object, List<Fd3Mesh>)>();
+    private readonly List<(Fd1Object o, List<Fd3Mesh> meshes)> _extricables = [];
 
     private bool IsExtricable(string model) =>
         ExtricableModels.TryGetValue(Mission, out string[]? models) && models.Contains(model, StringComparer.OrdinalIgnoreCase);
@@ -403,7 +403,7 @@ public sealed partial class MissionConverter
     private static Vector2 FootprintMiddle(List<Fd3Mesh> meshes, Matrix4x4 w, float baseZ)
     {
         const float Step = 25;
-        HashSet<(int x, int y)> set = new HashSet<(int, int)>();
+        HashSet<(int x, int y)> set = [];
         foreach (Fd3Mesh m in meshes)
             for (int t = 0; t + 2 < m.Indices.Count; t += 3)
             {
@@ -426,7 +426,7 @@ public sealed partial class MissionConverter
         int x0 = set.Min(q => q.x) - 1, x1 = set.Max(q => q.x) + 1, y0 = set.Min(q => q.y) - 1, y1 = set.Max(q => q.y) + 1;
         int fw = x1 - x0 + 1, fh = y1 - y0 + 1;
         bool[] outside = new bool[fw * fh];
-        Stack<(int, int)> stack = new Stack<(int, int)>();
+        Stack<(int, int)> stack = new();
         stack.Push((0, 0));
         outside[0] = true;
         while (stack.Count > 0)
@@ -498,11 +498,11 @@ public sealed partial class MissionConverter
             return;
         }
         // boutons FD1 : « Ent_Bouton_GP<n> » ouvre « GPorte<n> »
-        List<(int n, Vector3 at)> buttons = fd1.Objects
+        List<(int n, Vector3 at)> buttons = [.. fd1.Objects
             .Where(o => o.Name.StartsWith("Ent_Bouton_GP", StringComparison.OrdinalIgnoreCase) && int.TryParse(o.Name["Ent_Bouton_GP".Length..], out _))
-            .Select(o => (int.Parse(o.Name["Ent_Bouton_GP".Length..]), new Vector3(o.World.M41, o.World.M42, o.World.M43) * WorldToCm)).ToList();
-        string[] open = DoorsOpenAtStart.TryGetValue(Mission, out string[]? op) ? op : Array.Empty<string>();
-        Dictionary<string, string> classes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            .Select(o => (int.Parse(o.Name["Ent_Bouton_GP".Length..]), new Vector3(o.World.M41, o.World.M42, o.World.M43) * WorldToCm))];
+        string[] open = DoorsOpenAtStart.TryGetValue(Mission, out string[]? op) ? op : [];
+        Dictionary<string, string> classes = [with(StringComparer.OrdinalIgnoreCase)];
         int k = 0;
         foreach ((Fd1Object o, List<Fd3Mesh> meshes) in _bigDoors)
         {

@@ -1,7 +1,7 @@
 using System.Numerics;
 using System.Text;
+
 using OpenFD.Formats;
-using OpenFD.MG;
 
 namespace OpenFD.ConvFD1;
 
@@ -28,35 +28,35 @@ public sealed partial class MissionConverter
     private const int StationSprinklers = 21;
 
     /// <summary>Le tuyau de la fuite de propane (« JetFlammes », cm) : les foyers à moins de 5 m sont ceux de la fuite.</summary>
-    private static readonly Vector2 StationPipe = new Vector2(12126, 12873);
+    private static readonly Vector2 StationPipe = new(12126, 12873);
 
     /// <summary>
     /// Gerbe de feu de la fuite de propane (FD1 : les particules « jet_flamme » du tuyau JetFlammes, et la « porte » qu'il
     /// ferme au passage jusqu'à ValveCoupe) : jet de flammes du moteur (FlameJetClass), de la case (119, 130) au bout du
     /// tuyau jusqu'à la case (113, 143) contre le mur d'en face (cm, centres des cases), à 1,83 m du sol comme dans FD1.
     /// </summary>
-    private static readonly Vector3 StationJetStart = new Vector3(11950, 13050, 183);
-    private static readonly Vector2 StationJetEnd = new Vector2(11350, 14350);
+    private static readonly Vector3 StationJetStart = new(11950, 13050, 183);
+    private static readonly Vector2 StationJetEnd = new(11350, 14350);
     private const string StationJetName = "jet_propane";
 
     /// <summary>Les pompes (cm ; la première : celle que la voiture de police a arrachée) : leurs foyers à moins de 3,5 m.</summary>
     private static readonly Vector2[] StationPumps =
-    {
-        new Vector2(11320, 11130), new Vector2(11320, 9870), new Vector2(12690, 11130), new Vector2(12690, 9870), new Vector2(14120, 11130),
-        new Vector2(14070, 9870),
-    };
+    [
+        new(11320, 11130), new(11320, 9870), new(12690, 11130), new(12690, 9870), new(14120, 11130),
+        new(14070, 9870),
+    ];
 
     /// <summary>Les deux voitures encastrées (cm : x min, x max, y min, y max) : leurs foyers brûlent au départ.</summary>
     private static readonly (float x0, float x1, float y0, float y1)[] StationWrecks =
-    {
+    [
         (10625, 11237, 11100, 12692), (11712, 12214, 12284, 12900),
-    };
+    ];
 
     /// <summary>La voiture qui embrase l'immeuble (acte 4, cm) : les foyers à moins de 10 m prennent.</summary>
-    private static readonly Vector2 StationCar = new Vector2(7108, 11026);
+    private static readonly Vector2 StationCar = new(7108, 11026);
 
     /// <summary>Le sac des 3 millions (cm, à l'étage de l'immeuble) : les foyers à moins de 2 m le brûlent.</summary>
-    private static readonly Vector2 StationBag = new Vector2(3706, 11461);
+    private static readonly Vector2 StationBag = new(3706, 11461);
 
     /// <summary>Période de la boucle du script (s : Session.MainLoopPeriod) ; les compteurs de temps du script en dépendent.</summary>
     private const float StationLoopPeriod = 0.2f;
@@ -71,12 +71,12 @@ public sealed partial class MissionConverter
     private const int StationTruckSeconds = 240;
 
     /// <summary>Victimes de chaque acte (FD1 : CheckScenario2, 3, 4) ; Voleur : Johnston.</summary>
-    private static readonly string[] StationAct2Victims = { "Client", "Policier", "Citernedriver", "Otage1", "Caissiere", "Patron" };
-    private static readonly string[] StationAct3Victims = { "Ouvrier0", "Ouvrier1", "Ouvrier3" };
-    private static readonly string[] StationAct4Victims = { "Hab1", "Hab2", "Hab3", "Hab4", "Poligote" };
+    private static readonly string[] StationAct2Victims = ["Client", "Policier", "Citernedriver", "Otage1", "Caissiere", "Patron"];
+    private static readonly string[] StationAct3Victims = ["Ouvrier0", "Ouvrier1", "Ouvrier3"];
+    private static readonly string[] StationAct4Victims = ["Hab1", "Hab2", "Hab3", "Hab4", "Poligote"];
 
     /// <summary>Groupes de la station qui attendent le script (FD1 : Init_HPScenar2 à 4).</summary>
-    private static readonly int[] StationWaitingGroups = { 2, 3, 4, 5, 6, 7, StationLeak, StationSprinklers };
+    private static readonly int[] StationWaitingGroups = [2, 3, 4, 5, 6, 7, StationLeak, StationSprinklers];
 
     /// <summary>
     /// Groupe FD1 de ce foyer de la station (−1 : aucun). 0 : le camion-citerne ; 1 : les pompes ; 2 : la supérette ; 3 : le
@@ -89,7 +89,7 @@ public sealed partial class MissionConverter
             return -1;
         if (type.StartsWith("sprinklers", StringComparison.OrdinalIgnoreCase) || type.StartsWith("fumee", StringComparison.OrdinalIgnoreCase))
             return StationSprinklers;
-        Vector2 p = new Vector2(at.X, at.Y);
+        Vector2 p = new(at.X, at.Y);
         if (type.StartsWith("feux_type_v", StringComparison.OrdinalIgnoreCase) && Vector2.Distance(p, StationPipe) < 500)
             return StationLeak;
         if (In(p, 15358, 16545, 10649, 12403))
@@ -135,7 +135,7 @@ public sealed partial class MissionConverter
     {
         if (!Ignites(type))
             return false;
-        Vector2 p = new Vector2(at.X, at.Y);
+        Vector2 p = new(at.X, at.Y);
         return g switch
         {
             // la fuite a enflammé le magasin : autour du tuyau
@@ -153,7 +153,7 @@ public sealed partial class MissionConverter
     private (string functions, string start, string main) StationScript(Fd1Level fd1)
     {
         string T(string key) => _hasTexts ? TextKey(key) : key;
-        StringBuilder f = new StringBuilder();
+        StringBuilder f = new();
         void L(string line) => f.Append(line).Append("\r\n");
         void Msg(string indent, string key) => L($"{indent}PNL_AddMessage(\"\", \"{T(key)}\", 0.0, 0.0);");
         void Cin(string indent, string name)
@@ -179,7 +179,7 @@ public sealed partial class MissionConverter
             L($"{indent}return;");
         }
         // la réserve de peinture : les torches du chantier
-        List<Vector2> paint = new List<Vector2>();
+        List<Vector2> paint = [];
         for (int i = 0; i < fd1.Fires.Count; i++)
         {
             Vector3 at = fd1.Fires[i].at * WorldToCm;
@@ -188,10 +188,10 @@ public sealed partial class MissionConverter
         }
         // groupes : tous les foyers (G_n), ceux qui prennent quand le script allume le groupe (A_n), la réserve de peinture,
         // les foyers autour du sac
-        Dictionary<int, List<string>> all = new Dictionary<int, List<string>>();
-        Dictionary<int, List<string>> ignite = new Dictionary<int, List<string>>();
-        List<string> paintFires = new List<string>();
-        List<string> bagFires = new List<string>();
+        Dictionary<int, List<string>> all = [];
+        Dictionary<int, List<string>> ignite = [];
+        List<string> paintFires = [];
+        List<string> bagFires = [];
         for (int i = 0; i < fd1.Fires.Count; i++)
         {
             Vector3 at = fd1.Fires[i].at * WorldToCm;
@@ -205,12 +205,12 @@ public sealed partial class MissionConverter
             if (g == 3 && type.StartsWith("torche", StringComparison.OrdinalIgnoreCase))
                 paintFires.Add(h);
             if (!all.TryGetValue(g, out List<string>? list))
-                all[g] = list = new List<string>();
+                all[g] = list = [];
             list.Add(h);
             if (!StationIgnites(g, at, type, paint))
                 continue;
             if (!ignite.TryGetValue(g, out List<string>? il))
-                ignite[g] = il = new List<string>();
+                ignite[g] = il = [];
             il.Add(h);
         }
         Report.Add($"script : groupes de foyers {string.Join(", ", all.OrderBy(g => g.Key).Select(g => $"{g.Key} ({g.Value.Count}, {(ignite.TryGetValue(g.Key, out List<string>? il) ? il.Count : 0)} allumés par le script)"))}, sac {bagFires.Count}, peinture {paintFires.Count}");

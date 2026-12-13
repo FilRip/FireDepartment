@@ -1,4 +1,5 @@
 using System.Numerics;
+
 using OpenFD.Formats;
 
 namespace OpenFD.Game;
@@ -10,7 +11,7 @@ namespace OpenFD.Game;
 public sealed partial class UnitManager
 {
     /// <summary>Enrouleurs de tuyau du niveau.</summary>
-    public List<WaterReel> WaterReels { get; } = new();
+    public List<WaterReel> WaterReels { get; } = [];
 
     /// <summary>Un pompier se remplit à cette distance de l'enrouleur (au plus × 1,5).</summary>
     public const float WaterReelReach = 200f;
@@ -27,7 +28,12 @@ public sealed partial class UnitManager
         string? m = c.Get("DISPLAY", "Model")?.Trim('"', ' ');
         WaterReels.Add(new WaterReel
         {
-            Id = o.Id, Name = o.Name, Position = o.Position, World = o.Matrix, StartVisible = o.StartVisible, Power = power,
+            Id = o.Id,
+            Name = o.Name,
+            Position = o.Position,
+            World = o.Matrix,
+            StartVisible = o.StartVisible,
+            Power = power,
             Agent = (c.Get("CAPACITIES_RESERVE", "FireAgent") ?? "WATER").Trim().ToUpperInvariant(),
             Model = string.IsNullOrEmpty(m) ? "" : SceneAssets.GfxPath("Unit\\FireVehicle", m),
         });
@@ -48,8 +54,8 @@ public sealed partial class UnitManager
     {
         if (u.IsVehicle || u.Nozzle == null || !WaterReelActive(r))
             return;
-        Vector2 me = new Vector2(u.Position.X, u.Position.Y);
-        Vector2 at = new Vector2(r.Position.X, r.Position.Y);
+        Vector2 me = new(u.Position.X, u.Position.Y);
+        Vector2 at = new(r.Position.X, r.Position.Y);
         Vector2 dir = Vector2.Distance(me, at) > 1 ? Vector2.Normalize(me - at) : Vector2.UnitX;
         if (!Order(u, Walkable(at + dir * (WaterReelReach * 0.6f))))
             return;

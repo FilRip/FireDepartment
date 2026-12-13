@@ -37,7 +37,7 @@ public sealed class Hose
     public required string Agent { get; init; }
 
     /// <summary>Points posés au sol, du camion vers le bout (le premier : au sol au pied du raccord).</summary>
-    public readonly List<Vector3> Points = new();
+    public readonly List<Vector3> Points = [];
 
     public HoseState State;
 

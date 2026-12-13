@@ -1,7 +1,9 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
+
 using OpenFD.Game;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
@@ -15,7 +17,7 @@ namespace OpenFD.MG;
 public sealed partial class OpenFDGame
 {
     /// <summary>Jeux installés : édition (« FD2 », « FD3 ») et dossier Data. Un seul : pas d'écran de choix.</summary>
-    public List<(string License, string DataDir)> Games { get; init; } = new();
+    public List<(string License, string DataDir)> Games { get; init; } = [];
 
     /// <summary>Jeu à relancer (dossier Data) et écran à ouvrir (1 campagne, 5 autres missions), quand le joueur en change.</summary>
     public (string DataDir, int Screen)? SwitchTo { get; private set; }
@@ -70,15 +72,15 @@ public sealed partial class OpenFDGame
     private int _gameIndex;
     /// <summary>Un bouton de l'écran de choix : un jeu (son dossier Data), ou les missions de FD1 (dans ce dossier Data).</summary>
     private sealed record GameChoice(string DataDir, bool Fd1);
-    private List<GameChoice> _choices = new();
+    private List<GameChoice> _choices = [];
     private Texture2D? _fd1Logo;
     private bool _fd1LogoTried;
-    private readonly Dictionary<string, Texture2D?> _gameLogos = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Texture2D?> _gameLogos = [with(StringComparer.OrdinalIgnoreCase)];
 
     // « Campagne » ou « Autres missions » du menu principal : choix du jeu d'abord s'il y en a deux
     private void OpenGameFor(int screen)
     {
-        _choices = Games.Select(g => new GameChoice(g.DataDir, false)).ToList();
+        _choices = [.. Games.Select(g => new GameChoice(g.DataDir, false))];
         if (_choices.Count == 0)
             _choices.Add(new GameChoice(_files.DataDir, false));
         // « Campagne » : les missions de Fire Department 1, si un des jeux en a
@@ -136,7 +138,7 @@ public sealed partial class OpenFDGame
     /// <summary>Dossier Data (d'un des jeux) qui contient des missions de Fire Department 1 (Design\Mission\FD1_…) ; null : aucun.</summary>
     private string? Fd1DataDir()
     {
-        List<string> dirs = Games.Select(g => g.DataDir).ToList();
+        List<string> dirs = [.. Games.Select(g => g.DataDir)];
         dirs.Insert(0, _files.DataDir);
         foreach (string d in dirs)
         {

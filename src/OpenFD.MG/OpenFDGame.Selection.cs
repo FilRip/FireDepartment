@@ -1,10 +1,12 @@
-using OpenFD.Fire;
-using OpenFD.Game;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
-using SN = System.Numerics;
+
+using OpenFD.Fire;
 using OpenFD.Formats;
+using OpenFD.Game;
+
+using SN = System.Numerics;
 
 namespace OpenFD.MG;
 
@@ -16,9 +18,9 @@ namespace OpenFD.MG;
 //  - repère jaune (Focus_Instant.tga) à l'endroit d'un ordre, et voix « VOCAL_ACKNOWLEDGE » quand l'ordre est accepté.
 public sealed partial class OpenFDGame
 {
-    private readonly Dictionary<string, Texture2D?> _overlayTex = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Texture2D?> _overlayTex = [with(StringComparer.OrdinalIgnoreCase)];
     private Dictionary<string, string>? _widgetFiles;
-    private readonly List<(SN.Vector3 p, float t0)> _clickMarks = new();
+    private readonly List<(SN.Vector3 p, float t0)> _clickMarks = [];
     private float _uiClock;
 
     // ---- textures de l'interface du jeu ----
@@ -115,7 +117,7 @@ public sealed partial class OpenFDGame
     {
         if (_widgetFiles == null)
         {
-            _widgetFiles = new(StringComparer.OrdinalIgnoreCase);
+            _widgetFiles = [with(StringComparer.OrdinalIgnoreCase)];
             string dir = CasePath.Combine(_files.DataDir, "Overlay");
             if (Directory.Exists(dir))
                 foreach (string ini in Directory.EnumerateFiles(dir, "*.ini", CasePath.NoCase).Where(f => Path.GetFileName(f).StartsWith("GameGraphicDB", StringComparison.OrdinalIgnoreCase)))
@@ -202,7 +204,7 @@ public sealed partial class OpenFDGame
             rx = MathF.Max(rx, 12 * _scale);
             ry = MathF.Max(ry, 7 * _scale);
             float grow = 1.25f - 0.45f * k, a = 1 - k * k;
-            SN.Vector4 col = new SN.Vector4(1f, 0.9f, 0.15f, a);
+            SN.Vector4 col = new(1f, 0.9f, 0.15f, a);
             if (ring != null)
                 _ui.Image(ring, c.X - rx * grow, c.Y - ry * grow, 2 * rx * grow, 2 * ry * grow, col);
             else
@@ -219,8 +221,8 @@ public sealed partial class OpenFDGame
     {
         if (_map || _session == null)
             return;
-        List<Unit> men = _session.Units.Active.Where(u => !u.OnBoard).ToList();
-        HashSet<HotPoint> shown = new HashSet<HotPoint>(men.Where(u => u.Target != null).Select(u => u.Target!));
+        List<Unit> men = [.. _session.Units.Active.Where(u => !u.OnBoard)];
+        HashSet<HotPoint> shown = [with(men.Where(u => u.Target != null).Select(u => u.Target!))];
         foreach (HotPoint h in _session.Fire.HotPoints)
         {
             if (!h.IsBurning || shown.Contains(h))
@@ -321,16 +323,16 @@ public sealed partial class OpenFDGame
     // cadres des casernes : Data\Overlay\Textures\StationSymbol.png, 68 × 46 chacun, les uns sous les autres (les mêmes
     // dans FD2 et FD3) : 0 vert (là), 1 jaune à fente noire (renfort en route), 2 gris clair, 3 gris foncé (pas là)
     private const string StationSymbols = "StationSymbol.png";
-    private static Rectangle TabOn => new Rectangle(0, 0, 68, 46);
-    private static Rectangle TabChoose => new Rectangle(0, 46, 68, 46);
-    private static Rectangle TabOff => new Rectangle(0, 138, 68, 46);
+    private static Rectangle TabOn => new(0, 0, 68, 46);
+    private static Rectangle TabChoose => new(0, 46, 68, 46);
+    private static Rectangle TabOff => new(0, 138, 68, 46);
     // symboles sur l'image d'une unité : Data\Overlay\Textures\WID_UNIT_SYMBOLS.png, 32 × 32 chacun, côte à côte (les
     // mêmes dans FD2 et FD3) : « ? », croix rouge, flamme, volant
     private const string UnitSymbols = "WID_UNIT_SYMBOLS.png";
-    private static Rectangle IdleMark => new Rectangle(0, 0, 32, 32);
-    private static Rectangle LostMark => new Rectangle(32, 0, 32, 32);
-    private static Rectangle FireMark => new Rectangle(64, 0, 32, 32);
-    private static Rectangle WheelMark => new Rectangle(96, 0, 32, 32);
+    private static Rectangle IdleMark => new(0, 0, 32, 32);
+    private static Rectangle LostMark => new(32, 0, 32, 32);
+    private static Rectangle FireMark => new(64, 0, 32, 32);
+    private static Rectangle WheelMark => new(96, 0, 32, 32);
 
     /// <summary>Lignes du panneau, de bas en haut : (nom de l'équipe, unités). Les unités sans équipe connue vont à la fin.</summary>
     /// <summary>
@@ -350,11 +352,11 @@ public sealed partial class OpenFDGame
 
     private List<(string team, List<Unit> units)> PanelRows()
     {
-        List<(string team, List<Unit> units)> rows = new List<(string team, List<Unit> units)>();
-        List<Unit> all = _session.Units.Units.Where(u => !u.Hidden && !u.IsCivilianCar).ToList();   // (voitures civiles prises : pas dans la barre)
+        List<(string team, List<Unit> units)> rows = [];
+        List<Unit> all = [.. _session.Units.Units.Where(u => !u.Hidden && !u.IsCivilianCar)];   // (voitures civiles prises : pas dans la barre)
         foreach (string t in _session.Units.Teams)
             rows.Add((t, PanelOrder(all.Where(u => u.TeamName == t)).Take(PanelMax).ToList()));
-        List<Unit> others = PanelOrder(all.Where(u => u.TeamName == null || !_session.Units.Teams.Contains(u.TeamName))).Take(PanelMax).ToList();
+        List<Unit> others = [.. PanelOrder(all.Where(u => u.TeamName == null || !_session.Units.Teams.Contains(u.TeamName))).Take(PanelMax)];
         if (others.Count > 0)
             rows.Add(("", others));
         return rows;
@@ -477,7 +479,7 @@ public sealed partial class OpenFDGame
     // entrée sur l'image ; il ne suit pas la souris et s'efface quand elle quitte l'image
     private Unit? _tipUnit;
     private SN.Vector2 _tipAt;
-    private readonly Dictionary<string, string> _unitTypeNames = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _unitTypeNames = [with(StringComparer.OrdinalIgnoreCase)];
 
     private void DrawUnitTypeTip(Unit? hovered)
     {
@@ -537,7 +539,7 @@ public sealed partial class OpenFDGame
         foreach ((string cls, string? icon, bool vehicle, bool ambulance) in comp)
         {
             _ui.Rect(x, y, iw, pr.iconH, new SN.Vector4(0.16f, 0.17f, 0.2f, 1));
-            string shortName = cls[(cls.LastIndexOfAny(new[] { '\\', '/' }) + 1)..];
+            string shortName = cls[(cls.LastIndexOfAny(['\\', '/']) + 1)..];
             if (IconFor(icon, shortName, vehicle, ambulance) is { } ic)
             {
                 float s = MathF.Min(iw / ic.Width, pr.iconH / ic.Height);
@@ -601,8 +603,8 @@ public sealed partial class OpenFDGame
                 if (!shift)
                 {
                     // déjà toute l'équipe choisie : seulement ses unités à pied (encore un clic : toute l'équipe)
-                    List<Unit> all = units.Where(u => !u.Destroyed && !u.OnBoard && !u.Unconscious).ToList();
-                    List<Unit> foot = all.Where(u => !u.IsVehicle).ToList();
+                    List<Unit> all = [.. units.Where(u => !u.Destroyed && !u.OnBoard && !u.Unconscious)];
+                    List<Unit> foot = [.. all.Where(u => !u.IsVehicle)];
                     bool onlyFoot = foot.Count > 0 && foot.Count < all.Count && _sel.SetEquals(all);
                     _sel.Clear();
                     if (onlyFoot)

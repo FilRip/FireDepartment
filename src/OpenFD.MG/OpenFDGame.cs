@@ -1,9 +1,11 @@
-﻿using OpenFD.Fire;
-using OpenFD.Formats;
-using OpenFD.Game;
-using Microsoft.Xna.Framework;
+﻿using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
+
+using OpenFD.Fire;
+using OpenFD.Formats;
+using OpenFD.Game;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
@@ -40,14 +42,14 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
 
     // monde
     private Session _session = null!;
-    private readonly List<(MeshGpu mesh, bool roof, int layer)> _draw = new();   // layer : 0 décor, 1 objets, 2 arbres
+    private readonly List<(MeshGpu mesh, bool roof, int layer)> _draw = [];   // layer : 0 décor, 1 objets, 2 arbres
     /// <summary>
     /// Arbres : un modèle par variante (écorce, feuillage), dessiné à chacune de ses places. Recopier chaque arbre dans les
     /// lots fixes faisait, sur Forest (2 000 arbres), près de 50 millions de sommets et des gigaoctets de mémoire. Les arbres
     /// hors de la vue (ou hors de la carte d'ombres) ne sont pas dessinés.
     /// </summary>
-    private readonly List<(MeshGpu mesh, List<(Matrix world, BoundingSphere bounds)> at)> _treeDraw = new();
-    private readonly Dictionary<string, Texture2D?> _texCache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<(MeshGpu mesh, List<(Matrix world, BoundingSphere bounds)> at)> _treeDraw = [];
+    private readonly Dictionary<string, Texture2D?> _texCache = [with(StringComparer.OrdinalIgnoreCase)];
     private SN.Vector3 _sceneMin, _sceneMax;
     private Texture2D? _gridTex;
     private float _gridW, _gridH;
@@ -72,11 +74,11 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     private float _flameFps = 5f, _flameFpsVar = 4f;   // vitesse des flammes (options : Gameplay.FlameSpeed)
     private float _visTime;   // temps des animations (flammes, fumée…) : avance seulement quand la partie tourne
     private bool _altEnterDown;
-    private readonly List<(string text, bool error)> _log = new();   // journal de débogage (touche D) ; les erreurs s'affichent en rouge
+    private readonly List<(string text, bool error)> _log = [];   // journal de débogage (touche D) ; les erreurs s'affichent en rouge
     private int _frame;
 
-    private readonly Dictionary<string, List<(MeshGpu mesh, SN.Matrix4x4 part)>> _unitModels = new(StringComparer.OrdinalIgnoreCase);
-    private readonly HashSet<Unit> _sel = new();
+    private readonly Dictionary<string, List<(MeshGpu mesh, SN.Matrix4x4 part)>> _unitModels = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly HashSet<Unit> _sel = [];
     private int _unitLogSeen;
     private int _scriptLogSeen;
     public const float ModelYaw = MathF.PI / 2;    // les véhicules regardent vers −Y (comme les personnages)
@@ -91,8 +93,12 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         _difficulty = difficulty;
         _gdm = new GraphicsDeviceManager(this)
         {
-            GraphicsProfile = GraphicsProfile.HiDef, PreferMultiSampling = true, SynchronizeWithVerticalRetrace = true,
-            PreferredBackBufferWidth = 1400, PreferredBackBufferHeight = 860, PreferredDepthStencilFormat = DepthFormat.Depth24,
+            GraphicsProfile = GraphicsProfile.HiDef,
+            PreferMultiSampling = true,
+            SynchronizeWithVerticalRetrace = true,
+            PreferredBackBufferWidth = 1400,
+            PreferredBackBufferHeight = 860,
+            PreferredDepthStencilFormat = DepthFormat.Depth24,
         };
         // Android, iOS : tout l'écran, en paysage seulement (dans un sens ou dans l'autre) ; console : tout l'écran
         if (AppPlatform.Mobile)
@@ -737,7 +743,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
                 cs[0].ConsciousLife = 0.6f;
                 cs[1].State = CivilianState.Unconscious;
                 // deux places libres à côté de lui (même hauteur de sol)
-                List<SN.Vector3> spots = new List<SN.Vector3>();
+                List<SN.Vector3> spots = [];
                 for (int k = 0; k < 16 && spots.Count < 2; k++)
                 {
                     float ang = k * MathF.PI / 8;
@@ -909,7 +915,8 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         if (_texCache.TryGetValue(name, out Texture2D? t))
             return t;
         byte[]? b = _assets.Texture(_mission, name);
-        try { t = b != null ? Tex.Dds(GraphicsDevice, b) : null; } catch (Exception e)
+        try { t = b != null ? Tex.Dds(GraphicsDevice, b) : null; }
+        catch (Exception e)
         {
             Console.WriteLine($"{name} : {e.Message}");
             t = null;
@@ -925,9 +932,9 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     // décalage vers la caméra des lignes de pixels perdent leur reflet
     private static readonly RasterizerState[] ReflRaster = new[] { CullMode.None, CullMode.CullClockwiseFace, CullMode.CullCounterClockwiseFace }
         .Select(c => new RasterizerState { CullMode = c, DepthBias = -1e-6f, SlopeScaleDepthBias = -1f }).ToArray();
-    private readonly Dictionary<Texture2D, (Texture2D? env, TextureCube? cube)> _texRefl = new();
+    private readonly Dictionary<Texture2D, (Texture2D? env, TextureCube? cube)> _texRefl = [];
     /// <summary>Carte de normales d'une texture de couleur : le fichier « &lt;nom&gt;_normal » (NormalMapEffect).</summary>
-    private readonly Dictionary<Texture2D, Texture2D> _texNormal = new();
+    private readonly Dictionary<Texture2D, Texture2D> _texNormal = [];
     private NormalMapEffect _nmFx = null!;
 
     /// <summary>Note la carte de normales de cette texture (« &lt;nom&gt;_normal »), si elle existe.</summary>
@@ -939,7 +946,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         if (_assets.ResolveTex(_mission, nm) != null && TexOf(nm) is { } n)
             _texNormal[tex] = n;
     }
-    private readonly Dictionary<string, TextureCube?> _cubeCache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, TextureCube?> _cubeCache = [with(StringComparer.OrdinalIgnoreCase)];
 
     private TextureCube? CubeOf(string? path)
     {
@@ -1008,12 +1015,18 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     }
 
     // ---- regroupement des maillages fixes : sommets déjà placés dans le monde, un lot par texture ----
-    private sealed class LitBatch { public readonly List<VertexPositionNormalTexture> V = new();
-        public readonly List<int> I = new(); }
-    private sealed class DualBatch { public readonly List<VertexDual> V = new();
-        public readonly List<int> I = new(); }
-    private readonly Dictionary<(Texture2D? tex, bool alpha, bool roof, int layer), LitBatch> _litBatches = new();
-    private readonly Dictionary<(Texture2D? tex, Texture2D lm, bool alpha, bool roof), DualBatch> _dualBatches = new();
+    private sealed class LitBatch
+    {
+        public readonly List<VertexPositionNormalTexture> V = [];
+        public readonly List<int> I = [];
+    }
+    private sealed class DualBatch
+    {
+        public readonly List<VertexDual> V = [];
+        public readonly List<int> I = [];
+    }
+    private readonly Dictionary<(Texture2D? tex, bool alpha, bool roof, int layer), LitBatch> _litBatches = [];
+    private readonly Dictionary<(Texture2D? tex, Texture2D lm, bool alpha, bool roof), DualBatch> _dualBatches = [];
 
     /// <summary>Hauteur de coupe des toits : au-dessus du sol (grille), à hauteur d'un étage.</summary>
     public const float RoofCut = 330f;
@@ -1033,18 +1046,24 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         return best == float.MinValue ? _session.Units.GroundZ(new(x, y)) : best;
     }
 
-    private struct CutV { public SN.Vector3 P, N;
-        public SN.Vector2 T0, TD, TL; }
+    private struct CutV
+    {
+        public SN.Vector3 P, N;
+        public SN.Vector2 T0, TD, TL;
+    }
     private static CutV Lerp(CutV a, CutV b, float t) => new()
     {
-        P = SN.Vector3.Lerp(a.P, b.P, t), N = SN.Vector3.Lerp(a.N, b.N, t), T0 = SN.Vector2.Lerp(a.T0, b.T0, t),
-        TD = SN.Vector2.Lerp(a.TD, b.TD, t), TL = SN.Vector2.Lerp(a.TL, b.TL, t),
+        P = SN.Vector3.Lerp(a.P, b.P, t),
+        N = SN.Vector3.Lerp(a.N, b.N, t),
+        T0 = SN.Vector2.Lerp(a.T0, b.T0, t),
+        TD = SN.Vector2.Lerp(a.TD, b.TD, t),
+        TL = SN.Vector2.Lerp(a.TL, b.TL, t),
     };
 
     // découpe d'un polygone par le plan z = cut : partie basse (below = true) ou haute
     private static List<CutV> Clip(List<CutV> poly, float cut, bool below)
     {
-        List<CutV> res = new List<CutV>();
+        List<CutV> res = [];
         for (int i = 0; i < poly.Count; i++)
         {
             CutV a = poly[i];
@@ -1059,10 +1078,13 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     }
 
     // ---- décor dessiné avec l'effet « sol / bâtiment » (SceneEffect) ----
-    private sealed class SceneBatch { public readonly List<VertexScene> V = new();
-        public readonly List<int> I = new(); }
-    private readonly Dictionary<(Texture2D? tex, Texture2D? dirt, Texture2D? lm, bool alpha, bool roof, int mode, bool caster, int bld), SceneBatch> _sceneBatches = new();
-    private readonly List<(VertexBuffer vb, IndexBuffer ib, int count, Texture2D? tex, Texture2D? dirt, Texture2D? lm, bool alpha, bool roof, int mode, bool caster, int bld)> _sceneDraw = new();
+    private sealed class SceneBatch
+    {
+        public readonly List<VertexScene> V = [];
+        public readonly List<int> I = [];
+    }
+    private readonly Dictionary<(Texture2D? tex, Texture2D? dirt, Texture2D? lm, bool alpha, bool roof, int mode, bool caster, int bld), SceneBatch> _sceneBatches = [];
+    private readonly List<(VertexBuffer vb, IndexBuffer ib, int count, Texture2D? tex, Texture2D? dirt, Texture2D? lm, bool alpha, bool roof, int mode, bool caster, int bld)> _sceneDraw = [];
 
     /// <summary>
     /// Jeux d'uv : couleur = premier, éclairage précalculé = dernier (vérifié à l'image), saleté = celui du milieu.
@@ -1114,7 +1136,9 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         {
             P = SN.Vector3.Transform(new SN.Vector3(m.Positions[3 * v], m.Positions[3 * v + 1], m.Positions[3 * v + 2]), world),
             N = SN.Vector3.TransformNormal(new SN.Vector3(m.Normals[3 * v], m.Normals[3 * v + 1], m.Normals[3 * v + 2]), world),
-            T0 = new(uvD[2 * v], uvD[2 * v + 1]), TD = new(uvDirt[2 * v], uvDirt[2 * v + 1]), TL = new(uvL[2 * v], uvL[2 * v + 1]),
+            T0 = new(uvD[2 * v], uvD[2 * v + 1]),
+            TD = new(uvDirt[2 * v], uvDirt[2 * v + 1]),
+            TL = new(uvL[2 * v], uvL[2 * v + 1]),
         };
         foreach (SceneAssets.Group gr in a.Groups)
         {
@@ -1122,7 +1146,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
             Texture2D? dirt = mode != SceneEffect.ModePlain ? TexOf(gr.Dirt) : null;
             for (int k = gr.Start; k + 2 < gr.Start + gr.Count && k + 2 < m.Indices.Length; k += 3)
             {
-                List<CutV> tri = new List<CutV> { V((int)m.Indices[k]), V((int)m.Indices[k + 1]), V((int)m.Indices[k + 2]) };
+                List<CutV> tri = [V((int)m.Indices[k]), V((int)m.Indices[k + 1]), V((int)m.Indices[k + 2])];
                 if (noCut)
                 {
                     EmitTri(tri[0], tri[1], tri[2], tex, dirt, lm, gr.Alpha, false, mode, false);
@@ -1166,10 +1190,10 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         int building = _curBuilding;
         foreach (bool under in new[] { true, false })
         {
-            List<CutV> part = new List<CutV>();
+            List<CutV> part = [];
             for (int i = 1; i + 1 < poly.Count; i++)
             {
-                List<CutV> piece = Clip(new List<CutV> { poly[0], poly[i], poly[i + 1] }, low, under);
+                List<CutV> piece = Clip([poly[0], poly[i], poly[i + 1]], low, under);
                 for (int j = 1; j + 1 < piece.Count; j++)
                 {
                     part.Add(piece[0]);
@@ -1208,7 +1232,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     }
 
     /// <summary>Objets posés cachés par le script et qui sont des toits (numéro → nom de l'objet posé).</summary>
-    private readonly Dictionary<uint, string> _scriptRoofs = new();
+    private readonly Dictionary<uint, string> _scriptRoofs = [];
 
     /// <summary>L'objet posé est-il un toit suspendu (une de ses pièces au moins) ?</summary>
     private bool IsOverhead(string mission, SceneAssets.Placed p)
@@ -1326,8 +1350,8 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     private List<uint> GroupPlaceables(LevelObject group)
     {
         Dictionary<uint, LevelObject> byId = _session.Level.Objects.GroupBy(o => o.Id).ToDictionary(g => g.Key, g => g.First());
-        List<uint> found = new List<uint>();
-        HashSet<uint> seen = new HashSet<uint> { group.Id };
+        List<uint> found = [];
+        HashSet<uint> seen = [group.Id];
         Stack<LevelObject> todo = new Stack<LevelObject>();
         todo.Push(group);
         while (todo.Count > 0)
@@ -1414,7 +1438,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         _audio?.StopAll();
         UnitManager.Nationality = _loadNat ?? _settings.Nationality;
         _gameNationality = UnitManager.Nationality;
-        _journal = new();
+        _journal = [];
         _session = new Session(_files, mission, difficulty, !EditorMode);   // éditeur : sans les scripts
         LoadSun();
         // manche à air (touche V) : cachée au départ quand le vent ne compte pas dans la mission
@@ -1536,12 +1560,12 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         string scriptDir = CasePath.Combine(_files.DataDir, "Script", "Mission", mission);
         if (Directory.Exists(scriptDir))
         {
-            HashSet<uint> movedIds = new HashSet<uint>(), hiddenIds = new HashSet<uint>();
+            HashSet<uint> movedIds = [], hiddenIds = [];
             List<string> texts = Directory.EnumerateFiles(scriptDir, "*.scp", CasePath.NoCase).Select(f => File.ReadAllText(f, System.Text.Encoding.Latin1)).ToList();
             // l'objet est souvent désigné par son nom (ENT_FindByName("port_Train")), directement ou par une variable
             // (SCR_SetVarS32("ID_Train", ENT_FindByName("port_Train")), puis ENT_SetPosition(SCR_GetVarS32("ID_Train"), …) :
             // le train de Port, la manche à air de Forest)
-            Dictionary<string, string> varNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            Dictionary<string, string> varNames = [with(StringComparer.OrdinalIgnoreCase)];
             foreach (string t in texts)
                 foreach (System.Text.RegularExpressions.Match vm in System.Text.RegularExpressions.Regex.Matches(t, @"SCR_SetVarS32\s*\(\s*""([^""]+)""\s*,\s*ENT_FindByName\s*\(\s*""([^""]+)""\s*\)\s*\)", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
                     varNames[vm.Groups[1].Value] = vm.Groups[2].Value;
@@ -1773,7 +1797,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     // arbres EZ-Tree : quelques variantes par espèce, mises à l'échelle de la hauteur prévue par la carte
     // variantes d'arbres déjà faites (clé : forme # graine) : leurs deux modèles dans _treeDraw (écorce, feuillage),
     // leur hauteur et le bas de leur tronc
-    private readonly Dictionary<string, (int bark, int leaves, float h, float y0)> _treeVariants = new();
+    private readonly Dictionary<string, (int bark, int leaves, float h, float y0)> _treeVariants = [];
 
     private static string TreePreset(string m) => System.Text.RegularExpressions.Regex.IsMatch(m, "conif|pin", System.Text.RegularExpressions.RegexOptions.IgnoreCase) ? "pine_medium"
         : m.Contains("pleur", StringComparison.OrdinalIgnoreCase) ? "aspen_medium"
@@ -1805,14 +1829,16 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         SceneAssets.MeshAsset Asset(List<float> pos, List<float> nrm, float[] uv, List<uint> idx, string texKey, bool alpha) => new()
         {
             Mesh = new Mesh { Positions = pos.ToArray(), Normals = nrm.ToArray(), Indices = idx.ToArray(), VertexCount = pos.Count / 3 },
-            Groups = new() { new SceneAssets.Group(0, idx.Count, "", texKey, alpha) }, Uv0 = uv, Uv1 = null,
+            Groups = [new SceneAssets.Group(0, idx.Count, "", texKey, alpha)],
+            Uv0 = uv,
+            Uv1 = null,
         };
         SceneAssets.MeshAsset bark = Asset(tr.BranchPos, tr.BranchNrm, barkUv, tr.BranchIdx, "ez:bark_" + o.BarkType, false);
         SceneAssets.MeshAsset leaves = Asset(tr.LeafPos, tr.LeafNrm, tr.LeafUv.ToArray(), tr.LeafIdx, "ez:leaves_" + o.LeafType, true);
         TreeTex("bark_" + o.BarkType);
         TreeTex("leaves_" + o.LeafType);
-        _treeDraw.Add((Upload(bark), new()));
-        _treeDraw.Add((Upload(leaves), new()));
+        _treeDraw.Add((Upload(bark), []));
+        _treeDraw.Add((Upload(leaves), []));
         return _treeVariants[key] = (_treeDraw.Count - 2, _treeDraw.Count - 1, ymax - ymin, ymin);
     }
 
@@ -2456,8 +2482,8 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     {
         if (_unitModels.TryGetValue(model, out List<(MeshGpu mesh, SN.Matrix4x4 part)>? l))
             return l;
-        l = new();
-        List<string> names = new List<string>();
+        l = [];
+        List<string> names = [];
         try
         {
             Dictionary<string, (string parent, SN.Matrix4x4 m)>? nodes = null;
@@ -2486,7 +2512,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     {
         if (_wreckModels.TryGetValue(model, out List<(MeshGpu mesh, SN.Matrix4x4 part)>? l))
             return l;
-        l = new();
+        l = [];
         try
         {
             foreach (SceneAssets.Node part in _assets.WreckParts(model))
@@ -2496,10 +2522,10 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         return _wreckModels[model] = l;
     }
 
-    private readonly Dictionary<string, List<(MeshGpu mesh, SN.Matrix4x4 part)>> _wreckModels = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, List<(MeshGpu mesh, SN.Matrix4x4 part)>> _wreckModels = [with(StringComparer.OrdinalIgnoreCase)];
 
     // noms des pièces des modèles (en majuscules), dans l'ordre de UnitModel : échelle et tourelle, pelle du bulldozer
-    private readonly Dictionary<string, List<string>> _unitPartNames = new();
+    private readonly Dictionary<string, List<string>> _unitPartNames = [];
 
     /// <summary>
     /// Nom qui décide du mouvement d'une pièce : celui de la tourelle ou de l'élément d'échelle qui la porte (la nacelle et
@@ -2560,14 +2586,14 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     }
 
     // portes : fermées telles quelles, ouvertes pivotées d'un quart de tour, cassées retirées ; fenêtres cassées retirées
-    private readonly List<(uint id, string model, SN.Matrix4x4 world, Opening obstacle)> _axeMarks = new(), _brokenParts = new();
+    private readonly List<(uint id, string model, SN.Matrix4x4 world, Opening obstacle)> _axeMarks = [], _brokenParts = [];
     /// <summary>Icônes d'escalier cachées dans la carte : dessinées quand leur escalier est visible.</summary>
-    private readonly List<(uint id, string model, SN.Matrix4x4 world, Teleport stairs)> _stairMarks = new();
+    private readonly List<(uint id, string model, SN.Matrix4x4 world, Teleport stairs)> _stairMarks = [];
     /// <summary>Objets cachés au départ dans la carte et que le script montre ou cache : visibles seulement quand il les montre.</summary>
-    private readonly HashSet<uint> _scriptHiddenAtStart = new();
-    private readonly List<(uint id, string model, SN.Matrix4x4 world, bool arrow)> _animMarks = new();
+    private readonly HashSet<uint> _scriptHiddenAtStart = [];
+    private readonly List<(uint id, string model, SN.Matrix4x4 world, bool arrow)> _animMarks = [];
     /// <summary>Rouages posés sur un objet utilisable : affichés quand il est utilisable (si le script ne décide pas).</summary>
-    private readonly Dictionary<uint, UsableObject> _mechanismMarks = new();
+    private readonly Dictionary<uint, UsableObject> _mechanismMarks = [];
 
     private void RenderOpenings()
     {
@@ -2622,8 +2648,8 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     // portail à découper (Fireworks, f_gates_01) : intact, les pièces sous le nœud « _e1 » (le portail fermé d'un seul
     // tenant) ; découpé, les battants sous « _e2 » suivent l'animation du modèle (ils s'ouvrent puis tombent) et restent
     // couchés au sol à la fin
-    private readonly Dictionary<string, CharacterRig?> _propRigs = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<uint, float> _fallStart = new();
+    private readonly Dictionary<string, CharacterRig?> _propRigs = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<uint, float> _fallStart = [];
     private void DrawExtricable(Opening o)
     {
         if (!_propRigs.TryGetValue(o.Model!, out CharacterRig? rig))
@@ -2668,7 +2694,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     }
 
     // portail coulissant (Jail) : seuls les battants bougent, d'après l'animation d'ouverture ou de fermeture du jeu
-    private readonly Dictionary<uint, (OpeningState state, float since)> _doorAnim = new();
+    private readonly Dictionary<uint, (OpeningState state, float since)> _doorAnim = [];
     private void DrawAnimatedOpening(Opening o)
     {
         if (!_doorAnim.TryGetValue(o.Id, out (OpeningState state, float since) st) || st.state != o.State)
@@ -2733,7 +2759,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     }
 
     // feu (lueur + flammes qui montent) et fumée : des disques adoucis toujours tournés vers la caméra
-    private readonly List<VertexPositionColorTexture> _pv = new();
+    private readonly List<VertexPositionColorTexture> _pv = [];
     private void P(SN.Vector3 p, float size, SN.Vector4 c, SN.Vector3 right, SN.Vector3 up)
     {
         SN.Vector3 r = right * (size / 2);
@@ -3027,11 +3053,11 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     // au départ et à pleine intensité) et son opacité minimale. Les flammes remplissent toute l'étendue du foyer : celles des
     // foyers voisins se chevauchent et forment un seul tapis de feu. Chaque flamme est une image animée tournée vers la
     // caméra (comme les particules du jeu) : elle ne paraît plus plate quand la vue plonge.
-    private readonly Dictionary<string, List<VertexPositionColorTexture>> _fv = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, List<VertexPositionColorTexture>> _fvSoot = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, List<VertexPositionColorTexture>> _fv = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, List<VertexPositionColorTexture>> _fvSoot = [with(StringComparer.OrdinalIgnoreCase)];
     /// <summary>Sommets des particules, flammes et jets, envoyés à la carte graphique à chaque image (StreamVertices.cs).</summary>
     private readonly StreamVertices<VertexPositionColorTexture> _partStream = new();
-    private readonly Dictionary<string, Texture2D?> _flameTex = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Texture2D?> _flameTex = [with(StringComparer.OrdinalIgnoreCase)];
     private const int FlameCols = 4, FlameRows = 8;   // 32 images de 128 × 128 dans une texture de 512 × 1024
     private const string DefaultFlameModel = "fire_classic1";
     private const float FlameGlow = 0.1f;            // part de lumière ajoutée par chaque flamme (plus : les feux denses tournent au blanc)
@@ -3054,7 +3080,8 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
             {
                 if (_files.TryRead($"Gfx\\Effect\\Shaders\\{model}0.dds") is { } d)
                     tex = Tex.Dds(GraphicsDevice, d);
-            } catch { }
+            }
+            catch { }
         if (tex == null && !model.Equals(DefaultFlameModel, StringComparison.OrdinalIgnoreCase))
             tex = FlameTexture(DefaultFlameModel);
         else
@@ -3096,9 +3123,9 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     /// sur la carrosserie (cm, vers l'avant, vers la gauche).
     /// </summary>
     private static readonly (float at, float fx, float fy)[] VehicleExtraFlames =
-    {
+    [
         (0.4f, 220, 0), (0.3f, -220, 0), (0.2f, 110, 80), (0.1f, -110, -80),
-    };
+    ];
 
     /// <summary>Flammes d'un foyer (ou d'un véhicule en feu) posées en <paramref name="pos"/> ; room : place libre autour (murs).</summary>
     private void FlamesAt(SN.Vector3 pos, (float clear, SN.Vector2 away) room0, int seed, float k, float time, SN.Vector3 right, SN.Vector3 camUp,
@@ -3125,9 +3152,9 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         int n = Math.Clamp((int)MathF.Round(look.Density * areaM2 * (0.4f + 0.6f * k)), 2, MaxFlamesPerFire);
         float opacity = Lerp(MathF.Max(vol.MinOpacity, FlameMinOpacity), 1, k);
         if (!_fv.TryGetValue(look.Model, out List<VertexPositionColorTexture>? list))
-            _fv[look.Model] = list = new List<VertexPositionColorTexture>();
+            _fv[look.Model] = list = [];
         if (!_fvSoot.TryGetValue(look.Model, out List<VertexPositionColorTexture>? sootList))
-            _fvSoot[look.Model] = sootList = new List<VertexPositionColorTexture>();
+            _fvSoot[look.Model] = sootList = [];
         for (int q = 0; q < n; q++)
         {
             float r1 = Rnd(seed, q, 1), r2 = Rnd(seed, q, 2), r3 = Rnd(seed, q, 3), r4 = Rnd(seed, q, 4), r5 = Rnd(seed, q, 5);
@@ -3243,7 +3270,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
 
     /// <summary>Taille des zones (unités) où les foyers voisins sont réunis en une colonne de fumée.</summary>
     private const float SmokeCell = 500f;
-    private readonly Dictionary<(int x, int y), (float sum, SN.Vector3 at, float top)> _smokeCells = new();
+    private readonly Dictionary<(int x, int y), (float sum, SN.Vector3 at, float top)> _smokeCells = [];
 
     /// <summary>
     /// Colonnes de fumée au-dessus des feux (comme dans le jeu : grises, elles montent haut et dérivent avec le vent).
@@ -3304,7 +3331,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     private static float Frac(float x) => x - MathF.Floor(x);
 
     // place libre autour d'un foyer : distance au mur le plus proche (cases fermées de la grille) et direction qui s'en éloigne
-    private readonly Dictionary<uint, (float clear, SN.Vector2 away)> _fireRoom = new();
+    private readonly Dictionary<uint, (float clear, SN.Vector2 away)> _fireRoom = [];
     private (float clear, SN.Vector2 away) FireRoom(HotPoint h)
     {
         if (_fireRoom.TryGetValue(h.Id, out (float clear, SN.Vector2 away) r))
@@ -3481,13 +3508,13 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         SN.Vector4 muted = new SN.Vector4(0.6f, 0.59f, 0.56f, 1);
         SN.Vector4 accent = new SN.Vector4(1f, 0.48f, 0.18f, 1);
         int t = (int)_session.Time;
-        List<(string s, SN.Vector4 c)> lines = new List<(string s, SN.Vector4 c)>
-        {
+        List<(string s, SN.Vector4 c)> lines =
+        [
             ($"{_mission} · {DiffName}", accent),
             // vitesse : réglable seulement en débogage (touches 1 à 4), affichée seulement alors
             ($"{t / 60}:{t % 60:00}{(_paused ? "   " + Hud("HudPaused") : _debugAi ? "   " + Hud("HudSpeed", _speed.ToString("0")) : "")}", txt),
             (Hud("HudFires", _session.Fire.HotPoints.Count(h => h.IsBurning), _session.Smoke.Total.ToString("0")), txt),
-        };
+        ];
         foreach ((Extinguisher? u, HotPoint? target) in _session.Sprayers)
             lines.Add((Hud("HudSpraying", target.Name, u.Reserve.ToString("0")), new SN.Vector4(0.45f, 0.75f, 1, 1)));
         List<Civilian> civs = _session.Units.Civilians.Where(c => !c.Hidden).ToList();

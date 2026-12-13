@@ -1,4 +1,5 @@
 using Microsoft.Xna.Framework.Input;
+
 using static OpenFD.MG.InputBinding;
 
 namespace OpenFD.MG;
@@ -121,7 +122,7 @@ public sealed class KeyBindings
 
     public static KeyBindings Defaults()
     {
-        KeyBindings k = new KeyBindings();
+        KeyBindings k = new();
         k.Reset();
         return k;
     }
@@ -158,7 +159,7 @@ public sealed class KeyBindings
     /// <summary>Pour le fichier d'options : toutes les commandes, chacune avec ses trois touches (texte vide : aucune).</summary>
     public Dictionary<string, string[]> Save()
     {
-        Dictionary<string, string[]> d = new Dictionary<string, string[]>();
+        Dictionary<string, string[]> d = [];
         foreach (GameCommand c in All)
         {
             string[] cols = new string[Columns];

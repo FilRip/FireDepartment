@@ -122,16 +122,16 @@ vec3 PerturbNormal(vec3 n, vec3 p, vec2 uv, vec3 texel)
 
     public NormalMapEffect(GraphicsDevice gd)
     {
-        Fx = GlslEffect.Create(gd, Vs, Ps, new[]
-            {
+        Fx = GlslEffect.Create(gd, Vs, Ps,
+            [
                 new GlslEffect.Param("WorldViewProj", 4, true), new GlslEffect.Param("World", 4, true), new GlslEffect.Param("Eye", 1, true),
                 new GlslEffect.Param("Fog", 1, true), new GlslEffect.Param("ShadowViewProj", 4, true),
                 new GlslEffect.Param("Ambient", 1, false), new GlslEffect.Param("Sun0", 1, false), new GlslEffect.Param("Sun1", 1, false),
                 new GlslEffect.Param("SunDir", 1, false), new GlslEffect.Param("FogColor", 1, false), new GlslEffect.Param("Shadow", 1, false),
                 new GlslEffect.Param("Params", 1, false), new GlslEffect.Param("Color", 1, false), new GlslEffect.Param("Night", 1, false),
-            },
-            new[] { "DiffTex", "NormalTex", "ShadowMap", "NightTex@8", "NightInTex@9", "NightMaskTex@10" },
-            new[] { ("vs_v0", VertexElementUsage.Position, 0), ("vs_v1", VertexElementUsage.Normal, 0), ("vs_v2", VertexElementUsage.TextureCoordinate, 0) }, "NormalMap");
+            ],
+            ["DiffTex", "NormalTex", "ShadowMap", "NightTex@8", "NightInTex@9", "NightMaskTex@10"],
+            [("vs_v0", VertexElementUsage.Position, 0), ("vs_v1", VertexElementUsage.Normal, 0), ("vs_v2", VertexElementUsage.TextureCoordinate, 0)], "NormalMap");
         EffectParameterCollection p = Fx.Parameters;
         _wvp = p["WorldViewProj"];
         _world = p["World"];

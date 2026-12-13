@@ -1,10 +1,3 @@
-using System.Text.Json;
-using OpenFD.Game;
-using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Graphics;
-using Microsoft.Xna.Framework.Input;
-using SN = System.Numerics;
-
 namespace OpenFD.MG;
 
 /// <summary>Réglages du jeu modifiables à la main dans Save\OpenFD_options.json (rubrique « Gameplay »).</summary>

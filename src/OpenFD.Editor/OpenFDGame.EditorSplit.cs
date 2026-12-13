@@ -1,4 +1,5 @@
 using Microsoft.Xna.Framework.Input;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;

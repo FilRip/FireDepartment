@@ -1,6 +1,4 @@
 using System.Numerics;
-using OpenFD.Formats;
-using OpenFD.Script;
 
 namespace OpenFD.Game;
 
@@ -16,7 +14,7 @@ public sealed class UsableObject
     public required string Name { get; init; }
     public required Vector3 Position { get; init; }
     public bool CanBeUsed, CanBeRepaired;
-    public readonly List<(string action, string script)> Actions = new();
+    public readonly List<(string action, string script)> Actions = [];
     public int Uses;                      // nombre de fois utilisé (les actions alternent : use, use2…)
     public bool Repaired;
     /// <summary>Emprise du modèle au sol (vue de dessus) : on peut viser l'objet n'importe où dessus, pas seulement son pivot

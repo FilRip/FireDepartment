@@ -1,9 +1,7 @@
 using System.Diagnostics;
 using System.Net;
-using System.Net.Http;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
-using System.Text;
 using System.Text.RegularExpressions;
 
 namespace OpenFD.Multiplayer;
@@ -28,7 +26,7 @@ public static class ServerDirectory
         string page;
         try
         {
-            using HttpClient http = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
+            using HttpClient http = new() { Timeout = TimeSpan.FromSeconds(8) };
             page = await http.GetStringAsync(ListUrl);
         }
         catch (Exception e)
@@ -41,7 +39,7 @@ public static class ServerDirectory
         text = WebUtility.HtmlDecode(text).Replace("\r", "").TrimStart('﻿', ' ', '\t', '\n');
         if (!text.StartsWith(ListHead, StringComparison.OrdinalIgnoreCase))
             return (new List<string>(), page.Trim());
-        List<string> res = new List<string>();
+        List<string> res = [];
         foreach (string raw in text[ListHead.Length..].Split('\n', ' ', '\t'))
         {
             string a = raw.Trim().TrimEnd(';', ',');
@@ -58,20 +56,20 @@ public static class ServerDirectory
     {
         try
         {
-            IPEndPoint ep = new IPEndPoint(IPAddress.Parse(address), NetProtocol.Port);
-            using UdpClient udp = new UdpClient(AddressFamily.InterNetwork);
+            IPEndPoint ep = new(IPAddress.Parse(address), NetProtocol.Port);
+            using UdpClient udp = new(AddressFamily.InterNetwork);
             if (OperatingSystem.IsWindows())
                 try
                 {
                     // Windows : un port fermé renvoie une erreur qui ferait échouer la réception ; on l'ignore
-                    udp.Client.IOControl(-1744830452, new byte[] { 0, 0, 0, 0 }, null);
+                    udp.Client.IOControl(-1744830452, [0, 0, 0, 0], null);
                 }
                 catch
                 {
                 }
             byte[] query = NetTransport.QueryPacket();
             Stopwatch sw = Stopwatch.StartNew();
-            using CancellationTokenSource cts = new CancellationTokenSource(timeoutMs);
+            using CancellationTokenSource cts = new(timeoutMs);
             // deux envois (un paquet UDP peut se perdre)
             await udp.SendAsync(query, query.Length, ep);
             bool resent = false;
@@ -120,7 +118,7 @@ public static class ServerDirectory
     {
         Task<List<ServerInfo>> lan = LanAsync();
         (List<string> addresses, string? error) = await FetchAsync();
-        ServerInfo?[] found = error != null ? Array.Empty<ServerInfo?>() : await Task.WhenAll(addresses.Select(a => QueryAsync(a)));
+        ServerInfo?[] found = error != null ? [] : await Task.WhenAll(addresses.Select(a => QueryAsync(a)));
         List<ServerInfo> res = await lan;
         foreach (ServerInfo s in found.Where(s => s != null).Select(s => s!))
         {
@@ -139,14 +137,14 @@ public static class ServerDirectory
     /// </summary>
     public static async Task<List<ServerInfo>> LanAsync(int timeoutMs = 1000)
     {
-        List<ServerInfo> res = new List<ServerInfo>();
+        List<ServerInfo> res = [];
         try
         {
-            using UdpClient udp = new UdpClient(AddressFamily.InterNetwork) { EnableBroadcast = true };
+            using UdpClient udp = new(AddressFamily.InterNetwork) { EnableBroadcast = true };
             if (OperatingSystem.IsWindows())
                 try
                 {
-                    udp.Client.IOControl(-1744830452, new byte[] { 0, 0, 0, 0 }, null);
+                    udp.Client.IOControl(-1744830452, [0, 0, 0, 0], null);
                 }
                 catch
                 {
@@ -167,7 +165,7 @@ public static class ServerDirectory
             }
             await SendAll();
             bool resent = false;
-            using CancellationTokenSource cts = new CancellationTokenSource(timeoutMs);
+            using CancellationTokenSource cts = new(timeoutMs);
             while (!cts.IsCancellationRequested)
             {
                 UdpReceiveResult r;
@@ -211,7 +209,7 @@ public static class ServerDirectory
     /// <summary>Adresses de diffusion des cartes réseau en service (IPv4), puis 255.255.255.255.</summary>
     private static List<IPAddress> BroadcastAddresses()
     {
-        List<IPAddress> res = new List<IPAddress>();
+        List<IPAddress> res = [];
         try
         {
             foreach (NetworkInterface nic in NetworkInterface.GetAllNetworkInterfaces())
@@ -226,7 +224,7 @@ public static class ServerDirectory
                     byte[] b = new byte[4];
                     for (int i = 0; i < 4; i++)
                         b[i] = (byte)(ip[i] | ~mask[i]);
-                    IPAddress ba = new IPAddress(b);
+                    IPAddress ba = new(b);
                     if (!res.Contains(ba))
                         res.Add(ba);
                 }
@@ -244,7 +242,7 @@ public static class ServerDirectory
     {
         try
         {
-            using HttpClient http = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
+            using HttpClient http = new() { Timeout = TimeSpan.FromSeconds(8) };
             string answer = (await http.GetStringAsync(AddUrl + Uri.EscapeDataString(wanAddress))).Trim();
             string plain = Regex.Replace(answer, "<[^>]*>", "").Trim();
             return plain.Equals("OK", StringComparison.OrdinalIgnoreCase) ? null : (answer.Length > 0 ? answer : "(réponse vide)");

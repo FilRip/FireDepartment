@@ -1,7 +1,8 @@
-﻿using OpenFD.Fire;
+﻿using Microsoft.Xna.Framework.Input;
+
+using OpenFD.Fire;
 using OpenFD.Game;
-using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Input;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
@@ -144,7 +145,7 @@ public sealed partial class OpenFDGame
         _fpsInputDone = true;
         if (_fpsTestKeys != null)
         {
-            k = new KeyboardState(_fpsTestKeys.Where(t => t != Keys.None).ToArray());
+            k = new KeyboardState([.. _fpsTestKeys.Where(t => t != Keys.None)]);
             int mx = _winW / 2, my = _winH / 2;
             m = new MouseState(mx + _fpsTestTurn, my, 0, _fpsTestFire ? ButtonState.Pressed : ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released);
         }
@@ -193,15 +194,15 @@ public sealed partial class OpenFDGame
             if (fwd != 0 && step > 0)
             {
                 body.Heading -= side * FpsTurnRate * step * MathF.Sign(fwd);
-                SN.Vector2 dir = new SN.Vector2(MathF.Cos(body.Heading), MathF.Sin(body.Heading));
+                SN.Vector2 dir = new(MathF.Cos(body.Heading), MathF.Sin(body.Heading));
                 float speed = fwd > 0 ? body.Speed : body.Speed * 0.5f;
                 moved = _session.Units.ManualStep(body, dir * fwd * speed * step);
             }
         }
         else if ((fwd != 0 || side != 0) && step > 0)
         {
-            SN.Vector2 f = new SN.Vector2(MathF.Cos(_fpsYaw), MathF.Sin(_fpsYaw));
-            SN.Vector2 r = new SN.Vector2(MathF.Sin(_fpsYaw), -MathF.Cos(_fpsYaw));
+            SN.Vector2 f = new(MathF.Cos(_fpsYaw), MathF.Sin(_fpsYaw));
+            SN.Vector2 r = new(MathF.Sin(_fpsYaw), -MathF.Cos(_fpsYaw));
             // stick à demi poussé : il marche moins vite
             float push = MathF.Min(1, MathF.Sqrt(fwd * fwd + side * side));
             SN.Vector2 dir = SN.Vector2.Normalize(f * fwd + r * side);
@@ -319,7 +320,7 @@ public sealed partial class OpenFDGame
     private bool FpsCursorShown => (int)_cur >= 0 && _cur != Cur.Normal && _cur != Cur.Unit;
 
     /// <summary>Direction du regard.</summary>
-    private SN.Vector3 FpsDir() => new SN.Vector3(MathF.Cos(_fpsPitch) * MathF.Cos(_fpsYaw), MathF.Cos(_fpsPitch) * MathF.Sin(_fpsYaw), MathF.Sin(_fpsPitch));
+    private SN.Vector3 FpsDir() => new(MathF.Cos(_fpsPitch) * MathF.Cos(_fpsYaw), MathF.Cos(_fpsPitch) * MathF.Sin(_fpsYaw), MathF.Sin(_fpsPitch));
 
     /// <summary>
     /// Bout du jet lancé devant soi : là où le regard touche le sol ou un mur (l'eau passe par-dessus les véhicules), au plus
@@ -331,7 +332,7 @@ public sealed partial class OpenFDGame
         for (float d = start; d <= range; d += 40)
         {
             SN.Vector3 q = eye + dir * d;
-            SN.Vector2 q2 = new SN.Vector2(q.X, q.Y);
+            SN.Vector2 q2 = new(q.X, q.Y);
             if (q.Z <= _session!.Units.GroundZ(q2))
                 return new SN.Vector3(q2, _session.Units.GroundZ(q2));
             if (_session.Grid is { } g)
@@ -363,12 +364,12 @@ public sealed partial class OpenFDGame
             if (!body.IsVehicle)
                 pitch = MathF.Min(pitch, -0.25f);
             look = pos + new SN.Vector3(0, 0, body.IsVehicle ? 180 : 130);
-            SN.Vector3 d = new SN.Vector3(MathF.Cos(pitch) * MathF.Cos(_fpsYaw), MathF.Cos(pitch) * MathF.Sin(_fpsYaw), MathF.Sin(pitch));
+            SN.Vector3 d = new(MathF.Cos(pitch) * MathF.Cos(_fpsYaw), MathF.Cos(pitch) * MathF.Sin(_fpsYaw), MathF.Sin(pitch));
             eye = look - d * back + new SN.Vector3(0, 0, body.IsVehicle ? 150 : 60);
         }
         else
         {
-            SN.Vector3 f = new SN.Vector3(MathF.Cos(_fpsYaw), MathF.Sin(_fpsYaw), 0);
+            SN.Vector3 f = new(MathF.Cos(_fpsYaw), MathF.Sin(_fpsYaw), 0);
             eye = pos + new SN.Vector3(0, 0, FpsEyeHeight) + f * 22;
             look = eye + FpsDir() * 100;
         }
@@ -418,7 +419,7 @@ public sealed partial class OpenFDGame
         if (!FpsFirst)
             return;
         float cx = _fbW / 2f, cy = _fbH / 2f, s = 9 * _scale, w = MathF.Max(1, 2 * _scale), gap = 3 * _scale;
-        SN.Vector4 shadow = new SN.Vector4(0, 0, 0, 0.6f);
+        SN.Vector4 shadow = new(0, 0, 0, 0.6f);
         SN.Vector4 col = _fps!.Target != null ? new SN.Vector4(1f, 0.48f, 0.18f, 1) : new SN.Vector4(1, 1, 1, 0.9f);
         _ui.Begin();
         foreach ((SN.Vector4 c, float o) in new[] { (shadow, w), (col, 0f) })
@@ -458,7 +459,7 @@ public sealed partial class OpenFDGame
         if (_fps == null)
             return;   // pas encore possible (scène d'ouverture…) : nouvel essai à l'image suivante
         _fpsTestDone = true;
-        List<Keys> keys = new List<Keys>();
+        List<Keys> keys = [];
         foreach (string t in (Environment.GetEnvironmentVariable("FD3_FPS_TOUCHES") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))
         {
             if (t.Equals("Clic", StringComparison.OrdinalIgnoreCase))
@@ -473,7 +474,7 @@ public sealed partial class OpenFDGame
             else if (Enum.TryParse(t, true, out Keys key))
                 keys.Add(key);
         }
-        _fpsTestKeys = keys.ToArray();
+        _fpsTestKeys = [.. keys];
         Console.WriteLine($"essai FPS : {u.Name} ({(truck ? "camion" : "pompier")}), touches {string.Join(" ", keys)}");
     }
 
@@ -485,7 +486,7 @@ public sealed partial class OpenFDGame
         Unit body = FpsBody!;
         SN.Vector3 p = PoseOf(body, body.Position, body.Heading).p;
         SN.Vector4 c = SN.Vector4.Transform(new SN.Vector4(p, 1), _view * _proj);
-        SN.Vector2 s = new SN.Vector2((c.X / c.W * 0.5f + 0.5f) * _fbW, (0.5f - c.Y / c.W * 0.5f) * _fbH);
+        SN.Vector2 s = new((c.X / c.W * 0.5f + 0.5f) * _fbW, (0.5f - c.Y / c.W * 0.5f) * _fbH);
         float jump = _fpsTestLast is { } last ? SN.Vector2.Distance(last, s) : 0;
         _fpsTestLast = s;
         HotPoint? nf = _session!.Fire.HotPoints.Where(h => h.Lit).OrderBy(h => SN.Vector2.Distance(new SN.Vector2(h.Position.X, h.Position.Y), new SN.Vector2(body.Position.X, body.Position.Y))).FirstOrDefault();

@@ -1,5 +1,4 @@
 using System.Numerics;
-using System.Text;
 
 namespace OpenFD.Formats;
 
@@ -15,7 +14,7 @@ public sealed class LevelObject
     public required string Name { get; init; }
     public required IReadOnlyList<Component> Components { get; init; }
     public required int List { get; init; }
-    public uint[] Members { get; init; } = Array.Empty<uint>();
+    public uint[] Members { get; init; } = [];
     public int TransformOffset { get; init; } = -1;
 
     public string ClassName => ClassPath[(ClassPath.LastIndexOf('\\') + 1)..];
@@ -43,7 +42,7 @@ public sealed class LevelObject
             if (GetComponent(0xA001) is not { } c)
                 return true;
             ReadOnlySpan<byte> b = ComponentBytes(c);
-            ReadOnlySpan<byte> mark = stackalloc byte[] { 0xAA, 0xAA, 0xFF, 0xFF, 0x0A };
+            ReadOnlySpan<byte> mark = [0xAA, 0xAA, 0xFF, 0xFF, 0x0A];
             int i = b.LastIndexOf(mark);
             return i < 0 || i + 10 >= b.Length || b[i + 10] != 0;
         }
@@ -60,11 +59,11 @@ public sealed class LevelObject
     {
         get
         {
-            List<(int, int)> list = new List<(int, int)>();
+            List<(int, int)> list = [];
             if (GetComponent(0xA001) is not { } c)
                 return list;
             ReadOnlySpan<byte> b = ComponentBytes(c);
-            ReadOnlySpan<byte> mark = stackalloc byte[] { 0xAA, 0xAA, 0xFF, 0xFF, 0x0A };
+            ReadOnlySpan<byte> mark = [0xAA, 0xAA, 0xFF, 0xFF, 0x0A];
             int i = b.LastIndexOf(mark);
             if (i < 0 || i + 39 > b.Length)
                 return list;

@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Text;
+
 using OpenFD.Formats;
 
 namespace OpenFD.ConvFD1;
@@ -169,7 +170,7 @@ public sealed partial class MissionConverter
     /// qui le précède (les autres).
     /// </summary>
     private static readonly (int group, int flashGroup, float x0, float x1, float y0, float y1, bool upstairs)[] BanqueGroups =
-    {
+    [
         // bureaux du rez-de-chaussée (flash-over) : derrière Porte1 (Employe1), le couloir de Porte4, derrière Porte2,
         // derrière Porte3 (Employe2)
         (3, 4, 9150, 10950, 13000, 15060, false),
@@ -190,7 +191,7 @@ public sealed partial class MissionConverter
         (12, 0, 13300, 16800, 7250, 8800, true),
         (17, 0, 6250, 9550, 7250, 8800, true),
         (23, 0, 6250, 9100, 9450, 12100, true),
-    };
+    ];
 
     /// <summary>Groupe FD1 de ce foyer de la Banque (0 : aucun).</summary>
     private int BanqueGroupOf(Vector3 at, string type)
@@ -214,11 +215,11 @@ public sealed partial class MissionConverter
     /// « BAN_SPRINCKLERS ») : la salle des coffres, son couloir, la salle du garde.
     /// </summary>
     private static readonly (float x0, float x1, float y0, float y1)[] BanqueSprinklerRooms =
-    {
+    [
         (15100, 16400, 9450, 11350),
         (15100, 16050, 11300, 12900),
         (16000, 17050, 11700, 12900),
-    };
+    ];
 
     /// <summary>Puissance des sprinklers sur chaque foyer : le quart de celle d'un pompier (FIREATTACKPOWER = 10).</summary>
     private const float BanqueSprinklerPower = 2.5f;
@@ -231,16 +232,16 @@ public sealed partial class MissionConverter
 
     /// <summary>Victimes de chaque acte de la Banque (FD1 : CheckScenario2 à 4).</summary>
     private static readonly string[][] BanqueVictims =
-    {
-        new[] { "Client1", "Garde1", "Garde2", "Employe1", "Employe2" },
-        new[] { "Banquier", "GrosClient", "Comptable", "Informaticien" },
-        new[] { "Garde3", "Bandit1", "Bandit2", "Bandit3" },
-    };
+    [
+        ["Client1", "Garde1", "Garde2", "Employe1", "Employe2"],
+        ["Banquier", "GrosClient", "Comptable", "Informaticien"],
+        ["Garde3", "Bandit1", "Bandit2", "Bandit3"],
+    ];
 
     /// <summary>Bandes informatiques et coffres de la Banque : objets FD1 (petits coffres à ramasser, grands coffres à ouvrir).</summary>
-    private static readonly string[] BanqueBobines = { "Bobine1", "Bobine2", "Bobine3", "Bobine4", "Bobine5", "Bobine6" };
-    private static readonly string[] BanqueSmallSafes = { "Coffre1", "Coffre2", "Coffre3" };
-    private static readonly string[] BanqueBigSafes = { "CoffreMec1", "CoffreMec2", "CoffreMec3" };
+    private static readonly string[] BanqueBobines = ["Bobine1", "Bobine2", "Bobine3", "Bobine4", "Bobine5", "Bobine6"];
+    private static readonly string[] BanqueSmallSafes = ["Coffre1", "Coffre2", "Coffre3"];
+    private static readonly string[] BanqueBigSafes = ["CoffreMec1", "CoffreMec2", "CoffreMec3"];
 
     /// <summary>Foyer du moteur le plus proche de cet objet FD1 (nom « foyer_N ») ; null s'il n'y en a pas à moins de 5 m.</summary>
     private string? NearestFire(Fd1Level fd1, string instance)
@@ -267,7 +268,7 @@ public sealed partial class MissionConverter
     private (string functions, string start, string main) BanqueScript(Fd1Level fd1)
     {
         string T(string key) => _hasTexts ? TextKey(key) : key;
-        StringBuilder f = new StringBuilder();
+        StringBuilder f = new();
         void L(string line) => f.Append(line).Append("\r\n");
         void Msg(string indent, string key) => L($"{indent}PNL_AddMessage(\"\", \"{T(key)}\", 0.0, 0.0);");
         void Cin(string indent, string name)
@@ -275,20 +276,20 @@ public sealed partial class MissionConverter
             if (Cine(name).Length > 0)
                 L(indent + Cine(name));
         }
-        Dictionary<int, List<string>> groups = new Dictionary<int, List<string>>();
+        Dictionary<int, List<string>> groups = [];
         for (int i = 0; i < fd1.Fires.Count; i++)
         {
             int g = BanqueGroupOf(fd1.Fires[i].at * WorldToCm, fd1.Fires[i].type);
             if (g == 0)
                 continue;
             if (!groups.TryGetValue(g, out List<string>? list))
-                groups[g] = list = new List<string>();
+                groups[g] = list = [];
             list.Add($"foyer_{i + 1}");
         }
         Report.Add($"script : groupes de foyers {string.Join(", ", groups.OrderBy(g => g.Key).Select(g => $"{g.Key} ({g.Value.Count})"))}");
         int Count(int g) => groups.TryGetValue(g, out List<string>? l) ? l.Count : 0;
         // foyers qui menacent les bandes et les coffres
-        Dictionary<string, string> near = new Dictionary<string, string>();
+        Dictionary<string, string> near = [];
         foreach (string o in BanqueBobines.Concat(BanqueSmallSafes).Concat(BanqueBigSafes))
             if (NearestFire(fd1, o) is { } fire)
                 near[o] = fire;
@@ -381,7 +382,7 @@ public sealed partial class MissionConverter
         L("\tENT_SetVisibility(ENT_FindByName(\"Employe1\"), 1);");
         L("\tENT_SetVisibility(ENT_FindByName(\"Employe2\"), 1);");
         Cin("\t", "PRESENTATION_FLASHOVER");
-        (int pre, int post, float delay, int cine)[] flashes = { (3, 4, 80, 1), (5, 6, 140, 2), (7, 8, 160, 3), (9, 10, 220, 4) };
+        (int pre, int post, float delay, int cine)[] flashes = [(3, 4, 80, 1), (5, 6, 140, 2), (7, 8, 160, 3), (9, 10, 220, 4)];
         foreach ((int pre, int post, float delay, int cine) in flashes)
             L($"\tSCR_RunDelayed(\"Flash{cine}\", {delay:0}.0);");
         L("}");
@@ -542,7 +543,7 @@ public sealed partial class MissionConverter
             L("}");
         }
         // foyers sous les tuyaux des sprinklers (modèle FD1 « BAN_SPRINCKLERS » : salle des coffres, son couloir, salle du garde)
-        List<string> sprinkled = new List<string>();
+        List<string> sprinkled = [];
         for (int i = 0; i < fd1.Fires.Count; i++)
         {
             Vector3 at = fd1.Fires[i].at * WorldToCm;

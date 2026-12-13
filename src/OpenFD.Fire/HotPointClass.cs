@@ -1,4 +1,3 @@
-using System.Numerics;
 using OpenFD.Formats;
 
 namespace OpenFD.Fire;

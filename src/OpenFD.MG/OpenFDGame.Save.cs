@@ -1,9 +1,12 @@
 using System.Text.Json;
-using OpenFD.Game;
+
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
-using SN = System.Numerics;
+
 using OpenFD.Formats;
+using OpenFD.Game;
+
+using SN = System.Numerics;
 
 namespace OpenFD.MG;
 
@@ -13,7 +16,7 @@ namespace OpenFD.MG;
 // (feux, fumée, portes cassées, civils, scripts, objectifs) revient donc exactement comme il était.
 public sealed partial class OpenFDGame
 {
-    private List<JournalEntry> _journal = new();
+    private List<JournalEntry> _journal = [];
     private bool _replaying;
     private string _gameNationality = "";
     private string? _loadNat;
@@ -356,11 +359,15 @@ public sealed partial class OpenFDGame
     {
         if (_session == null)
             return null;
-        SavedGame g = new SavedGame
+        SavedGame g = new()
         {
-            Mission = _mission, Difficulty = _difficulty, Nationality = _gameNationality, Date = DateTime.Now,
-            Steps = _session.Steps, Journal = _journal.ToList(),
-            Camera = new[] { _target.X, _target.Y, _target.Z, _yaw, _pitch, _dist },
+            Mission = _mission,
+            Difficulty = _difficulty,
+            Nationality = _gameNationality,
+            Date = DateTime.Now,
+            Steps = _session.Steps,
+            Journal = [.. _journal],
+            Camera = [_target.X, _target.Y, _target.Z, _yaw, _pitch, _dist],
             // réglages de jeu de la partie : rechargée (ici ou chez un ami), elle se rejoue avec les mêmes règles
             Gameplay = _netGame && _net != null && !string.IsNullOrEmpty(_net.Settings) ? _net.Settings : _activeGameplay,
             Night = _night,   // rechargée de nuit si elle était jouée de nuit
@@ -385,7 +392,7 @@ public sealed partial class OpenFDGame
     {
         if (_saves != null)
             return _saves;
-        _saves = new();
+        _saves = [];
         try
         {
             if (Directory.Exists(SavesDir))
@@ -394,7 +401,8 @@ public sealed partial class OpenFDGame
                     {
                         if (JsonSerializer.Deserialize<SavedGame>(File.ReadAllText(f)) is { Mission.Length: > 0 } g)
                             _saves.Add((f, g));
-                    } catch { }
+                    }
+                    catch { }
         }
         catch { }
         _saves.Sort((a, b) => b.game.Date.CompareTo(a.game.Date));
@@ -430,7 +438,7 @@ public sealed partial class OpenFDGame
         System.Diagnostics.Stopwatch sw = System.Diagnostics.Stopwatch.StartNew();
         try
         {
-            List<JournalEntry> todo = g.Journal.OrderBy(e => e.Step).ToList();
+            List<JournalEntry> todo = [.. g.Journal.OrderBy(e => e.Step)];
             int i = 0;
             while (true)
             {
@@ -442,7 +450,7 @@ public sealed partial class OpenFDGame
                 if (_session.Steps % 300 == 0)
                     Status($"Chargement de la partie... {100 * _session.Steps / Math.Max(1, g.Steps)} %", (float)_session.Steps / Math.Max(1, g.Steps));
             }
-            _journal = g.Journal.ToList();
+            _journal = [.. g.Journal];
         }
         finally { _replaying = false; }
         Console.WriteLine($"Partie rechargée : {g.Steps} pas en {sw.Elapsed.TotalSeconds:0.0} s");
@@ -566,7 +574,7 @@ public sealed partial class OpenFDGame
         SavedGame g = list[_deleteAsk].game;
         (float x, float y, float w, float h, (float x, float y, float w, float h) yes, (float x, float y, float w, float h) no) = DeleteAskLayout();
         float lh = _ui.LineHeight;
-        SN.Vector4 accent = new SN.Vector4(1f, 0.48f, 0.18f, 1), txt = new SN.Vector4(0.93f, 0.92f, 0.9f, 1), muted = new SN.Vector4(0.6f, 0.6f, 0.6f, 1);
+        SN.Vector4 accent = new(1f, 0.48f, 0.18f, 1), txt = new(0.93f, 0.92f, 0.9f, 1), muted = new(0.6f, 0.6f, 0.6f, 1);
         _ui.Rect(0, 0, _fbW, _fbH, new SN.Vector4(0, 0, 0, 0.55f));
         _ui.Rect(x, y, w, h, new SN.Vector4(0.09f, 0.09f, 0.11f, 0.97f));
         _ui.Frame(x, y, w, h, accent, MathF.Max(1, 2 * _scale));
@@ -669,9 +677,9 @@ public sealed partial class OpenFDGame
         else
             DrawMenuBack();
         (float lx, float ly, float lw, float lh, int n) = LoadLayout(list.Count);
-        SN.Vector4 accent = new SN.Vector4(1f, 0.48f, 0.18f, 1);
-        SN.Vector4 txt = new SN.Vector4(0.93f, 0.92f, 0.9f, 1);
-        SN.Vector4 muted = new SN.Vector4(0.6f, 0.6f, 0.6f, 1);
+        SN.Vector4 accent = new(1f, 0.48f, 0.18f, 1);
+        SN.Vector4 txt = new(0.93f, 0.92f, 0.9f, 1);
+        SN.Vector4 muted = new(0.6f, 0.6f, 0.6f, 1);
         string title = _listReplays ? Hud("ReplayMenu") : L("&LoadSavedGame", "Charger une sauvegarde");
         float ts = _scale * 2f;
         _ui.Rect(0, ly - lh * 2.4f, _fbW, _font.LineHeight * ts + 16 * _scale, new SN.Vector4(0, 0, 0, 0.55f));
@@ -742,7 +750,7 @@ public sealed partial class OpenFDGame
         }
         SkipCinematic();
         Run(50);
-        List<Unit> men = um.Active.Where(u => !u.IsVehicle).ToList();
+        List<Unit> men = [.. um.Active.Where(u => !u.IsVehicle)];
         Fire.HotPoint? fire = _session.Fire.HotPoints.FirstOrDefault(h => h.IsBurning);
         if (men.Count > 0 && fire != null)
             DoAttack(men[0], fire);

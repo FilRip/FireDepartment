@@ -32,10 +32,10 @@ public sealed partial class UnitManager
                 cell = g.Index(cx, cy);
             }
             // gravats cassables (Paris : « remains », classe de porte) posés sur la victime, à peu près à sa hauteur
-            List<Opening> over = Openings.Where(o => o.Breakable && !o.IsWindow
+            List<Opening> over = [.. Openings.Where(o => o.Breakable && !o.IsWindow
                 && Vector2.Distance(new(o.Position.X, o.Position.Y), new(c.Position.X, c.Position.Y)) < RubbleOverVictim
                 && MathF.Abs(o.Position.Z - c.Position.Z) < 300
-                && (cell < 0 || o.Cells.Count == 0 || o.Cells.Contains(cell))).ToList();
+                && (cell < 0 || o.Cells.Count == 0 || o.Cells.Contains(cell)))];
             if (over.Count == 0)
                 continue;
             foreach (Opening o in over)
@@ -44,7 +44,7 @@ public sealed partial class UnitManager
         }
     }
 
-    private readonly Dictionary<Civilian, List<Opening>> _buriedRubble = new();
+    private readonly Dictionary<Civilian, List<Opening>> _buriedRubble = [];
 
     /// <summary>Victime encore sous ses gravats : on ne peut la secourir qu'une fois tous ses gravats cassés
     /// (Paris : OnWreckBreakN la rend secourable, « CouldBeRescue »).</summary>
@@ -61,7 +61,7 @@ public sealed partial class UnitManager
         u.Status = "flaire les décombres";
         u.SenseTimer = DogBarkTime;
         Sounds.Add(("SENSE_VICTIM", u.Position));
-        Vector2 me = new Vector2(u.Position.X, u.Position.Y);
+        Vector2 me = new(u.Position.X, u.Position.Y);
         int found = 0;
         foreach (Civilian c in Civilians.Where(c => c.Hidden && c.State != CivilianState.Rescued))
         {

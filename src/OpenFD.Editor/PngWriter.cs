@@ -8,22 +8,22 @@ internal static class PngWriter
     public static void Write(string path, int w, int h, byte[] rgba)
     {
         using FileStream f = File.Create(path);
-        f.Write(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A });
+        f.Write([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
         byte[] ihdr = new byte[13];
         BigEndian(ihdr, 0, (uint)w);
         BigEndian(ihdr, 4, (uint)h);
         ihdr[8] = 8;    // 8 bits
         ihdr[9] = 6;    // RGBA
         Chunk(f, "IHDR", ihdr);
-        using MemoryStream raw = new MemoryStream();
-        using (ZLibStream z = new ZLibStream(raw, CompressionLevel.Optimal, true))
+        using MemoryStream raw = new();
+        using (ZLibStream z = new(raw, CompressionLevel.Optimal, true))
             for (int y = 0; y < h; y++)
             {
                 z.WriteByte(0);   // pas de filtre
                 z.Write(rgba, y * w * 4, w * 4);
             }
         Chunk(f, "IDAT", raw.ToArray());
-        Chunk(f, "IEND", Array.Empty<byte>());
+        Chunk(f, "IEND", []);
     }
 
     private static void Chunk(Stream s, string type, byte[] data)

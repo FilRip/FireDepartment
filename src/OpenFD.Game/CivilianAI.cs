@@ -1,5 +1,4 @@
 using System.Numerics;
-using OpenFD.Fire;
 
 namespace OpenFD.Game;
 
@@ -62,7 +61,7 @@ public sealed partial class UnitManager
     /// il la suit. Un médecin arrêté sans ordre à côté d'un civil inconscient le réanime de lui-même.</summary>
     private void RescueCivilian(Unit u, float dt)
     {
-        Vector2 me = new Vector2(u.Position.X, u.Position.Y);
+        Vector2 me = new(u.Position.X, u.Position.Y);
         // médecin arrêté sans ordre à côté d'un civil inconscient : il le réanime de lui-même
         if (u.CanHeal && u.GoTo == null && u.GoToVehicle == null && !u.Moving && u.Target == null)
             u.GoTo = Civilians.FirstOrDefault(c => c.State == CivilianState.Unconscious && !c.Hidden && !IsBuried(c) && Vector2.Distance(me, new(c.Position.X, c.Position.Y)) < 250);
@@ -155,7 +154,7 @@ public sealed partial class UnitManager
     /// <summary>Le pompier pose ce qu'il porte là où il est (il tombe inconscient, monte dans un véhicule, double-clic…).</summary>
     private void DropVictimHere(Unit u)
     {
-        Vector3 ground = new Vector3(u.Position.X, u.Position.Y, Ground(new(u.Position.X, u.Position.Y)));
+        Vector3 ground = new(u.Position.X, u.Position.Y, Ground(new(u.Position.X, u.Position.Y)));
         if (u.Carrying is { } c)
         {
             c.Carrier = null;
@@ -180,7 +179,7 @@ public sealed partial class UnitManager
     /// </summary>
     private List<(Vector3 pos, float reach, Unit? vehicle, bool drop)> Shelters()
     {
-        List<(Vector3 pos, float reach, Unit? vehicle, bool drop)> list = Units.Where(v => v.IsAmbulance && !v.Destroyed && !v.Hidden).Select(v => (v.Position, VehicleReach, (Unit?)v, false)).ToList();
+        List<(Vector3 pos, float reach, Unit? vehicle, bool drop)> list = [.. Units.Where(v => v.IsAmbulance && !v.Destroyed && !v.Hidden).Select(v => (v.Position, VehicleReach, (Unit?)v, false))];
         list.AddRange(HealPoints.Where(HealPointActive).Select(p => (p.Position, HealPointReach, (Unit?)null, false)));
         list.AddRange(DropZones.Where(DropZoneActive).Select(z => (z.Position, DropZoneReach, (Unit?)null, true)));
         return list;
@@ -189,10 +188,10 @@ public sealed partial class UnitManager
     /// <summary>Ambulance (ou poste de soins) la plus proche à laquelle on peut aller : le porteur s'y rend de lui-même.</summary>
     private bool GoToNearestAmbulance(Unit u)
     {
-        Vector2 me = new Vector2(u.Position.X, u.Position.Y);
+        Vector2 me = new(u.Position.X, u.Position.Y);
         foreach ((Vector3 pos, float reach, Unit? vehicle, bool drop) in Shelters().OrderBy(s => Vector2.Distance(me, new(s.pos.X, s.pos.Y))))
         {
-            Vector2 ap = new Vector2(pos.X, pos.Y);
+            Vector2 ap = new(pos.X, pos.Y);
             Vector2 spot = Walkable(ap + Vector2.Normalize(me - ap + new Vector2(0.01f, 0)) * reach * 0.8f);
             if (Order(u, spot))
             {
@@ -342,7 +341,7 @@ public sealed partial class UnitManager
             float st = c.RunSpeed * dt;
             while (st > 0 && c.Path.Count > 0)
             {
-                Vector2 p0 = new Vector2(c.Position.X, c.Position.Y);
+                Vector2 p0 = new(c.Position.X, c.Position.Y);
                 Vector2 t = c.Path.Peek();
                 Vector2 dv = t - p0;
                 float len = dv.Length();
@@ -407,8 +406,8 @@ public sealed partial class UnitManager
             CivilianStairs(c, dt);
             return;
         }
-        Vector2 me = new Vector2(c.Position.X, c.Position.Y);
-        Vector2 to = new Vector2(l.Position.X, l.Position.Y);
+        Vector2 me = new(c.Position.X, c.Position.Y);
+        Vector2 to = new(l.Position.X, l.Position.Y);
         float d = Vector2.Distance(me, to);
         // dans la file d'attente d'une échelle (OnlyOneOnLadder) : il attend son tour, puis la prend ; son guide revenu
         // près de lui (même étage), il n'en a plus besoin
@@ -539,7 +538,7 @@ public sealed partial class UnitManager
                 c.Position = Vector3.Lerp(c.StairsFrom, c.StairsTo, 1 - c.StairsTimer / MathF.Max(0.01f, t.Duration));
             return;
         }
-        Vector2 end = new Vector2(c.StairsTo.X, c.StairsTo.Y);
+        Vector2 end = new(c.StairsTo.X, c.StairsTo.Y);
         c.Position = new Vector3(end, Ground(end));
         c.Stairs = null;
         c.FollowGoal = new Vector2(float.MaxValue, 0);   // nouveau chemin vers son guide
@@ -552,7 +551,7 @@ public sealed partial class UnitManager
     {
         if (_s.Grid is not { } g)
             return "";
-        HashSet<int> mark = new HashSet<int>();
+        HashSet<int> mark = [];
         if (path != null)
             for (int k = 0; k + 1 < path.Count; k++)
                 for (float t = 0; t <= 1; t += 0.02f)
@@ -561,7 +560,7 @@ public sealed partial class UnitManager
                     if (g.Inside(px, py))
                         mark.Add(g.Index(px, py));
                 }
-        System.Text.StringBuilder sb = new System.Text.StringBuilder();
+        System.Text.StringBuilder sb = new();
         for (int y = y1 / 100; y >= y0 / 100; y--)
         {
             for (int x = x0 / 100; x <= x1 / 100; x++)

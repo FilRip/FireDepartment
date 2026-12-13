@@ -11,8 +11,8 @@ namespace OpenFD.MG;
 public static class CrashLog
 {
     private const int Keep = 400;
-    private static readonly object Gate = new object();
-    private static readonly Queue<string> Last = new Queue<string>();
+    private static readonly object Gate = new();
+    private static readonly Queue<string> Last = new();
     private static StreamWriter? _file;
     private static string _dir = "";
     private static Exception? _reported;   // déjà rapportée (relancée par Program, puis vue comme non gérée)
@@ -51,7 +51,7 @@ public static class CrashLog
         _reported = e;
         try
         {
-            StringBuilder sb = new StringBuilder();
+            StringBuilder sb = new();
             sb.AppendLine($"OpenFD — plantage ({what}) le {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
             sb.AppendLine($".NET {Environment.Version}, {Environment.OSVersion}");
             sb.AppendLine();
@@ -85,15 +85,10 @@ public static class CrashLog
     }
 
     // la console d'origine, et chaque ligne complète dans le journal
-    private sealed class Tee : TextWriter
+    private sealed class Tee(TextWriter output) : TextWriter
     {
-        private readonly TextWriter _out;
-        private readonly StringBuilder _line = new StringBuilder();
-
-        public Tee(TextWriter output)
-        {
-            _out = output;
-        }
+        private readonly TextWriter _out = output;
+        private readonly StringBuilder _line = new();
 
         public override Encoding Encoding => _out.Encoding;
 

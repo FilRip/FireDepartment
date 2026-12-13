@@ -1,4 +1,5 @@
 using OpenFD.Game;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
@@ -21,7 +22,7 @@ public sealed partial class OpenFDGame
     {
         if (_edOccluders != null && _edOccluderMission == _mission)
             return _edOccluders;
-        List<EdOccluder> list = new List<EdOccluder>();
+        List<EdOccluder> list = [];
         foreach (SceneAssets.Node node in _assets.Scenery(_mission))
         {
             try
@@ -43,7 +44,7 @@ public sealed partial class OpenFDGame
         if (m.Indices.Length < 3)
             return null;
         float[] t = new float[m.Indices.Length / 3 * 9];
-        SN.Vector3 mn = new SN.Vector3(float.MaxValue), mx = new SN.Vector3(float.MinValue);
+        SN.Vector3 mn = new(float.MaxValue), mx = new(float.MinValue);
         for (int k = 0; k < m.Indices.Length / 3 * 3; k++)
         {
             int i = (int)m.Indices[k];
@@ -60,7 +61,7 @@ public sealed partial class OpenFDGame
     /// <summary>Obstacles du moment : le décor, et les objets posés (sauf celui que l'on regarde).</summary>
     private List<EdOccluder> EdOccluders(EditorObject except)
     {
-        List<EdOccluder> list = new List<EdOccluder>(EdSceneryOccluders());
+        List<EdOccluder> list = [.. EdSceneryOccluders()];
         foreach (EditorObject o in _edObjects)
         {
             if (o == except || o.Model == null)
@@ -128,7 +129,7 @@ public sealed partial class OpenFDGame
             float[] t = o.Tris;
             for (int i = 0; i + 8 < t.Length; i += 9)
             {
-                SN.Vector3 a = new SN.Vector3(t[i], t[i + 1], t[i + 2]), b = new SN.Vector3(t[i + 3], t[i + 4], t[i + 5]), c = new SN.Vector3(t[i + 6], t[i + 7], t[i + 8]);
+                SN.Vector3 a = new(t[i], t[i + 1], t[i + 2]), b = new(t[i + 3], t[i + 4], t[i + 5]), c = new(t[i + 6], t[i + 7], t[i + 8]);
                 if (ceiling is { } cz && MathF.Min(a.Z, MathF.Min(b.Z, c.Z)) > cz)
                     continue;
                 if (SegmentTriangle(eye, dir, tMax, a, b, c))

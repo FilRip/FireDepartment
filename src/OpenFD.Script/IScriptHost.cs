@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace OpenFD.Script;
 
 /// <summary>Le moteur de jeu vu par les scripts.</summary>

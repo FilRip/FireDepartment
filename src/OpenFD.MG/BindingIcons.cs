@@ -1,5 +1,6 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
@@ -45,7 +46,7 @@ public static class BindingIcons
     /// <summary>Triangle pointé vers le haut : valeur positive dedans (distance au bord le plus proche).</summary>
     private static float TriangleDist(float x, float y)
     {
-        SN.Vector2 a = new SN.Vector2(16, 3), b = new SN.Vector2(29, 28), c = new SN.Vector2(3, 28), p = new SN.Vector2(x, y);
+        SN.Vector2 a = new(16, 3), b = new(29, 28), c = new(3, 28), p = new(x, y);
         float Side(SN.Vector2 u, SN.Vector2 v)
         {
             SN.Vector2 e = v - u;
@@ -72,7 +73,7 @@ public static class BindingIcons
         for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
                 px[y * w + x] = new Color(1f, 1f, 1f, alpha(x, y));
-        Texture2D t = new Texture2D(gd, w, h);
+        Texture2D t = new(gd, w, h);
         t.SetData(px);
         return t;
     }

@@ -32,14 +32,14 @@ public sealed partial class MissionConverter
     /// <summary>Le refuge de la colonie de vacances (zone FD1 T4).</summary>
     private static readonly (float x0, float x1, float y0, float y1) ForetRefuge = (19053, 21553, 6067, 9939);
 
-    private static readonly Vector2 ForetPad1Center = new Vector2(4255, 5825);
-    private static readonly Vector2 ForetPad2Center = new Vector2(5693, 18321);
-    private static readonly Vector2 ForetRefugeCenter = new Vector2(20303, 8003);
-    private static readonly Vector2 ForetBridgeAt = new Vector2(12879, 8843);
-    private static readonly Vector2 ForetCrashAt = new Vector2(14003, 3511);
-    private static readonly Vector2 ForetCarAt = new Vector2(10800, 12982);
-    private static readonly Vector2 ForetAccidentAt = new Vector2(10700, 12700);
-    private static readonly Vector2 ForetCampFire = new Vector2(12810, 19823);
+    private static readonly Vector2 ForetPad1Center = new(4255, 5825);
+    private static readonly Vector2 ForetPad2Center = new(5693, 18321);
+    private static readonly Vector2 ForetRefugeCenter = new(20303, 8003);
+    private static readonly Vector2 ForetBridgeAt = new(12879, 8843);
+    private static readonly Vector2 ForetCrashAt = new(14003, 3511);
+    private static readonly Vector2 ForetCarAt = new(10800, 12982);
+    private static readonly Vector2 ForetAccidentAt = new(10700, 12700);
+    private static readonly Vector2 ForetCampFire = new(12810, 19823);
 
     /// <summary>Rayon (cm) des abords d'un héliport : leurs feux doivent être éteints pour l'atterrissage.</summary>
     private const float ForetPadRadius = 2200;
@@ -51,21 +51,21 @@ public sealed partial class MissionConverter
     private const int ForetHelicoDelay = 300, ForetAccidentDelay = 220, ForetShelterDelay = 300, ForetActPause = 3;
 
     /// <summary>Victimes : le bûcheron, le couple de l'accident, les six scouts.</summary>
-    private static readonly string[] ForetCouple = { "Homme_Accident", "Femme_Accident" };
-    private static readonly string[] ForetScouts = { "Scout0", "Scout1", "Scout2", "Scout3", "Scout4", "Scout5" };
+    private static readonly string[] ForetCouple = ["Homme_Accident", "Femme_Accident"];
+    private static readonly string[] ForetScouts = ["Scout0", "Scout1", "Scout2", "Scout3", "Scout4", "Scout5"];
 
     /// <summary>Broussailles de la clairière de l'héliport 2 (FD1 : CheckBrousailles).</summary>
-    private static readonly string[] ForetPadBrush = { "Brousaille1", "Brousaille2", "Brousaille3", "Brousaille4", "Brousaille5", "Brousaille6", "Brousaille7" };
+    private static readonly string[] ForetPadBrush = ["Brousaille1", "Brousaille2", "Brousaille3", "Brousaille4", "Brousaille5", "Brousaille6", "Brousaille7"];
 
     /// <summary>Groupes qui attendent le script (FD1 : Init_HPScenars).</summary>
-    private static readonly int[] ForetWaitingGroups = { ForetAct2, ForetAct3, ForetAct4, ForetCrash, ForetCar };
+    private static readonly int[] ForetWaitingGroups = [ForetAct2, ForetAct3, ForetAct4, ForetCrash, ForetCar];
 
     /// <summary>Groupe de ce foyer de la Foret (−1 : aucun).</summary>
     private int ForetGroupOf(Vector3 at, string type)
     {
         if (!Mission.Equals("foret", StringComparison.OrdinalIgnoreCase))
             return -1;
-        Vector2 p = new Vector2(at.X, at.Y);
+        Vector2 p = new(at.X, at.Y);
         if (Vector2.Distance(p, ForetPad1Center) < ForetPadRadius)
             return ForetHeli1;
         if (Vector2.Distance(p, ForetPad2Center) < ForetPadRadius)
@@ -98,7 +98,7 @@ public sealed partial class MissionConverter
     /// <summary>Ce foyer prend-il quand le script allume son groupe (A_n) ?</summary>
     private static bool ForetIgnites(int g, Vector3 at, string type)
     {
-        Vector2 p = new Vector2(at.X, at.Y);
+        Vector2 p = new(at.X, at.Y);
         if (g is ForetCrash or ForetCar)
             return true;
         if (!Ignites(type))
@@ -116,7 +116,7 @@ public sealed partial class MissionConverter
     private (string functions, string start, string main) ForetScript(Fd1Level fd1)
     {
         string T(string key) => _hasTexts ? TextKey(key) : key;
-        StringBuilder f = new StringBuilder();
+        StringBuilder f = new();
         void L(string line) => f.Append(line).Append("\r\n");
         void Msg(string indent, string key) => L($"{indent}PNL_AddMessage(\"\", \"{T(key)}\", 0.0, 0.0);");
         void Cin(string indent, string name)
@@ -138,8 +138,8 @@ public sealed partial class MissionConverter
         }
         string Box((float x0, float x1, float y0, float y1) b) => $"{b.x0:0}.0, {b.x1:0}.0, {b.y0:0}.0, {b.y1:0}.0";
         // groupes : tous les foyers (G_n), ceux qui prennent quand le script allume le groupe (A_n)
-        Dictionary<int, List<string>> all = new Dictionary<int, List<string>>();
-        Dictionary<int, List<string>> ignite = new Dictionary<int, List<string>>();
+        Dictionary<int, List<string>> all = [];
+        Dictionary<int, List<string>> ignite = [];
         for (int i = 0; i < fd1.Fires.Count; i++)
         {
             Vector3 at = fd1.Fires[i].at * WorldToCm;
@@ -149,12 +149,12 @@ public sealed partial class MissionConverter
             if (g < 0)
                 continue;
             if (!all.TryGetValue(g, out List<string>? list))
-                all[g] = list = new List<string>();
+                all[g] = list = [];
             list.Add(h);
             if (!ForetIgnites(g, at, type))
                 continue;
             if (!ignite.TryGetValue(g, out List<string>? il))
-                ignite[g] = il = new List<string>();
+                ignite[g] = il = [];
             il.Add(h);
         }
         Report.Add($"script : groupes de foyers {string.Join(", ", all.OrderBy(g => g.Key).Select(g => $"{g.Key} ({g.Value.Count}, {(ignite.TryGetValue(g.Key, out List<string>? il) ? il.Count : 0)} allumés par le script)"))}");

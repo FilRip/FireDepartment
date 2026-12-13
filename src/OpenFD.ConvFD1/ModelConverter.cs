@@ -8,7 +8,7 @@ namespace OpenFD.ConvFD1;
 /// sous la racine d'échelle 0,01, monde en unités de 10 m). Un matériau par texture ; au-delà de 65 000 sommets
 /// (indices sur 16 bits), le modèle est coupé en plusieurs maillages.
 /// </summary>
-public sealed class ModelConverter
+public sealed class ModelConverter(Fd1Data fd1, string mission)
 {
     /// <summary>Sommets FD1 (sous la racine) → cm.</summary>
     public const float SkinToCm = 10f;
@@ -16,20 +16,14 @@ public sealed class ModelConverter
     private const int MaxVertices = 65000;
 
     /// <summary>Textures utilisées (nom de texture dans le moteur → chemin de l'image FD1) ; couleurs unies (nom → ARGB).</summary>
-    public Dictionary<string, string> Textures { get; } = new(StringComparer.OrdinalIgnoreCase);
-    public Dictionary<string, uint> Colors { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, string> Textures { get; } = [with(StringComparer.OrdinalIgnoreCase)];
+    public Dictionary<string, uint> Colors { get; } = [with(StringComparer.OrdinalIgnoreCase)];
     /// <summary>Textures à rendre opaques (transparence douce que le moteur ne sait pas mélanger).</summary>
-    public HashSet<string> Opaque { get; } = new(StringComparer.OrdinalIgnoreCase);
-    public List<string> Report { get; } = new();
+    public HashSet<string> Opaque { get; } = [with(StringComparer.OrdinalIgnoreCase)];
+    public List<string> Report { get; } = [];
 
-    private readonly Fd1Data _fd1;
-    private readonly string _mission;
-
-    public ModelConverter(Fd1Data fd1, string mission)
-    {
-        _fd1 = fd1;
-        _mission = mission;
-    }
+    private readonly Fd1Data _fd1 = fd1;
+    private readonly string _mission = mission;
 
     public static string Safe(string s) => Regex.Replace(s, "[^A-Za-z0-9_]", "_");
 
@@ -40,7 +34,7 @@ public sealed class ModelConverter
         if (skinPath == null)
         {
             Report.Add($"modèle absent : {model}");
-            return new List<Fd3Mesh>();
+            return [];
         }
         List<Fd1SubMesh> subs;
         Fd1Skel? skel = null;
@@ -56,14 +50,14 @@ public sealed class ModelConverter
         catch (Exception e)
         {
             Report.Add($"modèle illisible : {model} ({e.Message})");
-            return new List<Fd3Mesh>();
+            return [];
         }
-        List<Fd3Mesh> res = new List<Fd3Mesh>();
-        Fd3Mesh cur = new Fd3Mesh { Name = prefix + "_0" };
+        List<Fd3Mesh> res = [];
+        Fd3Mesh cur = new() { Name = prefix + "_0" };
         res.Add(cur);
         // triangles regroupés par matériau du moteur
-        Dictionary<string, List<(Fd1SubMesh sub, Matrix4x4 m, int tri)>> byMat = new Dictionary<string, List<(Fd1SubMesh, Matrix4x4, int)>>();
-        List<string> order = new List<string>();
+        Dictionary<string, List<(Fd1SubMesh sub, Matrix4x4 m, int tri)>> byMat = [];
+        List<string> order = [];
         foreach (Fd1SubMesh s in subs)
         {
             Matrix4x4 m = (skel?.BelowRoot(s.Name) ?? Matrix4x4.Identity) * Matrix4x4.CreateScale(SkinToCm);
@@ -75,7 +69,7 @@ public sealed class ModelConverter
                     continue;
                 if (!byMat.TryGetValue(mat, out List<(Fd1SubMesh, Matrix4x4, int)>? l))
                 {
-                    l = new List<(Fd1SubMesh, Matrix4x4, int)>();
+                    l = [];
                     byMat[mat] = l;
                     order.Add(mat);
                 }
@@ -84,7 +78,7 @@ public sealed class ModelConverter
         }
         foreach (string mat in order)
         {
-            Dictionary<(Fd1SubMesh, uint), ushort> remap = new Dictionary<(Fd1SubMesh, uint), ushort>();
+            Dictionary<(Fd1SubMesh, uint), ushort> remap = [];
             int start = cur.Indices.Count;
             foreach ((Fd1SubMesh s, Matrix4x4 m, int t) in byMat[mat])
             {
@@ -136,8 +130,8 @@ public sealed class ModelConverter
     /// </summary>
     private static void AddBackFaces(Fd3Mesh m)
     {
-        List<(string material, int start, int count)> groups = new List<(string, int, int)>();
-        List<ushort> indices = new List<ushort>();
+        List<(string material, int start, int count)> groups = [];
+        List<ushort> indices = [];
         foreach ((string mat, int start, int count) in m.Groups)
         {
             int s0 = indices.Count;
@@ -148,9 +142,9 @@ public sealed class ModelConverter
                 int a = m.Indices[t];
                 int b = m.Indices[t + 1];
                 int c = m.Indices[t + 2];
-                Vector3 pa = new Vector3(m.Positions[3 * a], m.Positions[3 * a + 1], m.Positions[3 * a + 2]);
-                Vector3 pb = new Vector3(m.Positions[3 * b], m.Positions[3 * b + 1], m.Positions[3 * b + 2]);
-                Vector3 pc = new Vector3(m.Positions[3 * c], m.Positions[3 * c + 1], m.Positions[3 * c + 2]);
+                Vector3 pa = new(m.Positions[3 * a], m.Positions[3 * a + 1], m.Positions[3 * a + 2]);
+                Vector3 pb = new(m.Positions[3 * b], m.Positions[3 * b + 1], m.Positions[3 * b + 2]);
+                Vector3 pc = new(m.Positions[3 * c], m.Positions[3 * c + 1], m.Positions[3 * c + 2]);
                 Vector3 n = Vector3.Cross(pb - pa, pc - pa);
                 if (n.LengthSquared() < 1e-6f || MathF.Abs(Vector3.Normalize(n).Z) > 0.7f || m.VertexCount + 3 > MaxVertices)
                     continue;
@@ -173,7 +167,7 @@ public sealed class ModelConverter
     /// </summary>
     public Fd3Mesh Ground(List<(int x, int y, string texture)> tiles, string name, float z = 0)
     {
-        Fd3Mesh m = new Fd3Mesh { Name = name };
+        Fd3Mesh m = new() { Name = name };
         const float size = MissionTile;
         foreach ((int x, int y, string tex) in tiles)
         {
@@ -182,7 +176,7 @@ public sealed class ModelConverter
             int b = m.VertexCount;
             float x0 = x * size;
             float y0 = y * size;
-            (float px, float py, float u, float v)[] corners = { (x0, y0, 0, 1), (x0 + size, y0, 1, 1), (x0 + size, y0 + size, 1, 0), (x0, y0 + size, 0, 0) };
+            (float px, float py, float u, float v)[] corners = [(x0, y0, 0, 1), (x0 + size, y0, 1, 1), (x0 + size, y0 + size, 1, 0), (x0, y0 + size, 0, 0)];
             foreach ((float px, float py, float u, float v) in corners)
             {
                 m.Positions.AddRange(new[] { px, py, z });
@@ -204,7 +198,7 @@ public sealed class ModelConverter
     public static List<Fd3Mesh> Islands(Fd3Mesh m)
     {
         int nt = m.Indices.Count / 3;
-        int[] parent = Enumerable.Range(0, m.VertexCount).ToArray();
+        int[] parent = [.. Enumerable.Range(0, m.VertexCount)];
         int Find(int i)
         {
             while (parent[i] != i)
@@ -214,7 +208,7 @@ public sealed class ModelConverter
             }
             return i;
         }
-        Dictionary<(int, int, int), int> at = new Dictionary<(int, int, int), int>();
+        Dictionary<(int, int, int), int> at = [];
         for (int i = 0; i < m.VertexCount; i++)
         {
             (int, int, int) key = ((int)MathF.Round(m.Positions[3 * i]), (int)MathF.Round(m.Positions[3 * i + 1]), (int)MathF.Round(m.Positions[3 * i + 2]));
@@ -232,8 +226,8 @@ public sealed class ModelConverter
         foreach ((string mat, int start, int count) in m.Groups)
             for (int t = start / 3; t < (start + count) / 3; t++)
                 matOf[t] = mat;
-        Dictionary<int, Fd3Mesh> parts = new Dictionary<int, Fd3Mesh>();
-        Dictionary<(int, int), ushort> remap = new Dictionary<(int, int), ushort>();
+        Dictionary<int, Fd3Mesh> parts = [];
+        Dictionary<(int, int), ushort> remap = [];
         for (int t = 0; t < nt; t++)
         {
             int root = Find(m.Indices[3 * t]);
@@ -261,7 +255,7 @@ public sealed class ModelConverter
             (string gm, int gs, int gc) = part.Groups[^1];
             part.Groups[^1] = (gm, gs, gc + 3);
         }
-        return parts.Values.ToList();
+        return [.. parts.Values];
     }
 
     /// <summary>Transparence d'une image : « none », « cut » (alpha presque tout à 0 ou 255) ou « soft » (dégradés).</summary>
@@ -292,7 +286,7 @@ public sealed class ModelConverter
     public const float MissionTile = 1000f;
 
     // texture → nom dans le moteur (null : texture d'ombre à effacer)
-    private readonly Dictionary<string, string?> _texName = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string?> _texName = [with(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>
     /// Matériau du moteur pour un matériau FD1 : « fd1_&lt;texture&gt; », ou une couleur unie « fd1c_RRGGBB ».

@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
-using OpenFD.Script;
+
 using OpenFD.Formats;
+using OpenFD.Script;
 
 namespace OpenFD.MG;
 
@@ -16,13 +17,13 @@ public static class ScriptCheck
     private static readonly Regex LineRx = new(@"^[^:]*:(\d+)\s*(.*)$", RegexOptions.Compiled);
 
     /// <summary>Commandes connues du jeu, en majuscules.</summary>
-    private static readonly HashSet<string> Known = ScriptCommands.All.Select(c => c[..c.IndexOf('(')].ToUpperInvariant()).ToHashSet();
+    private static readonly HashSet<string> Known = [.. ScriptCommands.All.Select(c => c[..c.IndexOf('(')].ToUpperInvariant())];
 
     /// <summary>Textes des scripts (nom du fichier → contenu).</summary>
     public static List<Problem> Check(IReadOnlyDictionary<string, string> scripts, string? commonDir = null)
     {
-        List<Problem> res = new List<Problem>();
-        HashSet<string> functions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        List<Problem> res = [];
+        HashSet<string> functions = [with(StringComparer.OrdinalIgnoreCase)];
         // fonctions des scripts communs (Data\Script\_Common) : elles peuvent être appelées par la mission
         if (commonDir != null && Directory.Exists(commonDir))
             foreach (string f in Directory.EnumerateFiles(commonDir, "*.scp", CasePath.NoCase))
@@ -36,7 +37,7 @@ public static class ScriptCheck
                 {
                 }
             }
-        Dictionary<string, string> ok = new Dictionary<string, string>();
+        Dictionary<string, string> ok = [];
         foreach ((string file, string text) in scripts)
         {
             try
@@ -75,7 +76,7 @@ public static class ScriptCheck
     /// <summary>Tous les .scp d'un dossier.</summary>
     public static Dictionary<string, string> ReadFolder(string dir)
     {
-        Dictionary<string, string> d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, string> d = [with(StringComparer.OrdinalIgnoreCase)];
         if (Directory.Exists(dir))
             foreach (string f in Directory.EnumerateFiles(dir, "*.scp", CasePath.NoCase).OrderBy(x => x, StringComparer.OrdinalIgnoreCase))
                 d[Path.GetFileName(f)] = File.ReadAllText(f, System.Text.Encoding.Latin1);

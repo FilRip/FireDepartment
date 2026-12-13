@@ -1,6 +1,6 @@
 ﻿using System.Numerics;
+
 using OpenFD.Fire;
-using OpenFD.Formats;
 
 namespace OpenFD.Game;
 
@@ -95,7 +95,7 @@ public sealed class Unit
     public bool IsAerial;                                 // camion échelle ([CAPACITIES_ACTIONS] action LADDER)
     public float LadderSpeed = 200, LadderMax = 2500;     // [UNIT] Ladder_Translation_Speed, Ladder_Max_Length
     /// <summary>Camion échelle, repère du modèle : axe de la tourelle (ROTZ1), charnière de l'échelle (LADDER1), longueur repliée.</summary>
-    public Vector3 LadderPivot = new Vector3(0, 426, 245), LadderHinge = new Vector3(6.6f, 602, 300);
+    public Vector3 LadderPivot = new(0, 426, 245), LadderHinge = new(6.6f, 602, 300);
     public float LadderRest = 894;
     public Ladder? Ladder;                                // camion : son échelle (en route, dressée ou en train de se replier)
     /// <summary>Camion d'attaque ([UNIT] Type=WATERTOWER) : la lance est dans la nacelle, au bout de l'échelle (WaterTower.cs).</summary>
@@ -165,7 +165,7 @@ public sealed class Unit
     /// <summary>Retenu par le script (IA_CmdStop, répété par la boucle de la mission) jusqu'à cet instant : l'IA ne le fait pas arroser.</summary>
     public float ScriptHold = -1;
     /// <summary>Portes fermées sur le chemin d'un IA_CmdMoveTo : il les ouvre en arrivant devant.</summary>
-    public readonly List<Opening> ScriptDoors = new();
+    public readonly List<Opening> ScriptDoors = [];
     /// <summary>Blessé (backdraft, explosion) : au sol, ne peut rien faire pendant ce temps (s).</summary>
     public float InjuredTimer;
     public int Wounds;
@@ -178,7 +178,7 @@ public sealed class Unit
     public bool BeingHealed;                              // un médecin le soigne en ce moment, debout (animation sc_being_healed)
     /// <summary>Véhicule : places ([CAPACITIES_PROPS] EmbarkCapacity) et passagers à bord.</summary>
     public int Seats;
-    public readonly List<Unit> Passengers = new();
+    public readonly List<Unit> Passengers = [];
     public Unit? InVehicle;                               // pompier à bord de ce véhicule (invisible, suit le véhicule)
     public bool Boarding;                                 // en route pour monter dans GoToVehicle
     public bool AutoResupply;                             // [CAPACITIES_PROPS] AutomaticResupply : se recharge près d'un camion
@@ -188,11 +188,11 @@ public sealed class Unit
     public float SenseTimer;                              // chien : aboiement en cours (animation SENSE_VICTIM)
     public bool OnBoard => InVehicle != null;
     /// <summary>Véhicule : équipage à bord (classes), qui descend quand le véhicule est arrivé.</summary>
-    public readonly List<string> Crew = new();
+    public readonly List<string> Crew = [];
     /// <summary>Agent de chaque membre de l'équipage (même ordre que Crew), null : celui de sa classe.</summary>
-    public readonly List<string?> CrewAgent = new();
+    public readonly List<string?> CrewAgent = [];
     /// <summary>Agent choisi dans la caserne (vrai) ou repris du camion de l'équipe (faux), même ordre que Crew.</summary>
-    public readonly List<bool> CrewChosen = new();
+    public readonly List<bool> CrewChosen = [];
     public string? TeamName;                              // nom de l'équipe (« H7 ») : journal, ligne du panneau des unités
     public bool InFire;                                   // dans le rayon de chaleur d'un feu (icône du feu sur son image)
     /// <summary>Endurance (pompiers : [CAPACITIES_PROPS] StaminaPoints/Max/Regen) : la chaleur des feux la fait baisser ;

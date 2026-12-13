@@ -1,6 +1,8 @@
-using OpenFD.Game;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+
+using OpenFD.Game;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
@@ -23,13 +25,13 @@ public sealed partial class OpenFDGame
     /// <summary>Ondulation : écart (cm) au plus de part et d'autre de la ligne, et longueur (cm) d'une ondulation.</summary>
     private const float HoseWiggle = 9f, HoseWiggleStep = 60f;
 
-    private static readonly SN.Vector3 HoseYellow = new SN.Vector3(0.95f, 0.78f, 0.12f);
-    private static readonly SN.Vector3 HoseRed = new SN.Vector3(0.78f, 0.1f, 0.08f);
+    private static readonly SN.Vector3 HoseYellow = new(0.95f, 0.78f, 0.12f);
+    private static readonly SN.Vector3 HoseRed = new(0.78f, 0.1f, 0.08f);
 
     private BasicEffect? _hoseFx;
-    private readonly List<VertexPositionNormalTexture> _hoseVerts = new();
-    private readonly List<int> _hoseIdx = new();
-    private readonly List<(int start, int count, SN.Vector3 color)> _hoseRuns = new();
+    private readonly List<VertexPositionNormalTexture> _hoseVerts = [];
+    private readonly List<int> _hoseIdx = [];
+    private readonly List<(int start, int count, SN.Vector3 color)> _hoseRuns = [];
 
     // essai : FD3_TUYAUX force l'option des tuyaux, quel que soit le réglage
     private static readonly bool HosesTest = Environment.GetEnvironmentVariable("FD3_TUYAUX") != null;
@@ -43,7 +45,7 @@ public sealed partial class OpenFDGame
     //  FD3_RETOUR=s → le premier pompier qui tient un tuyau est renvoyé à son camion (rembobinage) ;
     //  FD3_BRANCHER=s → le pompier à pied le plus proche de la bouche la plus proche va la brancher ;
     //  FD3_CAMION_ALLER=s,x,y → le premier camion qui donne des tuyaux roule jusqu'en (x, y)
-    private readonly HashSet<string> _hoseTestsDone = new();
+    private readonly HashSet<string> _hoseTestsDone = [];
 
     private void HoseTests()
     {
@@ -53,13 +55,13 @@ public sealed partial class OpenFDGame
         UnitManager um = _session.Units;
         bool Due(string name, out float[] args)
         {
-            args = Array.Empty<float>();
+            args = [];
             if (_hoseTestsDone.Contains(name) || Environment.GetEnvironmentVariable(name) is not { } v)
                 return false;
-            args = v.Split(',').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            args = [.. v.Split(',').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture))];
             return t > args[0];
         }
-        List<Unit> walkers = um.Active.Where(u => !u.IsVehicle && !u.OnBoard && !u.Hidden && !u.Unconscious).ToList();
+        List<Unit> walkers = [.. um.Active.Where(u => !u.IsVehicle && !u.OnBoard && !u.Hidden && !u.Unconscious)];
         if (Due("FD3_PRENDRE", out _) && walkers.Count > 0)
         {
             _hoseTestsDone.Add("FD3_PRENDRE");
@@ -139,7 +141,7 @@ public sealed partial class OpenFDGame
     }
 
     /// <summary>Sol (au rayon du tuyau près) sous un point.</summary>
-    private SN.Vector3 OnGround(SN.Vector3 p) => new SN.Vector3(p.X, p.Y, _session!.Units.GroundZ(new SN.Vector2(p.X, p.Y)) + HoseRadius);
+    private SN.Vector3 OnGround(SN.Vector3 p) => new(p.X, p.Y, _session!.Units.GroundZ(new SN.Vector2(p.X, p.Y)) + HoseRadius);
 
     /// <summary>Dessine les tuyaux (après le décor et les unités : le tampon de profondeur cache ce qui passe derrière).</summary>
     private void RenderHoses(Matrix viewProj)
@@ -154,7 +156,7 @@ public sealed partial class OpenFDGame
         foreach (Hose h in um.Hoses)
         {
             SN.Vector3 outlet = UnitManager.HoseSource(h);
-            List<SN.Vector3> line = new List<SN.Vector3>(h.Points.Count + 8) { outlet };
+            List<SN.Vector3> line = [with(h.Points.Count + 8), outlet];
             // du raccord jusqu'au premier point posé : au sol (le camion a pu rouler)
             if (h.Points.Count > 0)
                 line.AddRange(GroundLine(OnGround(outlet), Lift(h.Points[0])));
@@ -163,7 +165,7 @@ public sealed partial class OpenFDGame
             {
                 // le tuyau monte du sol, derrière le pompier, jusque sous la bouteille qu'il porte dans le dos (sinon,
                 // modèle sans bouteille : à sa main)
-                SN.Vector2 fwd = new SN.Vector2(MathF.Cos(u.Heading), MathF.Sin(u.Heading));
+                SN.Vector2 fwd = new(MathF.Cos(u.Heading), MathF.Sin(u.Heading));
                 SN.Vector3? attach = !u.OnBoard && !u.Hidden && _chars.TryGetValue(u, out CharAnim? ca) ? ca.HoseAttach : null;
                 SN.Vector3 foot = attach is { } at
                     ? new SN.Vector3(at.X, at.Y, u.Position.Z + HoseRadius) - new SN.Vector3(fwd * 35, 0)
@@ -188,7 +190,7 @@ public sealed partial class OpenFDGame
                 AddHose(GroundLine(spl.Position + new SN.Vector3(0, 0, 40), Lift(loose)), HoseRed, (int)spId * 17);
         foreach (Unit v in um.Active.Where(u => u.IsVehicle && !u.Destroyed && (u.Nozzle is { InfiniteReserve: false } || (u.Nozzle == null && u.TankMax > 0))))
         {
-            SN.Vector2 vp = new SN.Vector2(v.Position.X, v.Position.Y);
+            SN.Vector2 vp = new(v.Position.X, v.Position.Y);
             bool hydrant = false;
             foreach (SupplyPoint sp in um.Supplies)
             {
@@ -203,9 +205,7 @@ public sealed partial class OpenFDGame
             if (!hydrant && !v.Moving && um.VehicleDonor(v) is { } donor && SN.Vector2.Distance(new SN.Vector2(donor.Position.X, donor.Position.Y), vp) > 300)
             {
                 SN.Vector3 a = UnitManager.HoseOutlet(donor, UnitManager.HoseSideOf(donor, v.Position)), b = UnitManager.HoseOutlet(v, UnitManager.HoseSideOf(v, donor.Position));
-                List<SN.Vector3> line = new List<SN.Vector3> { a };
-                line.AddRange(GroundLine(OnGround(a), OnGround(b)));
-                line.Add(b);
+                List<SN.Vector3> line = [a, .. GroundLine(OnGround(a), OnGround(b)), b];
                 AddHose(line, HoseRed, donor.Id * 131 + v.Id);
             }
         }
@@ -228,8 +228,8 @@ public sealed partial class OpenFDGame
         gd.DepthStencilState = DepthStencilState.Default;
         gd.RasterizerState = RasterizerState.CullNone;
         // une couleur par appel (BasicEffect sans couleur de sommet) : chaque tuyau est un morceau de _hoseRuns
-        VertexPositionNormalTexture[] verts = _hoseVerts.ToArray();
-        int[] idx = _hoseIdx.ToArray();
+        VertexPositionNormalTexture[] verts = [.. _hoseVerts];
+        int[] idx = [.. _hoseIdx];
         foreach ((int start, int count, SN.Vector3 color) in _hoseRuns)
         {
             _hoseFx.DiffuseColor = new Vector3(color.X, color.Y, color.Z);
@@ -246,7 +246,7 @@ public sealed partial class OpenFDGame
     /// la sortie de l'eau), dessus, centre de son arrière (là où le tuyau entre : moyenne des sommets des 3 derniers cm),
     /// et creux le plus bas sous cet arrière (pour qu'elle ne s'enfonce pas dans le sol). Null : pas de lance dans ce modèle.
     /// </summary>
-    private readonly Dictionary<string, (CharacterRig.Part part, SN.Vector3 axis, SN.Vector3 up, SN.Vector3 tail, float below)?> _nozzleShapes = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (CharacterRig.Part part, SN.Vector3 axis, SN.Vector3 up, SN.Vector3 tail, float below)?> _nozzleShapes = [with(StringComparer.OrdinalIgnoreCase)];
 
     private (CharacterRig.Part part, SN.Vector3 axis, SN.Vector3 up, SN.Vector3 tail, float below)? NozzleShape(Unit u, CharAnim a)
     {
@@ -261,18 +261,18 @@ public sealed partial class OpenFDGame
         try { pos = _assets.LoadMesh(_mission, part.Mesh, "gfx").Mesh.Positions; } catch { return null; }
         if (pos.Length < 3)
             return null;
-        List<SN.Vector3> verts = new List<SN.Vector3>(pos.Length / 3);
+        List<SN.Vector3> verts = [with(pos.Length / 3)];
         for (int i = 0; i + 2 < pos.Length; i += 3)
             verts.Add(new SN.Vector3(pos[i], pos[i + 1], pos[i + 2]));
-        SN.Vector3 lo = new SN.Vector3(float.MaxValue), hi = new SN.Vector3(float.MinValue);
+        SN.Vector3 lo = new(float.MaxValue), hi = new(float.MinValue);
         foreach (SN.Vector3 v in verts)
         {
             lo = SN.Vector3.Min(lo, v);
             hi = SN.Vector3.Max(hi, v);
         }
         SN.Vector3 size = hi - lo;
-        SN.Vector3[] axes = { SN.Vector3.UnitX, SN.Vector3.UnitY, SN.Vector3.UnitZ };
-        float[] ext = { size.X, size.Y, size.Z };
+        SN.Vector3[] axes = [SN.Vector3.UnitX, SN.Vector3.UnitY, SN.Vector3.UnitZ];
+        float[] ext = [size.X, size.Y, size.Z];
         int k = ext[0] >= ext[1] && ext[0] >= ext[2] ? 0 : ext[1] >= ext[2] ? 1 : 2;
         // sens de la sortie de l'eau : pose « arroser » du pompier, qui regarde vers −Y (CharYaw) ; la lance pointe devant lui
         SN.Matrix4x4 w = SN.Matrix4x4.Identity;
@@ -289,7 +289,7 @@ public sealed partial class OpenFDGame
         // arrière : là où entre le tuyau (le morceau de tuyau de la lance) ; centre de la section des 6 derniers cm (milieu
         // de leur étendue de côté et en hauteur), sur le plan du bout
         float back = verts.Min(v => SN.Vector3.Dot(v, axis));
-        List<SN.Vector3> rear = verts.Where(v => SN.Vector3.Dot(v, axis) <= back + 6).ToList();
+        List<SN.Vector3> rear = [.. verts.Where(v => SN.Vector3.Dot(v, axis) <= back + 6)];
         SN.Vector3 across = SN.Vector3.Cross(axis, up);
         float upMid = (rear.Min(v => SN.Vector3.Dot(v, up)) + rear.Max(v => SN.Vector3.Dot(v, up))) / 2;
         float sideMid = (rear.Min(v => SN.Vector3.Dot(v, across)) + rear.Max(v => SN.Vector3.Dot(v, across))) / 2;
@@ -321,12 +321,12 @@ public sealed partial class OpenFDGame
         if (mesh == null)
             return null;
         // sens du tuyau au bout : du dernier point posé (à plus de 10 cm) vers le bout ; sinon, en s'éloignant du camion
-        SN.Vector2 end = new SN.Vector2(h.End.X, h.End.Y);
+        SN.Vector2 end = new(h.End.X, h.End.Y);
         SN.Vector3 src = UnitManager.HoseSource(h);
         SN.Vector2 d = end - new SN.Vector2(src.X, src.Y);
         for (int i = h.Points.Count - 1; i >= 0; i--)
         {
-            SN.Vector2 p = new SN.Vector2(h.Points[i].X, h.Points[i].Y);
+            SN.Vector2 p = new(h.Points[i].X, h.Points[i].Y);
             if (SN.Vector2.Distance(p, end) > 10)
             {
                 d = end - p;
@@ -334,12 +334,12 @@ public sealed partial class OpenFDGame
             }
         }
         d = d.LengthSquared() > 1e-4f ? SN.Vector2.Normalize(d) : SN.Vector2.UnitX;
-        SN.Vector3 dir = new SN.Vector3(d, 0);
+        SN.Vector3 dir = new(d, 0);
         SN.Vector3 side = SN.Vector3.Cross(s.axis, s.up), sideW = SN.Vector3.Cross(dir, SN.Vector3.UnitZ);
         // pièce → monde : axe de la lance → sens du tuyau, dessus → vertical ; l'arrière au bout du tuyau, à la hauteur
         // du tuyau (ou plus haut si la lance toucherait le sol)
-        SN.Matrix4x4 from = new SN.Matrix4x4(s.axis.X, s.axis.Y, s.axis.Z, 0, s.up.X, s.up.Y, s.up.Z, 0, side.X, side.Y, side.Z, 0, 0, 0, 0, 1);
-        SN.Matrix4x4 to = new SN.Matrix4x4(dir.X, dir.Y, dir.Z, 0, 0, 0, 1, 0, sideW.X, sideW.Y, sideW.Z, 0, 0, 0, 0, 1);
+        SN.Matrix4x4 from = new(s.axis.X, s.axis.Y, s.axis.Z, 0, s.up.X, s.up.Y, s.up.Z, 0, side.X, side.Y, side.Z, 0, 0, 0, 0, 1);
+        SN.Matrix4x4 to = new(dir.X, dir.Y, dir.Z, 0, 0, 0, 1, 0, sideW.X, sideW.Y, sideW.Z, 0, 0, 0, 0, 1);
         SN.Vector3 joint = h.End + new SN.Vector3(0, 0, MathF.Max(HoseRadius, s.below + 0.5f));
         SN.Matrix4x4 world = SN.Matrix4x4.CreateTranslation(-s.tail) * SN.Matrix4x4.Transpose(from) * to * SN.Matrix4x4.CreateTranslation(joint);
         // le tuyau jaune (plus gros) recouvre les premiers centimètres du bout rouge de la lance : pas de jour entre les deux
@@ -360,7 +360,7 @@ public sealed partial class OpenFDGame
     }
 
     /// <summary>Bas de la bouteille (pièce rigide, repère de la pièce) : centre des sommets les plus bas (3 cm) en pose de repos. Null : pièce illisible.</summary>
-    private readonly Dictionary<string, SN.Vector3?> _bottleBottoms = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, SN.Vector3?> _bottleBottoms = [with(StringComparer.OrdinalIgnoreCase)];
 
     private SN.Vector3? BottleBottom(CharacterRig rig, CharacterRig.Part part)
     {
@@ -372,14 +372,14 @@ public sealed partial class OpenFDGame
         if (pos.Length < 3)
             return null;
         SN.Matrix4x4 rest = rig.Pose(null, 0)[part.Node];
-        List<(SN.Vector3 local, float z)> verts = new List<(SN.Vector3 local, float z)>(pos.Length / 3);
+        List<(SN.Vector3 local, float z)> verts = [with(pos.Length / 3)];
         for (int i = 0; i + 2 < pos.Length; i += 3)
         {
-            SN.Vector3 v = new SN.Vector3(pos[i], pos[i + 1], pos[i + 2]);
+            SN.Vector3 v = new(pos[i], pos[i + 1], pos[i + 2]);
             verts.Add((v, SN.Vector3.Transform(v, rest).Z));
         }
         float low = verts.Min(v => v.z);
-        List<SN.Vector3> bottom = verts.Where(v => v.z <= low + 3).Select(v => v.local).ToList();
+        List<SN.Vector3> bottom = [.. verts.Where(v => v.z <= low + 3).Select(v => v.local)];
         SN.Vector3 lo = bottom.Aggregate(new SN.Vector3(float.MaxValue), SN.Vector3.Min), hi = bottom.Aggregate(new SN.Vector3(float.MinValue), SN.Vector3.Max);
         SN.Vector3? res = (lo + hi) / 2;
         _bottleBottoms[part.Mesh] = res;
@@ -392,8 +392,8 @@ public sealed partial class OpenFDGame
     /// <summary>Ligne posée au sol entre deux points (hauteur du sol tous les 50 cm ; pas sur un toit : la ligne droite alors).</summary>
     private List<SN.Vector3> GroundLine(SN.Vector3 from, SN.Vector3 to)
     {
-        List<SN.Vector3> line = new List<SN.Vector3> { from };
-        SN.Vector2 a = new SN.Vector2(from.X, from.Y), b = new SN.Vector2(to.X, to.Y);
+        List<SN.Vector3> line = [from];
+        SN.Vector2 a = new(from.X, from.Y), b = new(to.X, to.Y);
         float d = SN.Vector2.Distance(a, b);
         float z0 = _session!.Units.GroundZ(a), z1 = _session.Units.GroundZ(b);
         int n = Math.Max(1, (int)(d / 50));
@@ -416,7 +416,7 @@ public sealed partial class OpenFDGame
     /// </summary>
     private static List<SN.Vector3> Wiggle(List<SN.Vector3> line, int seed)
     {
-        List<SN.Vector3> res = new List<SN.Vector3>();
+        List<SN.Vector3> res = [];
         float total = 0;
         for (int i = 1; i < line.Count; i++)
             total += SN.Vector3.Distance(line[i - 1], line[i]);
@@ -530,7 +530,7 @@ public sealed partial class OpenFDGame
         List<SN.Vector3> cur = pts;
         for (int p = 0; p < passes && cur.Count > 2; p++)
         {
-            List<SN.Vector3> next = new List<SN.Vector3>(cur.Count * 2) { cur[0] };
+            List<SN.Vector3> next = [with(cur.Count * 2), cur[0]];
             for (int i = 0; i < cur.Count - 1; i++)
             {
                 next.Add(SN.Vector3.Lerp(cur[i], cur[i + 1], 0.25f));

@@ -1,5 +1,4 @@
 using System.Numerics;
-using OpenFD.Formats;
 
 namespace OpenFD.Fire;
 
@@ -30,7 +29,7 @@ public sealed class HotPoint
     public float PendingAttack;    // eau/mousse reçue depuis la dernière mise à jour (§ 6)
     /// <summary>Sprinkler au plafond (FIR_HPSetSprinkler) : eau reçue en continu, puissance par seconde (0 : aucun).</summary>
     public float Sprinkler;
-    public readonly List<HotPoint> HeatSources = new();
+    public readonly List<HotPoint> HeatSources = [];
 
     public bool IsBurning => Lit && Intensity > 0;
 

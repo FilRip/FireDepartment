@@ -1,6 +1,3 @@
-using System.Net;
-using System.Net.Sockets;
-
 namespace OpenFD.Multiplayer;
 
 /// <summary>Ce qui s'est passé sur le réseau depuis la dernière image (le jeu y réagit).</summary>

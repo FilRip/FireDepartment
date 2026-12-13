@@ -6,13 +6,13 @@ namespace OpenFD.Formats;
 public sealed class Material
 {
     public string Name = "";
-    public List<string> Textures = new();
+    public List<string> Textures = [];
     public string? Diffuse => Textures.FirstOrDefault(t => !t.Contains("lightmap", StringComparison.OrdinalIgnoreCase));
     public string? Lightmap => Textures.FirstOrDefault(t => t.Contains("lightmap", StringComparison.OrdinalIgnoreCase));
 
     public static Material Load(byte[] d, string name)
     {
-        Material mat = new Material { Name = name };
+        Material mat = new() { Name = name };
         // chaînes préfixées par leur longueur, terminées par 0 ; les textures finissent par .tga/.dds
         for (int i = 0; i + 8 < d.Length; i++)
         {

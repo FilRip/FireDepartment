@@ -8,7 +8,7 @@ public sealed class ScriptDoc
 {
     public required string Path { get; init; }
     public string Name => System.IO.Path.GetFileName(Path);
-    public List<string> Lines { get; private set; } = new() { "" };
+    public List<string> Lines { get; private set; } = [""];
     public int Line, Col;
     public int AnchorLine = -1, AnchorCol;
     public float Scroll;          // première ligne visible (peut être fractionnaire)
@@ -17,14 +17,14 @@ public sealed class ScriptDoc
     public double EditedAt;
     // texte tel qu'il est sur le disque (lu ou enregistré) : revenu à lui (Ctrl+Z…), le fichier n'est plus modifié
     private string _savedText = "";
-    private readonly List<(string text, int line, int col)> _undo = new();
+    private readonly List<(string text, int line, int col)> _undo = [];
     private double _lastUndoAt = -10;
 
     public string Text => string.Join("\r\n", Lines);
 
     public static ScriptDoc Load(string path)
     {
-        ScriptDoc d = new ScriptDoc { Path = path };
+        ScriptDoc d = new() { Path = path };
         if (File.Exists(path))
             d.SetText(File.ReadAllText(path, System.Text.Encoding.Latin1));
         d._savedText = d.Text;
@@ -33,7 +33,7 @@ public sealed class ScriptDoc
 
     public void SetText(string text)
     {
-        Lines = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n').ToList();
+        Lines = [.. text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n')];
         if (Lines.Count == 0)
             Lines.Add("");
         Line = Math.Clamp(Line, 0, Lines.Count - 1);
@@ -72,7 +72,7 @@ public sealed class ScriptDoc
             ((int l0, int c0), (int l1, int c1)) = Selection;
             if (l0 == l1)
                 return Lines[l0][c0..c1];
-            List<string> parts = new List<string> { Lines[l0][c0..] };
+            List<string> parts = [Lines[l0][c0..]];
             for (int i = l0 + 1; i < l1; i++)
                 parts.Add(Lines[i]);
             parts.Add(Lines[l1][..c1]);
@@ -163,7 +163,7 @@ public sealed class ScriptDoc
     public void NewLine(double now)
     {
         string cur = Lines[Line];
-        string indent = new string(cur.TakeWhile(ch => ch is ' ' or '\t').ToArray());
+        string indent = new([.. cur.TakeWhile(ch => ch is ' ' or '\t')]);
         if (Col > 0 && cur[..Col].TrimEnd().EndsWith('{'))
             indent += "\t";
         Insert("\n" + indent, now);

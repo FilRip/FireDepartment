@@ -1,9 +1,12 @@
 using System.Globalization;
+
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
-using SN = System.Numerics;
+
 using OpenFD.Formats;
+
+using SN = System.Numerics;
 
 namespace OpenFD.MG;
 
@@ -22,7 +25,7 @@ public sealed class ScriptEditorGame : Microsoft.Xna.Framework.Game
     private Ui _ui = null!;
     private Font _font = null!, _mono = null!;
     private float _scale = 1;
-    private readonly List<ScriptDoc> _docs = new();
+    private readonly List<ScriptDoc> _docs = [];
     private int _cur;
     private double _clock;
     private double _lastClickAt = -1;
@@ -57,7 +60,7 @@ public sealed class ScriptEditorGame : Microsoft.Xna.Framework.Game
     private int _wheel;
     private string _status = "";
     private bool _statusError;
-    private List<ScriptCheck.Problem> _problems = new();
+    private List<ScriptCheck.Problem> _problems = [];
     private readonly ScrollBar _listBar = new(), _problemBar = new(), _codeBar = new(), _funcBar = new();
     private readonly ScrollBar _codeHBar = new() { Horizontal = true };
     // largeur (en colonnes) de la plus longue ligne du texte ouvert : recalculée quand le texte change
@@ -72,7 +75,7 @@ public sealed class ScriptEditorGame : Microsoft.Xna.Framework.Game
     private string _lastControl = "";
     private double _controlCheck, _ownerCheck;
     private int _owner;
-    private readonly Dictionary<Keys, double> _repeat = new();
+    private readonly Dictionary<Keys, double> _repeat = [];
 
     private static readonly SN.Vector4 Back = new(0.12f, 0.12f, 0.14f, 1);
     private static readonly SN.Vector4 Panel = new(0.17f, 0.17f, 0.2f, 1);
@@ -82,7 +85,7 @@ public sealed class ScriptEditorGame : Microsoft.Xna.Framework.Game
     private static readonly SN.Vector4 Accent = new(1f, 0.48f, 0.18f, 1);
     private static readonly SN.Vector4 Hover = new(0.28f, 0.28f, 0.33f, 1);
     private static readonly SN.Vector4 Red = new(0.95f, 0.25f, 0.2f, 1);
-    private static readonly HashSet<string> Keywords = new(StringComparer.OrdinalIgnoreCase) { "if", "else", "while", "for", "return", "void", "int", "float", "string", "s32", "f32", "bool" };
+    private static readonly HashSet<string> Keywords = [with(StringComparer.OrdinalIgnoreCase), "if", "else", "while", "for", "return", "void", "int", "float", "string", "s32", "f32", "bool"];
     private static readonly HashSet<string> Known = ScriptCommands.All.Select(c => c[..c.IndexOf('(')]).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     /// <param name="language">Langue des textes (« FRA », « ENG »…).</param>
@@ -696,7 +699,7 @@ public sealed class ScriptEditorGame : Microsoft.Xna.Framework.Game
         string fn = (bar >= 0 ? order[..bar] : order).Trim(), sig = bar >= 0 ? order[(bar + 1)..].Trim() : "";
         if (fn.Length == 0)
             return;
-        System.Text.RegularExpressions.Regex re = new System.Text.RegularExpressions.Regex(@"^\s*\w+\s+" + System.Text.RegularExpressions.Regex.Escape(fn) + @"\s*\(", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        System.Text.RegularExpressions.Regex re = new(@"^\s*\w+\s+" + System.Text.RegularExpressions.Regex.Escape(fn) + @"\s*\(", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         for (int i = 0; i < _docs.Count; i++)
             for (int l = 0; l < _docs[i].Lines.Count; l++)
                 if (re.IsMatch(_docs[i].Lines[l]))
@@ -783,7 +786,7 @@ public sealed class ScriptEditorGame : Microsoft.Xna.Framework.Game
 
     private List<(int doc, int line, int col)> FindAll()
     {
-        List<(int doc, int line, int col)> hits = new List<(int doc, int line, int col)>();
+        List<(int doc, int line, int col)> hits = [];
         if (string.IsNullOrEmpty(_find))
             return hits;
         for (int k = 0; k < _docs.Count; k++)
@@ -866,7 +869,7 @@ public sealed class ScriptEditorGame : Microsoft.Xna.Framework.Game
         {
             Color[] px = new Color[W * H];
             GraphicsDevice.GetBackBufferData(px);
-            using (Texture2D t = new Texture2D(GraphicsDevice, W, H))
+            using (Texture2D t = new(GraphicsDevice, W, H))
             {
                 t.SetData(px);
                 using FileStream fs = File.Create(cap2);
@@ -1088,7 +1091,7 @@ public sealed class ScriptEditorGame : Microsoft.Xna.Framework.Game
             (int tl, int tc) = CharAt(d, first, yOff);
             _tipWord = WordAt(d.Lines[tl], tc);
         }
-        Rectangle clip = new Rectangle((int)x, (int)y, (int)(w - sbW), (int)h);
+        Rectangle clip = new((int)x, (int)y, (int)(w - sbW), (int)h);
         _ui.BeginClipped(clip);
         _ui.Font = _mono;
         bool hasSel = d.HasSelection;
@@ -1155,7 +1158,7 @@ public sealed class ScriptEditorGame : Microsoft.Xna.Framework.Game
         if (_clock - _tipSince < 0.35)
             return;
         float s = _scale, pad = 8 * s, maxW = MathF.Min(520 * s, W - 20 * s);
-        List<string> lines = new List<string>();
+        List<string> lines = [];
         foreach (string part in help.description.Split(' '))
         {
             if (lines.Count > 0 && _ui.Measure(lines[^1] + " " + part) <= maxW - 2 * pad)
@@ -1227,7 +1230,7 @@ public sealed class ScriptEditorGame : Microsoft.Xna.Framework.Game
                 i++;
             string part = line[start..i];
             // tabulations : jusqu'à la colonne suivante multiple de 4
-            System.Text.StringBuilder sb = new System.Text.StringBuilder();
+            System.Text.StringBuilder sb = new();
             int vs = v;
             foreach (char pc in part)
             {
@@ -1307,7 +1310,7 @@ public sealed class ScriptEditorGame : Microsoft.Xna.Framework.Game
 
     // fonctions du fichier ouvert : relues quand le texte change (document, moment de la dernière modification, lignes)
     private (ScriptDoc? doc, double edited, int lines) _funcKey;
-    private List<(string name, string types, int line)> _funcs = new();
+    private List<(string name, string types, int line)> _funcs = [];
     private int _funcClicked = -1;
     private double _funcClickAt;
 
@@ -1318,7 +1321,7 @@ public sealed class ScriptEditorGame : Microsoft.Xna.Framework.Game
     /// </summary>
     private static List<(string name, string types, int line)> ScanFunctions(ScriptDoc d)
     {
-        List<(string name, string types, int line)> res = new List<(string name, string types, int line)>();
+        List<(string name, string types, int line)> res = [];
         List<OpenFD.Script.Token> t;
         try
         {
@@ -1346,7 +1349,7 @@ public sealed class ScriptEditorGame : Microsoft.Xna.Framework.Game
             if (depth != 0 || !IsIdent(i) || !OpenFD.Script.Parser.Types.Contains(t[i].Text) || !IsIdent(i + 1) || !IsOp(i + 2, "("))
                 continue;
             // paramètres : le premier mot de chacun est son type (« void » seul : aucun)
-            List<string> types = new List<string>();
+            List<string> types = [];
             int j = i + 3;
             bool first = true;
             while (j < t.Count && !IsOp(j, ")") && !IsOp(j, "{") && !IsOp(j, ";"))
@@ -1456,7 +1459,7 @@ public sealed class ScriptEditorGame : Microsoft.Xna.Framework.Game
             // l'aide, coupée entre les mots pour tenir dans la largeur (lignes suivantes)
             string help = Tr("CompileHelp", "Compiler (F7) : vérifie les scripts (syntaxe, commandes inconnues du jeu). Ctrl+S : enregistrer (Maj+Ctrl+S : tous). Ctrl+N : nouveau fichier. Ctrl+F : rechercher (F3 : suivant).");
             float room = w - 16 * s;
-            List<string> lines = new List<string>();
+            List<string> lines = [];
             foreach (string word in help.Split(' '))
             {
                 if (lines.Count > 0 && _ui.Measure(lines[^1] + " " + word) <= room)

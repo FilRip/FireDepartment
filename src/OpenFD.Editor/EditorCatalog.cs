@@ -9,24 +9,24 @@ namespace OpenFD.MG;
 /// </summary>
 public sealed class EditorCatalog
 {
-    public List<EditorItem> Objects { get; } = new();
-    public List<EditorItem> Dynamic { get; } = new();
-    public List<EditorItem> Firemen { get; } = new();
-    public List<EditorItem> Trees { get; } = new();
+    public List<EditorItem> Objects { get; } = [];
+    public List<EditorItem> Dynamic { get; } = [];
+    public List<EditorItem> Firemen { get; } = [];
+    public List<EditorItem> Trees { get; } = [];
     /// <summary>Civils : tous les éléments dont le nom commence par « civil » (pris dans les autres listes).</summary>
-    public List<EditorItem> Civilians { get; } = new();
+    public List<EditorItem> Civilians { get; } = [];
     public IEnumerable<EditorItem> All => Objects.Concat(Dynamic).Concat(Civilians).Concat(Firemen).Concat(Trees);
     /// <summary>Classes de foyers (« design\hotpoint\ground_l ») et leur type de feu (A, B, C, D).</summary>
-    public List<(string ClassPath, string Name, char Type)> FireClasses { get; } = new();
+    public List<(string ClassPath, string Name, char Type)> FireClasses { get; } = [];
 
     public const string MaskClass = "design\\placeable\\levels\\openfd_mask";
 
     public static EditorCatalog Build(GameFiles files)
     {
-        EditorCatalog cat = new EditorCatalog();
-        Dictionary<string, ClassFile> cache = new Dictionary<string, ClassFile>(StringComparer.OrdinalIgnoreCase);
+        EditorCatalog cat = new();
+        Dictionary<string, ClassFile> cache = [with(StringComparer.OrdinalIgnoreCase)];
         // modèles présents (Gfx\…\nom.sg), pour ne garder que les classes que l'on peut dessiner
-        HashSet<string> models = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> models = [with(StringComparer.OrdinalIgnoreCase)];
         foreach (string p in files.List("Gfx\\"))
             if (p.EndsWith(".sg", StringComparison.OrdinalIgnoreCase))
                 models.Add(p["Gfx\\".Length..^3]);
@@ -53,8 +53,13 @@ public sealed class EditorCatalog
             {
                 cat.Trees.Add(new EditorItem
                 {
-                    Name = leaf, Kind = EditorItemKind.Tree, ClassPath = ClassPathOf(rel), Folder = "Tree",
-                    TreeModel = tree, TreeHeight = c.GetFloat("SPEEDTREE", "TreeHeight", 1000), TreeSeed = c.GetInt("SPEEDTREE", "TreeSeed", 1),
+                    Name = leaf,
+                    Kind = EditorItemKind.Tree,
+                    ClassPath = ClassPathOf(rel),
+                    Folder = "Tree",
+                    TreeModel = tree,
+                    TreeHeight = c.GetFloat("SPEEDTREE", "TreeHeight", 1000),
+                    TreeSeed = c.GetInt("SPEEDTREE", "TreeSeed", 1),
                 });
                 continue;
             }
@@ -64,9 +69,13 @@ public sealed class EditorCatalog
             string[] parts = rel.Split('\\');
             string folder = parts.Length > 3 ? parts[2] : "";
             bool functional = folder.Equals("Functional", StringComparison.OrdinalIgnoreCase);
-            EditorItem item = new EditorItem
+            EditorItem item = new()
             {
-                Name = leaf, Kind = functional ? EditorItemKind.Dynamic : EditorItemKind.Object, ClassPath = ClassPathOf(rel), Model = model, Folder = folder,
+                Name = leaf,
+                Kind = functional ? EditorItemKind.Dynamic : EditorItemKind.Object,
+                ClassPath = ClassPathOf(rel),
+                Model = model,
+                Folder = folder,
             };
             (functional ? cat.Dynamic : cat.Objects).Add(item);
         }

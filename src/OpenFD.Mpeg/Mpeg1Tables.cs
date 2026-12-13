@@ -4,20 +4,20 @@ namespace OpenFD.Mpeg;
 internal static class Mpeg1Tables
 {
     /// <summary>Images par seconde selon le code picture_rate (1 à 8).</summary>
-    public static readonly double[] PictureRate = { 0, 24000 / 1001.0, 24, 25, 30000 / 1001.0, 30, 50, 60000 / 1001.0, 60 };
+    public static readonly double[] PictureRate = [0, 24000 / 1001.0, 24, 25, 30000 / 1001.0, 30, 50, 60000 / 1001.0, 60];
 
     /// <summary>Position (ligne × 8 + colonne) du n-ième coefficient lu.</summary>
     public static readonly byte[] Zigzag =
-    {
+    [
         0, 1, 8, 16, 9, 2, 3, 10, 17, 24, 32, 25, 18, 11, 4, 5,
         12, 19, 26, 33, 40, 48, 41, 34, 27, 20, 13, 6, 7, 14, 21, 28,
         35, 42, 49, 56, 57, 50, 43, 36, 29, 22, 15, 23, 30, 37, 44, 51,
         58, 59, 52, 45, 38, 31, 39, 46, 53, 60, 61, 54, 47, 55, 62, 63,
-    };
+    ];
 
     /// <summary>Matrice de quantification des blocs intra par défaut (ligne × 8 + colonne).</summary>
     public static readonly byte[] DefaultIntra =
-    {
+    [
         8, 16, 19, 22, 26, 27, 29, 34,
         16, 16, 22, 24, 27, 29, 34, 37,
         19, 22, 26, 27, 29, 34, 34, 38,
@@ -26,13 +26,13 @@ internal static class Mpeg1Tables
         26, 27, 29, 32, 35, 40, 48, 58,
         26, 27, 29, 34, 38, 46, 56, 69,
         27, 29, 35, 38, 46, 56, 69, 83,
-    };
+    ];
 
     // macroblock_address_increment (B.1)
     public const int MbaStuffing = 34;
     public const int MbaEscape = 35;
 
-    public static readonly Vlc MbAddressIncrement = new Vlc(new (string, int)[]
+    public static readonly Vlc MbAddressIncrement = new(new (string, int)[]
     {
         ("1", 1), ("011", 2), ("010", 3), ("0011", 4), ("0010", 5), ("00011", 6), ("00010", 7),
         ("0000111", 8), ("0000110", 9), ("00001011", 10), ("00001010", 11), ("00001001", 12), ("00001000", 13),
@@ -49,18 +49,18 @@ internal static class Mpeg1Tables
     public const int MbPattern = 8;
     public const int MbIntra = 16;
 
-    public static readonly Vlc MbTypeI = new Vlc(new (string, int)[]
+    public static readonly Vlc MbTypeI = new(new (string, int)[]
     {
         ("1", MbIntra), ("01", MbIntra | MbQuant),
     });
 
-    public static readonly Vlc MbTypeP = new Vlc(new (string, int)[]
+    public static readonly Vlc MbTypeP = new(new (string, int)[]
     {
         ("1", MbForward | MbPattern), ("01", MbPattern), ("001", MbForward), ("00011", MbIntra),
         ("00010", MbForward | MbPattern | MbQuant), ("00001", MbPattern | MbQuant), ("000001", MbIntra | MbQuant),
     });
 
-    public static readonly Vlc MbTypeB = new Vlc(new (string, int)[]
+    public static readonly Vlc MbTypeB = new(new (string, int)[]
     {
         ("10", MbForward | MbBackward), ("11", MbForward | MbBackward | MbPattern),
         ("010", MbBackward), ("011", MbBackward | MbPattern), ("0010", MbForward), ("0011", MbForward | MbPattern),
@@ -69,7 +69,7 @@ internal static class Mpeg1Tables
     });
 
     // coded_block_pattern (B.3)
-    public static readonly Vlc CodedBlockPattern = new Vlc(new (string, int)[]
+    public static readonly Vlc CodedBlockPattern = new(new (string, int)[]
     {
         ("111", 60), ("1101", 4), ("1100", 8), ("1011", 16), ("1010", 32),
         ("10011", 12), ("10010", 48), ("10001", 20), ("10000", 40), ("01111", 28), ("01110", 44), ("01101", 52), ("01100", 56),
@@ -84,7 +84,7 @@ internal static class Mpeg1Tables
     });
 
     // motion_code (B.4) : -16 à 16
-    public static readonly Vlc MotionCode = new Vlc(new (string, int)[]
+    public static readonly Vlc MotionCode = new(new (string, int)[]
     {
         ("00000011001", -16), ("00000011011", -15), ("00000011101", -14), ("00000011111", -13),
         ("00000100001", -12), ("00000100011", -11), ("0000010011", -10), ("0000010101", -9), ("0000010111", -8),
@@ -96,12 +96,12 @@ internal static class Mpeg1Tables
     });
 
     // dct_dc_size (B.5a luminance, B.5b chrominance)
-    public static readonly Vlc DcSizeLuma = new Vlc(new (string, int)[]
+    public static readonly Vlc DcSizeLuma = new(new (string, int)[]
     {
         ("100", 0), ("00", 1), ("01", 2), ("101", 3), ("110", 4), ("1110", 5), ("11110", 6), ("111110", 7), ("1111110", 8),
     });
 
-    public static readonly Vlc DcSizeChroma = new Vlc(new (string, int)[]
+    public static readonly Vlc DcSizeChroma = new(new (string, int)[]
     {
         ("00", 0), ("01", 1), ("10", 2), ("110", 3), ("1110", 4), ("11110", 5), ("111110", 6), ("1111110", 7), ("11111110", 8),
     });
@@ -113,7 +113,7 @@ internal static class Mpeg1Tables
     private static (string, int) C(string code, int run, int level) => (code, run * 256 + level);
 
     /// <summary>Codes des coefficients (« 11 » = course 0 niveau 1 ; pour le premier d'un bloc non intra, « 1 » seul, traité à part).</summary>
-    public static readonly Vlc Coeff = new Vlc(new (string, int)[]
+    public static readonly Vlc Coeff = new(new (string, int)[]
     {
         ("10", CoeffEnd), ("000001", CoeffEscape),
         C("11", 0, 1), C("011", 1, 1), C("0100", 0, 2), C("0101", 2, 1), C("00101", 0, 3), C("00111", 3, 1), C("00110", 4, 1),

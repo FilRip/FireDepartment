@@ -1,4 +1,5 @@
 using System.Numerics;
+
 using OpenFD.Fire;
 using OpenFD.Formats;
 
@@ -9,20 +10,12 @@ namespace OpenFD.Game;
 /// murs des pièces, portes fermées, véhicules garés, murs à grappin), hauteur du sol, chemin le plus court (A*) lissé,
 /// ligne droite libre entre deux points.
 /// </summary>
-public sealed class PathFind
+public sealed class PathFind(Session s, SceneAssets assets, Func<string, ClassFile?> classLoader, List<string> log)
 {
-    private readonly Session _s;
-    private readonly SceneAssets _assets;
-    private readonly Func<string, ClassFile?> _class;
-    private readonly List<string> _log;
-
-    public PathFind(Session s, SceneAssets assets, Func<string, ClassFile?> classLoader, List<string> log)
-    {
-        _s = s;
-        _assets = assets;
-        _class = classLoader;
-        _log = log;
-    }
+    private readonly Session _s = s;
+    private readonly SceneAssets _assets = assets;
+    private readonly Func<string, ClassFile?> _class = classLoader;
+    private readonly List<string> _log = log;
 
     public float Ground(Vector2 p)
     {
@@ -40,7 +33,7 @@ public sealed class PathFind
     // hauteur du sol dessiné, case par case (relevée sur les maillages du décor) ; NaN : celle de la grille
     public float[]? Surface;
     /// <summary>Cases où le sol dessiné l'emporte même sous la grille (bords des portes : la grille y a la hauteur du haut du mur).</summary>
-    public readonly HashSet<int> SurfaceWins = new();
+    public readonly HashSet<int> SurfaceWins = [];
 
     // case libre ; pour un véhicule conduit par le joueur, il faut aussi la place autour (gabarit de 3 × 3 cases)
     public bool Free(int cx, int cy)
@@ -67,7 +60,7 @@ public sealed class PathFind
     /// Échelles dressées devant une fenêtre : passages directs entre une case au sol et une case de l'étage. Fenêtre
     /// fermée : seulement pour qui peut la casser (breakable) ou l'ouvrir (usable).
     /// </summary>
-    public readonly List<(int a, int b, bool closed, bool breakable, bool usable, bool ladder)> Links = new();
+    public readonly List<(int a, int b, bool closed, bool breakable, bool usable, bool ladder)> Links = [];
 
     public bool FreeCell(int cx, int cy) => _s.Grid is not { } g || (g.Inside(cx, cy) && g.ZoneA[g.Index(cx, cy)] != 0 && (Blocked.Length == 0 || !Blocked[g.Index(cx, cy)])
         && (Water == null ? !PathingBoat : Water[g.Index(cx, cy)] == PathingBoat)   // l'eau : aux bateaux seulement
@@ -78,17 +71,17 @@ public sealed class PathFind
         && (PathingGrapple || !IsGrappleCell(g.Index(cx, cy))));   // mur à franchir au grappin : seulement avec un grappin
 
     /// <summary>Cases fermées par le décor (objets, cloisons, murs des pièces).</summary>
-    public bool[] Blocked = Array.Empty<bool>();
+    public bool[] Blocked = [];
     /// <summary>Véhicules garés : numéro du véhicule qui occupe la case (0 : libre).</summary>
-    public int[] VehicleBlocked = Array.Empty<int>();
+    public int[] VehicleBlocked = [];
     /// <summary>Zones d'occupation posées (Occupations.cs) : nombre de zones sur chaque case ; fermée à tous.</summary>
-    public int[] Occupied = Array.Empty<int>();
+    public int[] Occupied = [];
     /// <summary>Les mêmes zones, une case plus larges : fermées aux véhicules (pas de passage entre deux wagons).</summary>
-    public int[] VehicleOccupied = Array.Empty<int>();
+    public int[] VehicleOccupied = [];
     /// <summary>Portes fermées (et bâti des portails coulissants).</summary>
-    public bool[] DoorClosed = Array.Empty<bool>();
+    public bool[] DoorClosed = [];
     /// <summary>Murs qu'on ne passe qu'au grappin.</summary>
-    public bool[] GrappleCell = Array.Empty<bool>();
+    public bool[] GrappleCell = [];
     public bool IsGrappleCell(int i) => i < GrappleCell.Length && GrappleCell[i];
     public bool IsVehicleBlocked(int index) => index < VehicleBlocked.Length && VehicleBlocked[index] != 0;
     public bool IsClosedDoor(int index) => index < DoorClosed.Length && DoorClosed[index];
@@ -97,12 +90,12 @@ public sealed class PathFind
     /// Fenêtres : leurs cases (et le trou qu'elles laissent dans un mur de pièce) restent ouvertes à la vue et à l'eau (on
     /// arrose par une fenêtre), mais on n'y passe pas à pied, cassée ou non ; seule l'échelle d'un camion y mène (Links).
     /// </summary>
-    public bool[] WindowCell = Array.Empty<bool>();
+    public bool[] WindowCell = [];
     public bool IsWindowCell(int i) => i < WindowCell.Length && WindowCell[i];
     /// <summary>Fenêtre de chaque case de fenêtre (indice dans la liste des ouvertures, plus 1 ; 0 : aucune).</summary>
-    private int[] _windowOf = Array.Empty<int>();
+    private int[] _windowOf = [];
     /// <summary>Case d'une fenêtre encore fermée : la vue et le jet s'y arrêtent comme sur un mur.</summary>
-    public bool[] WindowShut = Array.Empty<bool>();
+    public bool[] WindowShut = [];
     public bool IsWindowShut(int i) => i < WindowShut.Length && WindowShut[i];
 
     /// <summary>Après un changement d'état (vitre cassée, fenêtre ouverte par le script) : cases de fenêtre fermées.</summary>
@@ -117,15 +110,15 @@ public sealed class PathFind
     /// <summary>Case où marche un pompier ordinaire (débogage : grille affichée avec la touche D).</summary>
     public bool WalkableCell(int cx, int cy) => FreeCell(cx, cy) && !(_s.Grid is { } g && g.Inside(cx, cy) && IsWindowCell(g.Index(cx, cy)));
     public bool IsBlocked(int index) => index < Blocked.Length && Blocked[index];
-    public Dictionary<int, string> BlockedBy { get; } = new();
+    public Dictionary<int, string> BlockedBy { get; } = [];
 
     /// <summary>
     /// Cases que chaque objet du décor ferme à lui seul (BuildObstacles), et s'il est visible au départ : quand le script le
     /// cache ou le montre (Occupations.cs), ce sont ces cases qui s'ouvrent ou se ferment, même si un autre objet les
     /// partage (FD1 Entrepot : l'étagère debout et l'étagère couchée qui la remplace).
     /// </summary>
-    public Dictionary<uint, List<int>> ObjectCells { get; } = new();
-    public Dictionary<uint, bool> ObjectStartVisible { get; } = new();
+    public Dictionary<uint, List<int>> ObjectCells { get; } = [];
+    public Dictionary<uint, bool> ObjectStartVisible { get; } = [];
 
     /// <summary>
     /// Obstacles des objets posés (voitures, meubles…) : la grille du jeu ne contient que les murs.
@@ -154,7 +147,7 @@ public sealed class PathFind
             int[] lab = new int[n];
             Array.Fill(lab, -1);
             int next = 0;
-            Queue<int> q = new Queue<int>();
+            Queue<int> q = new();
             for (int s0 = 0; s0 < n; s0++)
             {
                 if (lab[s0] >= 0 || !free(s0))
@@ -189,11 +182,11 @@ public sealed class PathFind
         int[] before = Label(i => g.ZoneA[i] != 0 && (!Blocked[i] || rule.Contains(i)));
         int[] after = Label(After);
         // par ensemble d'un seul tenant avant : le plus grand morceau après sert de base
-        Dictionary<int, int> size = new Dictionary<int, int>();
+        Dictionary<int, int> size = [];
         for (int i = 0; i < n; i++)
             if (after[i] >= 0)
                 size[after[i]] = size.GetValueOrDefault(after[i]) + 1;
-        Dictionary<int, int> mainOf = new Dictionary<int, int>();
+        Dictionary<int, int> mainOf = [];
         for (int i = 0; i < n; i++)
             if (after[i] >= 0 && before[i] >= 0 && (!mainOf.TryGetValue(before[i], out int mm) || size[after[i]] > size[mm]))
                 mainOf[before[i]] = after[i];
@@ -202,7 +195,7 @@ public sealed class PathFind
         Array.Fill(dist, int.MaxValue);
         int[] prev = new int[n];
         Array.Fill(prev, -1);
-        LinkedList<int> dq = new LinkedList<int>();
+        LinkedList<int> dq = new();
         for (int i = 0; i < n; i++)
             if (after[i] >= 0 && before[i] >= 0 && mainOf[before[i]] == after[i])
             {
@@ -229,7 +222,7 @@ public sealed class PathFind
                     dq.AddLast(k);
             }
         }
-        Dictionary<int, int> best = new Dictionary<int, int>();   // morceau isolé → sa case la plus proche des bases
+        Dictionary<int, int> best = [];   // morceau isolé → sa case la plus proche des bases
         for (int i = 0; i < n; i++)
             if (after[i] >= 0 && before[i] >= 0 && mainOf[before[i]] != after[i] && dist[i] < int.MaxValue && (!best.TryGetValue(after[i], out int b) || dist[i] < dist[b]))
                 best[after[i]] = i;
@@ -258,8 +251,8 @@ public sealed class PathFind
         // au moins 60 % des cases du groupe font partie d'un carré de 2 × 2 cases du groupe
         bool Wide(List<int> group)
         {
-            HashSet<int> inside = new HashSet<int>(group);
-            HashSet<int> square = new HashSet<int>();
+            HashSet<int> inside = [.. group];
+            HashSet<int> square = [];
             foreach (int i in group)
             {
                 int x = i % g.Width;
@@ -278,7 +271,7 @@ public sealed class PathFind
         // bien plus hautes (la tour où mène la passerelle : 4,6 m), jamais un peu plus hautes ; au moins une est au sol
         bool OnGround(List<int> group)
         {
-            HashSet<int> inside = new HashSet<int>(group);
+            HashSet<int> inside = [.. group];
             float deck = group.Max(k => g.GroundHeight[k]);
             bool ground = false;
             foreach (int i in group)
@@ -300,17 +293,17 @@ public sealed class PathFind
             }
             return ground;
         }
-        HashSet<int> res = new HashSet<int>();
+        HashSet<int> res = [];
         int n = g.Width * g.Height;
         bool Cand(int i) => g.ZoneA[i] != 0 && g.ZoneB[i] == 0 && g.GroundHeight[i] >= 50;
         bool[] seen = new bool[n];
-        (int dx, int dy)[] dirs = { (1, 0), (-1, 0), (0, 1), (0, -1) };
+        (int dx, int dy)[] dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)];
         for (int start = 0; start < n; start++)
         {
             if (seen[start] || !Cand(start))
                 continue;
-            List<int> group = new List<int>();
-            Queue<int> q = new Queue<int>();
+            List<int> group = [];
+            Queue<int> q = new();
             q.Enqueue(start);
             seen[start] = true;
             bool high = false;
@@ -370,7 +363,7 @@ public sealed class PathFind
     {
         if (_s.Grid is not { } g || Blocked.Length != g.Width * g.Height)
             return;
-        HashSet<int> small = new HashSet<int>(ObjectCells.Values.Where(cells => cells.Count <= 2).SelectMany(cells => cells));
+        HashSet<int> small = [.. ObjectCells.Values.Where(cells => cells.Count <= 2).SelectMany(cells => cells)];
         int n = 0;
         foreach (Opening d in openings.Where(d => !d.IsWindow))
             foreach (int c in d.Cells)
@@ -404,7 +397,7 @@ public sealed class PathFind
             return;
         if (Blocked.Length != g.Width * g.Height)
             Blocked = new bool[g.Width * g.Height];
-        HashSet<int> doorCells = new HashSet<int>(openings.SelectMany(d => d.Cells));
+        HashSet<int> doorCells = [.. openings.SelectMany(d => d.Cells)];
         // seuil d'une porte dans un mur épais (TMI, le poste médical : la case devant la porte, côté rue, est entre les deux
         // pans du mur, hauts des deux côtés) : c'est le passage de la porte, pas une cloison. Les voisines d'une porte à
         // hauteur de marche ne sont jamais fermées par la règle des cloisons ; un mur, lui, est bien plus haut que le seuil.
@@ -419,7 +412,7 @@ public sealed class PathFind
             }
         WindowCell = new bool[g.Width * g.Height];
         _windowOf = new int[g.Width * g.Height];
-        Dictionary<Opening, int> slot = new Dictionary<Opening, int>();
+        Dictionary<Opening, int> slot = [];
         for (int k = 0; k < openings.Count; k++)
             slot[openings[k]] = k + 1;
         void MarkWindow(int c, Opening w)
@@ -507,10 +500,10 @@ public sealed class PathFind
             _log.Add($"Cloisons fermées dans la grille : {n} case(s)");
         // murs des pièces : la grille du jeu les marque en zone B 0 (zone A gardée), entre deux zones B ; le passage d'une
         // pièce à l'autre ne se fait que par les portes (leurs cases, et autour du centre d'une porte sans case)
-        HashSet<int> nearDoor = new HashSet<int>(openings.Where(d => !d.IsWindow).SelectMany(d => d.Cells));
+        HashSet<int> nearDoor = [.. openings.Where(d => !d.IsWindow).SelectMany(d => d.Cells)];
         // fenêtres : le mur de pièce reste ouvert (vue, eau) mais ces cases-là sont interdites à pied (WindowCell)
-        HashSet<int> nearWindow = new HashSet<int>(openings.Where(d => d.IsWindow).SelectMany(d => d.Cells));
-        Dictionary<int, Opening> holeOf = new Dictionary<int, Opening>();   // trou d'une fenêtre dans un mur de pièce : sa fenêtre
+        HashSet<int> nearWindow = [.. openings.Where(d => d.IsWindow).SelectMany(d => d.Cells)];
+        Dictionary<int, Opening> holeOf = [];   // trou d'une fenêtre dans un mur de pièce : sa fenêtre
         foreach (Opening d in openings)
         {
             HashSet<int> into = d.IsWindow ? nearWindow : nearDoor;
@@ -627,31 +620,31 @@ public sealed class PathFind
         }
         HashSet<int> walkways = Walkways(g);
         int m = 0;
-        HashSet<int> rule = new HashSet<int>();
+        HashSet<int> rule = [];
         if (Environment.GetEnvironmentVariable("FD3_SANS_MURSPIECES") == null)
-        for (int y = 0; y < g.Height; y++)
-            for (int x = 0; x < g.Width; x++)
-            {
-                int i = g.Index(x, y);
-                if (g.ZoneA[i] == 0 || g.ZoneB[i] != 0 || Blocked[i] || nearDoor.Contains(i) || Stair(x, y) || walkways.Contains(i))
-                    continue;
-                // une bande mince (3 cases au plus en travers) : un mur ; une grande étendue en zone B 0 reste praticable
-                if (Math.Min(Run(x, y, 1, 0), Run(x, y, 0, 1)) > 3)
-                    continue;
-                if (nearWindow.Contains(i))
+            for (int y = 0; y < g.Height; y++)
+                for (int x = 0; x < g.Width; x++)
                 {
-                    // le mur à l'endroit d'une fenêtre : fermé à pied ; ouvert à la vue une fois la vitre cassée
-                    if (holeOf.TryGetValue(i, out Opening? hw))
-                        MarkWindow(i, hw);
-                    else
-                        WindowCell[i] = true;
-                    continue;
+                    int i = g.Index(x, y);
+                    if (g.ZoneA[i] == 0 || g.ZoneB[i] != 0 || Blocked[i] || nearDoor.Contains(i) || Stair(x, y) || walkways.Contains(i))
+                        continue;
+                    // une bande mince (3 cases au plus en travers) : un mur ; une grande étendue en zone B 0 reste praticable
+                    if (Math.Min(Run(x, y, 1, 0), Run(x, y, 0, 1)) > 3)
+                        continue;
+                    if (nearWindow.Contains(i))
+                    {
+                        // le mur à l'endroit d'une fenêtre : fermé à pied ; ouvert à la vue une fois la vitre cassée
+                        if (holeOf.TryGetValue(i, out Opening? hw))
+                            MarkWindow(i, hw);
+                        else
+                            WindowCell[i] = true;
+                        continue;
+                    }
+                    Blocked[i] = true;
+                    BlockedBy[i] = "mur de pièce";
+                    m++;
+                    rule.Add(i);
                 }
-                Blocked[i] = true;
-                BlockedBy[i] = "mur de pièce";
-                m++;
-                rule.Add(i);
-            }
         int reopened = ReconnectRooms(g, rule);
         RefreshWindowShut(openings);   // fenêtres cassées dès le départ : ouvertes à la vue
         if (m > 0)
@@ -669,7 +662,7 @@ public sealed class PathFind
         if (Blocked.Length != g.Width * g.Height)
             Blocked = new bool[g.Width * g.Height];
         // jamais autour d'une porte : son cadre (montants, linteau) ne doit pas fermer le passage
-        HashSet<int> keep = new HashSet<int>();
+        HashSet<int> keep = [];
         foreach (Opening d in openings.Where(d => !d.IsWindow))
         {
             foreach (int c0 in d.Cells)
@@ -712,11 +705,11 @@ public sealed class PathFind
             return;
         Blocked = new bool[g.Width * g.Height];
         SceneAssets assets = _assets;
-        Dictionary<string, List<Vector2>> shapes = new Dictionary<string, List<Vector2>>(StringComparer.OrdinalIgnoreCase);
-        Dictionary<string, List<Vector2>> gaps = new Dictionary<string, List<Vector2>>(StringComparer.OrdinalIgnoreCase);
-        HashSet<int> passages = new HashSet<int>();
-        Dictionary<int, int> cover = new Dictionary<int, int>();
-        Dictionary<int, string> names = new Dictionary<int, string>();
+        Dictionary<string, List<Vector2>> shapes = [with(StringComparer.OrdinalIgnoreCase)];
+        Dictionary<string, List<Vector2>> gaps = [with(StringComparer.OrdinalIgnoreCase)];
+        HashSet<int> passages = [];
+        Dictionary<int, int> cover = [];
+        Dictionary<int, string> names = [];
         foreach (LevelObject o in level.Objects.Where(o => o.Kind == EntityKind.Placeable && o.HasTransform))
         {
             ClassFile? c = _class("Design\\" + o.ClassPath["design\\".Length..] + ".class");
@@ -735,7 +728,7 @@ public sealed class PathFind
                 int sx = c.GetInt("OCCUPATION", "Rect_SizeX", 0), sy = c.GetInt("OCCUPATION", "Rect_SizeY", 0);
                 if (sx <= 0 || sy <= 0)
                     continue;
-                pts = new();
+                pts = [];
                 for (float x = -sx * 50 + 25; x < sx * 50; x += 50)
                     for (float y = -sy * 50 + 25; y < sy * 50; y += 50)
                         pts.Add(new(x, y));
@@ -773,8 +766,8 @@ public sealed class PathFind
 
         void Mark(LevelObject o, List<Vector2> local, string model)
         {
-            HashSet<(int, int)> seen = new HashSet<(int, int)>();
-            Dictionary<int, int> mine = new Dictionary<int, int>();
+            HashSet<(int, int)> seen = [];
+            Dictionary<int, int> mine = [];
             foreach (Vector2 p in local)
             {
                 Vector3 w = Vector3.Transform(new Vector3(p, 0), o.Matrix);
@@ -791,7 +784,7 @@ public sealed class PathFind
                 cover[i] = cover.GetValueOrDefault(i) + 1;
                 names.TryAdd(i, o.Name + " " + model);
             }
-            ObjectCells[o.Id] = mine.Where(kv => kv.Value > CoverMin).Select(kv => kv.Key).ToList();
+            ObjectCells[o.Id] = [.. mine.Where(kv => kv.Value > CoverMin).Select(kv => kv.Key)];
         }
     }
     private const int CoverMin = 8;   // sur 16 carrés de 25 cm par case
@@ -804,8 +797,8 @@ public sealed class PathFind
     {
         if (_s.Grid is not { } g || Blocked.Length != g.Width * g.Height)
             return 0;
-        Dictionary<int, int> cover = new Dictionary<int, int>();
-        HashSet<(int, int)> seen = new HashSet<(int, int)>();
+        Dictionary<int, int> cover = [];
+        HashSet<(int, int)> seen = [];
         foreach (Vector2 p in local)
         {
             Vector3 w = Vector3.Transform(new Vector3(p, 0), o.Matrix);
@@ -838,7 +831,7 @@ public sealed class PathFind
     public static List<Vector2> Gaps(List<Vector2> pts)
     {
         const float Step = 25;
-        List<Vector2> result = new List<Vector2>();
+        List<Vector2> result = [];
         if (pts.Count == 0)
             return result;
         float minX = pts.Min(p => p.X), maxX = pts.Max(p => p.X), minY = pts.Min(p => p.Y), maxY = pts.Max(p => p.Y);
@@ -881,7 +874,7 @@ public sealed class PathFind
     /// Empreintes déjà calculées, par fichiers du jeu (modèle, hauteurs) : une nouvelle partie de la même mission (replay
     /// qui recule) ne relit pas les modèles. Le calcul ne dépend que des fichiers : le résultat est le même.
     /// </summary>
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameFiles, System.Collections.Concurrent.ConcurrentDictionary<(string path, float low, float high), Vector2[]>> _footprints = new();
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameFiles, System.Collections.Concurrent.ConcurrentDictionary<(string path, float low, float high), Vector2[]>> _footprints = [];
 
     /// <summary>Empreinte au sol d'un modèle (repère du modèle) : points tous les 25 cm sous ses faces à hauteur d'homme.</summary>
     public static List<Vector2> Footprint(SceneAssets assets, string path, float Low = 30, float High = 170, Func<string, Matrix4x4, Matrix4x4>? pose = null)
@@ -891,16 +884,16 @@ public sealed class PathFind
         System.Collections.Concurrent.ConcurrentDictionary<(string path, float low, float high), Vector2[]> known = _footprints.GetOrCreateValue(assets.Files);
         if (!known.TryGetValue((path, Low, High), out Vector2[]? pts))
         {
-            pts = FootprintOf(assets, path, Low, High, null).ToArray();
+            pts = [.. FootprintOf(assets, path, Low, High, null)];
             known[(path, Low, High)] = pts;
         }
-        return new List<Vector2>(pts);
+        return [.. pts];
     }
 
     private static List<Vector2> FootprintOf(SceneAssets assets, string path, float Low, float High, Func<string, Matrix4x4, Matrix4x4>? pose)
     {
         const float Step = 25;
-        HashSet<(int, int)> set = new HashSet<(int, int)>();
+        HashSet<(int, int)> set = [];
         try
         {
             foreach (SceneAssets.Node part in assets.ModelParts(path))
@@ -935,14 +928,14 @@ public sealed class PathFind
         }
         catch { }
         if (set.Count == 0)
-            return new();
+            return [];
         // intérieur fermé (carrosserie d'un bus dont le toit est trop haut, armoire…) : rempli, comme une forme pleine
         int x0 = set.Min(k => k.Item1) - 1, x1 = set.Max(k => k.Item1) + 1, y0 = set.Min(k => k.Item2) - 1, y1 = set.Max(k => k.Item2) + 1;
         int fw = x1 - x0 + 1, fh = y1 - y0 + 1;
         if ((long)fw * fh < 4_000_000)
         {
             bool[] outside = new bool[fw * fh];
-            Stack<(int, int)> stack = new Stack<(int, int)>();
+            Stack<(int, int)> stack = new();
             stack.Push((0, 0));
             outside[0] = true;
             while (stack.Count > 0)
@@ -960,13 +953,13 @@ public sealed class PathFind
                     if (!outside[y * fw + x])
                         set.Add((x + x0, y + y0));
         }
-        return set.Select(k => new Vector2((k.Item1 + 0.5f) * Step, (k.Item2 + 0.5f) * Step)).ToList();
+        return [.. set.Select(k => new Vector2((k.Item1 + 0.5f) * Step, (k.Item2 + 0.5f) * Step))];
     }
 
     // passer dans un feu coûte cher : le chemin le contourne quand il peut. Les cases « en feu » (à moins de 160 unités
     // d'un foyer allumé, en x et en y) sont relevées une fois par pas de simulation, et non à chaque case examinée :
     // Mriya a plus de mille foyers, et une recherche peut examiner 200 000 cases
-    private bool[] _fireCells = Array.Empty<bool>();
+    private bool[] _fireCells = [];
     private int _fireCellsStep = -1;
     public float FireCost(int cx, int cy)
     {
@@ -1033,13 +1026,13 @@ public sealed class PathFind
     /// <summary>Oublie la dernière recherche échouée (les cases fermées viennent de changer dans le même pas).</summary>
     public void ForgetFailure() => _failGen = -1;
 
-    private float[] _cost = Array.Empty<float>();
+    private float[] _cost = [];
     // dernière recherche échouée (voir FindPath) : sa génération, son pas de simulation, sa case de départ, ses règles, sa zone
     private int _failGen = -1, _failStep = -1, _failStart = -1;
     private (bool, bool, bool, bool, bool, bool, int, int) _failMode;
-    private List<int> _failSeen = new();
-    private HashSet<int> _failSet = new();
-    private int[] _prev = Array.Empty<int>(), _gen = Array.Empty<int>();
+    private List<int> _failSeen = [];
+    private HashSet<int> _failSet = [];
+    private int[] _prev = [], _gen = [];
     private int _curGen;
 
     /// <summary>
@@ -1054,11 +1047,11 @@ public sealed class PathFind
             LastPathDrops = false;
         Grid? g = _s.Grid;
         if (g == null)
-            return new() { to };
+            return [to];
         (int sx, int sy) = g.CellOf(new Vector3(from, 0));
         (int tx, int ty) = g.CellOf(new Vector3(to, 0));
         if (!g.Inside(tx, ty))
-            return new();
+            return [];
         // départ dans un obstacle (un camion s'est garé sur le pompier) : il en sort d'abord par la case libre la plus proche
         // (une case de son étage : un pompier poussé sur l'appui d'une fenêtre d'étage ne sort pas dans la rue, en contrebas)
         if (!Free(sx, sy) && Walkable(from, g.Inside(sx, sy) ? g.GroundHeight[g.Index(sx, sy)] : null) is Vector2 exit && exit != from)
@@ -1071,8 +1064,8 @@ public sealed class PathFind
             }
         }
         if (sx == tx && sy == ty)
-            return new() { to };
-        PriorityQueue<(int x, int y), float> open = new PriorityQueue<(int x, int y), float>();
+            return [to];
+        PriorityQueue<(int x, int y), float> open = new();
         // même départ, même pas de simulation, mêmes règles de passage, juste après une recherche qui a échoué : la zone
         // atteignable est déjà connue ; si le nouveau but est une case libre hors de cette zone, l'échec est le même
         // (Petrochemical : un pompier essaie six places autour d'un feu inaccessible, chacune explorait toute la carte)
@@ -1095,7 +1088,7 @@ public sealed class PathFind
             _curGen = 1;
         }
         int gen = _curGen;
-        List<int> seen = reuse ? _failSeen : new List<int>();
+        List<int> seen = reuse ? _failSeen : [];
         bool Has(int k) => _gen[k] == gen;
         void Set(int k, float c, int p)
         {
@@ -1111,7 +1104,7 @@ public sealed class PathFind
         Dictionary<int, List<int>>? linkAt = null;
         if (!PathingVehicle && Links.Count > 0)
         {
-            linkAt = new();
+            linkAt = [];
             for (int li = 0; li < Links.Count; li++)
             {
                 AddLink(Links[li].a, li);
@@ -1122,7 +1115,7 @@ public sealed class PathFind
         void AddLink(int cell, int li)
         {
             if (!linkAt!.TryGetValue(cell, out List<int>? l))
-                linkAt[cell] = l = new();
+                linkAt[cell] = l = [];
             l.Add(li);
         }
         int found = -1, guard = 0;
@@ -1198,11 +1191,11 @@ public sealed class PathFind
             _failStart = startKey;
             _failMode = mode;
             _failSeen = seen;
-            _failSet = seen.ToHashSet();
+            _failSet = [.. seen];
         }
         // départ dans une petite poche fermée de toutes parts (resté sur un palier d'un autre étage, dans un mur) : il en sort
         // par la case libre la plus proche hors de la poche, sinon il ne pourrait plus jamais bouger
-        if (found < 0 && seen.Count < PocketMax && !_rescuing && NearestOutside(g, sx, sy, seen.ToHashSet()) is Vector2 way)
+        if (found < 0 && seen.Count < PocketMax && !_rescuing && NearestOutside(g, sx, sy, [.. seen]) is Vector2 way)
         {
             _rescuing = true;
             List<Vector2> rest = FindPath(way, to, out bool restPartial);
@@ -1233,14 +1226,14 @@ public sealed class PathFind
             if (best < 0 || best == Key(sx, sy))
             {
                 partial = best >= 0;
-                return new();
+                return [];
             }
             found = best;
             partial = true;
             to = new(((best % g.Width) + 0.5f) * Grid.CellSize, ((best / g.Width) + 0.5f) * Grid.CellSize);
         }
-        List<Vector2> cells = new List<Vector2>();
-        List<bool> jump = new List<bool>();   // passage (échelle, escalier) pour arriver à cette case
+        List<Vector2> cells = [];
+        List<bool> jump = [];   // passage (échelle, escalier) pour arriver à cette case
         for (int k = found; Has(k) && _prev[k] >= 0; k = _prev[k])
         {
             cells.Add(new(((k % g.Width) + 0.5f) * Grid.CellSize, ((k / g.Width) + 0.5f) * Grid.CellSize));
@@ -1254,7 +1247,7 @@ public sealed class PathFind
         // passages (échelle, escalier) marqués dans « jump » : le lissage ne les saute jamais (sinon
         // le pompier filerait en ligne droite à travers le mur ou d'un étage à l'autre, au lieu de prendre l'échelle)
         // lissage : on saute les points intermédiaires quand la ligne droite est libre
-        List<Vector2> smooth = new List<Vector2>();
+        List<Vector2> smooth = [];
         Vector2 cur = from;
         int i = 0;
         while (i < cells.Count)

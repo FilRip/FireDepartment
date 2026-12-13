@@ -1,4 +1,5 @@
 using System.Numerics;
+
 using OpenFD.Fire;
 
 namespace OpenFD.Game;
@@ -41,7 +42,7 @@ public sealed partial class UnitManager
     {
         if (!u.IsCanon)
             return;
-        Vector2 me = new Vector2(u.Position.X, u.Position.Y);
+        Vector2 me = new(u.Position.X, u.Position.Y);
         if (u.OnBoard || u.Unconscious || u.Hidden)
         {
             u.FeedTruck = null;
@@ -65,8 +66,8 @@ public sealed partial class UnitManager
     /// <summary>Ordre d'arroser un feu donné à un canon : il arrose d'où il est si le feu est à portée, sinon il s'en approche.</summary>
     private void CanonAttack(Unit u, HotPoint h)
     {
-        Vector2 me = new Vector2(u.Position.X, u.Position.Y);
-        Vector2 f = new Vector2(h.Position.X, h.Position.Y);
+        Vector2 me = new(u.Position.X, u.Position.Y);
+        Vector2 f = new(h.Position.X, h.Position.Y);
         float d = Vector2.Distance(me, f);
         if (d <= u.Nozzle!.RangeMax && d >= u.Nozzle.RangeMin)
         {

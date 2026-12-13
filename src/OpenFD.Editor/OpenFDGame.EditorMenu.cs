@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+
 using OpenFD.Formats;
 using OpenFD.Game;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
@@ -63,7 +65,7 @@ public sealed partial class OpenFDGame
     /// <summary>Liste des missions trouvées (Design\Mission\…) ; un clic ouvre la mission.</summary>
     private void EdOpenMissionList(float x, float y)
     {
-        List<string> dirs = new List<string>();
+        List<string> dirs = [];
         foreach (string lv in _files.List("Design\\Mission\\").Where(p => p.EndsWith(".level", StringComparison.OrdinalIgnoreCase)))
         {
             string[] parts = lv.Split('\\');
@@ -71,8 +73,8 @@ public sealed partial class OpenFDGame
                 dirs.Add(parts[2]);
         }
         dirs.Sort(StringComparer.OrdinalIgnoreCase);
-        List<string> labels = new List<string>();
-        HashSet<int> dim = new HashSet<int>();
+        List<string> labels = [];
+        HashSet<int> dim = [];
         for (int i = 0; i < dirs.Count; i++)
         {
             bool gfx = _assets.HasGfx(dirs[i]) || EdTerrainMission(dirs[i]);
@@ -158,7 +160,7 @@ public sealed partial class OpenFDGame
         }
     }
 
-    private string EdShortName => new string(_edName.Where(ch => char.IsLetterOrDigit(ch) || ch is '_' or '-').ToArray());
+    private string EdShortName => new([.. _edName.Where(ch => char.IsLetterOrDigit(ch) || ch is '_' or '-')]);
 
     /// <summary>
     /// Mission de la campagne du jeu de ce nom (sections [CAMPAIGNn_MISSIONm] de Design\Mission\campaign.ini, d'après le
@@ -215,7 +217,7 @@ public sealed partial class OpenFDGame
             return;
         }
         string data = _files.DataDir.TrimEnd('\\', '/');
-        List<string> lines = new List<string>();
+        List<string> lines = [];
         if (campaign != null)
         {
             lines.Add(Tr("OverwriteCampaign", "ATTENTION : « {0} » est une mission de la campagne du jeu ({1}, dans campaign.ini).", EdShortName, campaign));
@@ -237,7 +239,8 @@ public sealed partial class OpenFDGame
             {
                 if (EdDoSave(EdWriter()))
                     then?.Invoke();
-            }),
+            }
+        ),
             (Tr("Cancel", "Annuler"), () => EdMessage(then != null ? Tr("TestCancelled", "Essai abandonné : rien n'a été écrit") : Tr("SaveCancelled", "Sauvegarde abandonnée"))));
     }
 
@@ -286,8 +289,8 @@ public sealed partial class OpenFDGame
         foreach (EditorObject e in _edObjects.Where(o => o.Position != o.Source.Position || o.Euler != o.Source.Rotation))
             EdUpdate(e, LevelEdit.WithTransform(e.Source, e.Position, e.Euler));
         // classes propres à l'éditeur : masques de toit (une par taille), pompiers aux outils choisis
-        Dictionary<string, string> classes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        Dictionary<string, byte[]> files = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, string> classes = [with(StringComparer.OrdinalIgnoreCase)];
+        Dictionary<string, byte[]> files = [with(StringComparer.OrdinalIgnoreCase)];
         foreach (EditorObject e in _edObjects)
         {
             string rel = EditorCatalog.ClassFileOf(e.Source.ClassPath);
@@ -311,7 +314,7 @@ public sealed partial class OpenFDGame
         // casernes changées dans la fenêtre « Casernes et renforts » (Design\Firestation\openfd_<mission>_<n>.cfg)
         EdStationFiles(classes);
         // textures des objets posés (pour les recopier si elles viennent d'une autre mission)
-        HashSet<string> textures = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> textures = [with(StringComparer.OrdinalIgnoreCase)];
         foreach (string model in _edObjects.Where(o => o.Model != null && o.Added).Select(o => o.Model!).Distinct(StringComparer.OrdinalIgnoreCase))
         {
             try
@@ -336,9 +339,18 @@ public sealed partial class OpenFDGame
         }
         return new MissionWriter
         {
-            Files = _files, Assets = _assets, BaseMission = _edMission, Name = name, Level = _edLevel,
-            Grid = _session.Grid?.Serialize(_edGrid), MisText = _edMisText,
-            Scripts = ScriptCheck.ReadFolder(EdWork), Packed = _edPacked, ObjectTextures = textures, ExtraClasses = classes, ExtraFiles = files,
+            Files = _files,
+            Assets = _assets,
+            BaseMission = _edMission,
+            Name = name,
+            Level = _edLevel,
+            Grid = _session.Grid?.Serialize(_edGrid),
+            MisText = _edMisText,
+            Scripts = ScriptCheck.ReadFolder(EdWork),
+            Packed = _edPacked,
+            ObjectTextures = textures,
+            ExtraClasses = classes,
+            ExtraFiles = files,
             NewMission = _noScenery,
         };
     }
@@ -383,11 +395,11 @@ public sealed partial class OpenFDGame
         EdCommitFocus();
         EdSaveScripts();
         List<ScriptCheck.Problem> problems = ScriptCheck.Check(ScriptCheck.ReadFolder(EdWork), CasePath.Combine(_files.DataDir, "Script", "_Common"));
-        List<ScriptCheck.Problem> errors = problems.Where(p => p.Error).ToList();
+        List<ScriptCheck.Problem> errors = [.. problems.Where(p => p.Error)];
         if (errors.Count > 0)
         {
             EdMessage(Tr("TestScriptErrors", "Scripts : {0} erreur(s), la mission n'est pas lancée", errors.Count), true);
-            EdOpenPopup(Tr("ScriptErrorsTitle", "Erreurs dans les scripts (un clic ouvre « Script »)"), errors.Select(p => Tr("ScriptErrorLine", "{0} ligne {1} : {2}", p.File, p.Line, p.Message)).ToList(),
+            EdOpenPopup(Tr("ScriptErrorsTitle", "Erreurs dans les scripts (un clic ouvre « Script »)"), [.. errors.Select(p => Tr("ScriptErrorLine", "{0} ligne {1} : {2}", p.File, p.Line, p.Message))],
                 i => EdOpenScripts(EdFunctionAtError(errors[i])), _fbW * 0.2f, EdMenuH, _fbW * 0.6f);
             return;
         }
@@ -414,7 +426,7 @@ public sealed partial class OpenFDGame
         }
         try
         {
-            ProcessStartInfo psi = new ProcessStartInfo(exe.file) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe.dll ?? exe.file) ?? "" };
+            ProcessStartInfo psi = new(exe.file) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe.dll ?? exe.file) ?? "" };
             if (exe.dll != null)
                 psi.ArgumentList.Add(exe.dll);
             psi.ArgumentList.Add(_files.DataDir);
@@ -437,8 +449,8 @@ public sealed partial class OpenFDGame
     private static (string file, string? dll)? EdGameExe()
     {
         string here = AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        List<string> dirs = new List<string> { here };
-        DirectoryInfo? tfm = new DirectoryInfo(here), cfg = tfm.Parent, bin = cfg?.Parent, proj = bin?.Parent, src = proj?.Parent;
+        List<string> dirs = [here];
+        DirectoryInfo? tfm = new(here), cfg = tfm.Parent, bin = cfg?.Parent, proj = bin?.Parent, src = proj?.Parent;
         if (src != null && cfg != null)
             foreach (string c in new[] { cfg.Name, "Release", "Debug" })
                 dirs.Add(Path.Combine(src.FullName, "OpenFD.MG", "bin", c, tfm.Name));
@@ -484,7 +496,7 @@ public sealed partial class OpenFDGame
         try
         {
             string exe = Environment.ProcessPath ?? "";
-            ProcessStartInfo psi = new ProcessStartInfo(exe) { UseShellExecute = false };
+            ProcessStartInfo psi = new(exe) { UseShellExecute = false };
             if (Path.GetFileNameWithoutExtension(exe).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
                 psi.ArgumentList.Add(typeof(OpenFDGame).Assembly.Location);
             psi.ArgumentList.Add("--script");
@@ -512,7 +524,7 @@ public sealed partial class OpenFDGame
     /// </summary>
     private static List<(string label, string function, string signature)> EdScriptRefs(EditorObject e)
     {
-        List<(string, string, string)> res = new List<(string, string, string)>();
+        List<(string, string, string)> res = [];
         // (états lus un par un ; sinon, lecture des textes comme le jeu, qui voit deux fois l'action courante)
         if (LevelEdit.Actions(e.Source) is { } actions)
         {
@@ -530,7 +542,7 @@ public sealed partial class OpenFDGame
     /// <summary>Textes du composant (longueur sur 4 octets, puis le texte terminé par 0).</summary>
     private static List<string> StringsIn(byte[] b, int min, int max)
     {
-        List<string> strings = new List<string>();
+        List<string> strings = [];
         for (int p = 0; p + 4 < b.Length; p++)
         {
             int len = BitConverter.ToInt32(b, p);
@@ -550,7 +562,7 @@ public sealed partial class OpenFDGame
     /// <summary>Actions et fonctions du composant A027 (même lecture que le jeu : Usables.ParseActions).</summary>
     private static List<(string action, string script)> ActionsIn(byte[] b)
     {
-        List<(string, string)> res = new List<(string, string)>();
+        List<(string, string)> res = [];
         string? action = null;
         foreach (string s in StringsIn(b, 2, 80))
         {
@@ -583,7 +595,7 @@ public sealed partial class OpenFDGame
         EdCommitFocus();
         _edPopup = null;
         _edNewName = "";
-        EdDialogBox d = new EdDialogBox
+        EdDialogBox d = new()
         {
             Title = Tr("NewTitle", "Nouvelle mission"),
             Lines = { Tr("NewText", "Taille de la carte : un nombre de cases de 1 m (les missions du jeu font de 140 à 300 cases de côté). La carte est plate : A + clic monte une case, Q + clic la descend.") },
@@ -592,8 +604,8 @@ public sealed partial class OpenFDGame
         d.Body = (x, y, w) =>
         {
             float lw = w * 0.45f, fh = EdRowH, s = _scale;
-            string[] labels = { Tr("NewName", "Nom court (fichiers)"), Tr("NewWidth", "Largeur (cases, X)"), Tr("NewHeight", "Hauteur (cases, Y)") };
-            string[] values = { _edNewName, _edNewW, _edNewH };
+            string[] labels = [Tr("NewName", "Nom court (fichiers)"), Tr("NewWidth", "Largeur (cases, X)"), Tr("NewHeight", "Hauteur (cases, Y)")];
+            string[] values = [_edNewName, _edNewW, _edNewH];
             for (int i = 0; i < 3; i++)
             {
                 int k = i;
@@ -619,7 +631,8 @@ public sealed partial class OpenFDGame
                 return;
             }
             EdCreateMission(_edNewName, nw, nh);
-        }));
+        }
+        ));
         d.Buttons.Add((Tr("Cancel", "Annuler"), () => { }));
         _edDialog = d;
     }
@@ -630,7 +643,7 @@ public sealed partial class OpenFDGame
     /// </summary>
     private void EdCreateMission(string name, int w, int h)
     {
-        name = new string(name.Where(ch => char.IsLetterOrDigit(ch) || ch is '_' or '-').ToArray());
+        name = new string([.. name.Where(ch => char.IsLetterOrDigit(ch) || ch is '_' or '-')]);
         if (name.Length == 0)
         {
             EdMessage(Tr("NeedName", "Donnez un nom court à la mission (propriétés de la mission)"), true);
@@ -671,7 +684,7 @@ public sealed partial class OpenFDGame
             return;
         }
         Level level = m.level;
-        List<LevelObject> all = level.Objects.ToList();
+        List<LevelObject> all = [.. level.Objects];
         LevelObject sun = all.First(o => o.Kind == EntityKind.Light && EdClass(o.ClassPath)?.Get("LIGHT", "LightType")?.Trim('"', ' ').Equals("SUN", StringComparison.OrdinalIgnoreCase) == true);
         LevelObject? waypoint = all.FirstOrDefault(o => o.Kind == EntityKind.Waypoint && o.HasTransform && o.ClassName.Equals("cam_startpos", StringComparison.OrdinalIgnoreCase))
             ?? all.FirstOrDefault(o => o.Kind == EntityKind.Waypoint && o.HasTransform);
@@ -682,7 +695,7 @@ public sealed partial class OpenFDGame
         if (waypoint != null)
         {
             // caméra de départ : au sud du centre, regard vers le nord et vers le bas ; arrivée des équipes : du bord sud vers le centre
-            SN.Vector3 eye = new SN.Vector3(cx, cy - 2500, 2500), f = SN.Vector3.Normalize(new SN.Vector3(cx, cy, 0) - eye);
+            SN.Vector3 eye = new(cx, cy - 2500, 2500), f = SN.Vector3.Normalize(new SN.Vector3(cx, cy, 0) - eye);
             float z = MathF.Asin(Math.Clamp(f.X, -1, 1)), x = MathF.Atan2(-f.Z, -f.Y);
             LevelObject cam = LevelEdit.Clone(waypoint, LevelEdit.NewId(level), "cam_startpos", "design\\waypoint\\cam_startpos");
             level.Objects.Add(LevelEdit.WithTransform(cam, eye, new SN.Vector3(x, 0, z)));
@@ -707,10 +720,17 @@ public sealed partial class OpenFDGame
         string script = $"// {name} : script de la mission (créée par l'éditeur d'OpenFD)\r\n\r\n// au chargement de la mission\r\nvoid {name}_Start()\r\n{{\r\n}}\r\n\r\n// appelée tout au long de la partie\r\nvoid {name}_Main()\r\n{{\r\n}}\r\n";
         try
         {
-            MissionWriter wr = new MissionWriter
+            MissionWriter wr = new()
             {
-                Files = _files, Assets = _assets, BaseMission = name, Name = name, Level = level, Grid = Grid.Flat(w, h).Serialize(), MisText = mis,
-                Scripts = new Dictionary<string, string> { [name + ".scp"] = script }, NewMission = true,
+                Files = _files,
+                Assets = _assets,
+                BaseMission = name,
+                Name = name,
+                Level = level,
+                Grid = Grid.Flat(w, h).Serialize(),
+                MisText = mis,
+                Scripts = new Dictionary<string, string> { [name + ".scp"] = script },
+                NewMission = true,
             };
             wr.Write();
             _files.Rescan();

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 using System.Text;
+
 using OpenFD.ConvFD1;
 using OpenFD.Formats;
 
@@ -26,13 +27,13 @@ internal sealed class ObjImport
         public float Opacity = 1;
     }
 
-    private readonly List<Vector3> _v = new();
-    private readonly List<Vector2> _vt = new();
-    private readonly List<Vector3> _vn = new();
+    private readonly List<Vector3> _v = [];
+    private readonly List<Vector2> _vt = [];
+    private readonly List<Vector3> _vn = [];
     // pièces dans l'ordre du fichier : nom → matériau → coins des triangles (sommet, texture, normale ; -1 : absent)
-    private readonly List<(string name, List<(string mat, List<(int v, int t, int n)> corners)> groups)> _parts = new();
-    private readonly Dictionary<string, Material> _materials = new(StringComparer.Ordinal);
-    private readonly List<string> _warnings = new();
+    private readonly List<(string name, List<(string mat, List<(int v, int t, int n)> corners)> groups)> _parts = [];
+    private readonly Dictionary<string, Material> _materials = [with(StringComparer.Ordinal)];
+    private readonly List<string> _warnings = [];
 
     public IReadOnlyList<string> Warnings => _warnings;
     public int PartCount { get; private set; }
@@ -49,7 +50,7 @@ internal sealed class ObjImport
     /// <summary>Nom de fichier sûr pour le jeu (lettres, chiffres, _ et -).</summary>
     public static string Safe(string s)
     {
-        StringBuilder b = new StringBuilder();
+        StringBuilder b = new();
         foreach (char c in s.Trim())
             b.Append(c < 128 && (char.IsLetterOrDigit(c) || c == '_' || c == '-') ? c : '_');
         return b.ToString().Trim('_');
@@ -77,13 +78,13 @@ internal sealed class ObjImport
         {
             if (groups == null)
             {
-                groups = new();
+                groups = [];
                 _parts.Add((part, groups));
             }
             int k = groups.FindIndex(g => g.mat == mat);
             if (k < 0)
             {
-                groups.Add((mat, new()));
+                groups.Add((mat, []));
                 k = groups.Count - 1;
             }
             cur = groups[k].corners;
@@ -125,7 +126,7 @@ internal sealed class ObjImport
                 case "f" when t.Length >= 4:
                     if (cur == null)
                         Use();
-                    List<(int, int, int)> poly = new List<(int, int, int)>();
+                    List<(int, int, int)> poly = [];
                     for (int i = 1; i < t.Length; i++)
                     {
                         string[] c = t[i].Split('/');
@@ -214,9 +215,9 @@ internal sealed class ObjImport
         string texDir = CasePath.Combine(dataDir, "Gfx", "Textures", Folder);
         Directory.CreateDirectory(Path.Combine(gfx, "Shaders"));
         Directory.CreateDirectory(texDir);
-        Dictionary<string, string> gameMat = new Dictionary<string, string>(StringComparer.Ordinal);
-        List<(string node, Matrix4x4 world)> nodes = new List<(string, Matrix4x4)>();
-        HashSet<string> used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, string> gameMat = [with(StringComparer.Ordinal)];
+        List<(string node, Matrix4x4 world)> nodes = [];
+        HashSet<string> used = [with(StringComparer.OrdinalIgnoreCase)];
         foreach ((string partName, List<(string mat, List<(int v, int t, int n)> corners)> groups) in _parts)
         {
             if (groups.All(g => g.corners.Count == 0))
@@ -224,7 +225,7 @@ internal sealed class ObjImport
             string baseNode = name + "_" + (Safe(partName) is { Length: > 0 } sp ? sp : "piece");
             int chunk = 0;
             Fd3Mesh? mesh = null;
-            Dictionary<(int, int, int), ushort> map = new();
+            Dictionary<(int, int, int), ushort> map = [];
             void Flush()
             {
                 if (mesh == null || mesh.Indices.Count == 0)
@@ -298,9 +299,9 @@ internal sealed class ObjImport
     /// </summary>
     private void WriteMasks(string name, string gfx, string texDir, byte[] template, List<(string node, Matrix4x4 world)> nodes, HashSet<string> used)
     {
-        HashSet<string> own = new HashSet<string>(_parts.Where(p => p.name.Contains("_MASK", StringComparison.OrdinalIgnoreCase))
+        HashSet<string> own = new(_parts.Where(p => p.name.Contains("_MASK", StringComparison.OrdinalIgnoreCase))
             .Select(p => p.name[..p.name.LastIndexOf("_MASK", StringComparison.OrdinalIgnoreCase)]), StringComparer.OrdinalIgnoreCase);
-        List<(string room, List<Vector3> tris)> rooms = new();
+        List<(string room, List<Vector3> tris)> rooms = [];
         foreach ((string partName, List<(string mat, List<(int v, int t, int n)> corners)> groups) in _parts)
             if (RoomRx.IsMatch(partName) && !own.Contains(partName))
                 rooms.Add((partName, groups.SelectMany(g => g.corners).Select(c => Game(c.v)).ToList()));
@@ -308,8 +309,8 @@ internal sealed class ObjImport
         {
             if (own.Count > 0)
                 return;   // couvercles faits dans Blender, et pas d'autre pièce
-            List<Vector3> all = _parts.Where(p => !p.name.Contains("ROOF", StringComparison.OrdinalIgnoreCase) && !p.name.Contains("_MASK", StringComparison.OrdinalIgnoreCase))
-                .SelectMany(p => p.groups).SelectMany(g => g.corners).Select(c => Game(c.v)).ToList();
+            List<Vector3> all = [.. _parts.Where(p => !p.name.Contains("ROOF", StringComparison.OrdinalIgnoreCase) && !p.name.Contains("_MASK", StringComparison.OrdinalIgnoreCase))
+                .SelectMany(p => p.groups).SelectMany(g => g.corners).Select(c => Game(c.v))];
             if (all.Count == 0)
                 return;
             rooms.Add(("ROOM1", all));
@@ -323,7 +324,7 @@ internal sealed class ObjImport
             float zMin = pts.Min(p => p.Z), zMax = pts.Max(p => p.Z);
             // le couvercle est posé en haut de la pièce (au moins 2,5 m au-dessus de son sol : une pièce faite d'un seul sol)
             float top = MathF.Max(zMax, zMin + 250);
-            List<Vector3> floor = new List<Vector3>();
+            List<Vector3> floor = [];
             for (int i = 0; i + 2 < pts.Count; i += 3)
             {
                 Vector3 a = pts[i], b = pts[i + 1], c = pts[i + 2];
@@ -350,13 +351,13 @@ internal sealed class ObjImport
             if (floor.Count == 0 || floor.Count > MaxVertices)
             {
                 float x0 = pts.Min(p => p.X), x1 = pts.Max(p => p.X), y0 = pts.Min(p => p.Y), y1 = pts.Max(p => p.Y);
-                floor = new List<Vector3> { new(x0, y0, 0), new(x1, y0, 0), new(x1, y1, 0), new(x0, y0, 0), new(x1, y1, 0), new(x0, y1, 0) };
+                floor = [new(x0, y0, 0), new(x1, y0, 0), new(x1, y1, 0), new(x0, y0, 0), new(x1, y1, 0), new(x0, y1, 0)];
             }
             string baseNode = name + "_" + Safe(room) + "_MASK";
             string node = baseNode;
             for (int k = 2; !used.Add(node); k++)
                 node = baseNode + "_" + k;
-            Fd3Mesh mesh = new Fd3Mesh { Name = node };
+            Fd3Mesh mesh = new() { Name = node };
             foreach (Vector3 p in floor)
             {
                 mesh.Positions.Add(p.X);
@@ -465,7 +466,7 @@ internal sealed class ObjImport
         return gm;
     }
 
-    private readonly HashSet<string> _written = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _written = [with(StringComparer.OrdinalIgnoreCase)];
 
     private static string WriteClass(string dataDir, string name, bool usable)
     {

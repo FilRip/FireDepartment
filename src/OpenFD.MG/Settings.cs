@@ -1,9 +1,4 @@
 using System.Text.Json;
-using OpenFD.Game;
-using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Graphics;
-using Microsoft.Xna.Framework.Input;
-using SN = System.Numerics;
 
 namespace OpenFD.MG;
 
@@ -81,12 +76,14 @@ public sealed class Settings
                 Directory.CreateDirectory(SaveDir);
                 File.Copy(old, PathOf());
             }
-        } catch { }
+        }
+        catch { }
         try
         {
             if (File.Exists(PathOf()))
                 return JsonSerializer.Deserialize<Settings>(File.ReadAllText(PathOf())) ?? new();
-        } catch { }
+        }
+        catch { }
         return new();
     }
 

@@ -1,8 +1,10 @@
-using OpenFD.Formats;
-using OpenFD.Game;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
+
+using OpenFD.Formats;
+using OpenFD.Game;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
@@ -14,9 +16,9 @@ public sealed partial class OpenFDGame
     private bool _menu, _ended;
     private sealed record MissionEntry(string Dir, string Title, bool Playable);
     /// <summary>Missions du menu affiché : « Autres missions », ou celles de Fire Department 1 (_fd1Menu).</summary>
-    private List<MissionEntry> _missions = new();
+    private List<MissionEntry> _missions = [];
     /// <summary>Toutes les missions hors campagne (FD1_ comprises), dans l'ordre du menu.</summary>
-    private List<MissionEntry> _allMissions = new();
+    private List<MissionEntry> _allMissions = [];
     /// <summary>Le menu montre les missions de Fire Department 1 (dossiers « FD1_… », converties) : choisies par leur logo.</summary>
     private bool _fd1Menu;
     private static bool IsFd1Mission(string dir) => dir.StartsWith("FD1_", StringComparison.OrdinalIgnoreCase);
@@ -24,9 +26,9 @@ public sealed partial class OpenFDGame
     private Texture2D? _menuBack;
     private Texture2D? _iconExit;
     private bool _endSoundPlayed;
-    private static readonly string[] Diffs = { "EASY", "NORMAL", "HARD" };
+    private static readonly string[] Diffs = ["EASY", "NORMAL", "HARD"];
     /// <summary>Facile, Normal, Difficile : dans la langue choisie (languages\&lt;langue&gt;.ini).</summary>
-    private string[] DiffNames => new[] { O("DiffEasy"), O("DiffNormal"), O("DiffHard") };
+    private string[] DiffNames => [O("DiffEasy"), O("DiffNormal"), O("DiffHard")];
 
     // ---------------------------------------------------------------- menu
     private void OpenMenu()
@@ -56,7 +58,7 @@ public sealed partial class OpenFDGame
         EnsureCampaign();
         if (_allMissions.Count == 0)
         {
-            _missions = new List<MissionEntry>();
+            _missions = [];
             foreach (string lv in _files.List("Design\\Mission\\").Where(p => p.EndsWith(".level", StringComparison.OrdinalIgnoreCase)))
             {
                 string[] parts = lv.Split('\\');
@@ -87,10 +89,10 @@ public sealed partial class OpenFDGame
                 catch { }
                 _missions.Add(new MissionEntry(dir, title, gfx));
             }
-            _allMissions = _missions.OrderBy(m => m.Playable ? 0 : 1).ThenBy(m => m.Dir).ToList();
+            _allMissions = [.. _missions.OrderBy(m => m.Playable ? 0 : 1).ThenBy(m => m.Dir)];
         }
         // « Autres missions » sans celles de Fire Department 1 (elles ont leur logo dans le choix du jeu de « Campagne »)
-        _missions = _allMissions.Where(m => IsFd1Mission(m.Dir) == _fd1Menu).ToList();
+        _missions = [.. _allMissions.Where(m => IsFd1Mission(m.Dir) == _fd1Menu)];
         _menuIndex = Math.Clamp(_menuIndex, 0, Math.Max(0, _missions.Count - 1));
     }
 
@@ -186,9 +188,9 @@ public sealed partial class OpenFDGame
         _ui.Begin();
         DrawMenuBack();
         (float lx, float ly, float lw, float lh) = MenuLayout();
-        SN.Vector4 accent = new SN.Vector4(1f, 0.48f, 0.18f, 1);
-        SN.Vector4 txt = new SN.Vector4(0.93f, 0.92f, 0.9f, 1);
-        SN.Vector4 muted = new SN.Vector4(0.6f, 0.6f, 0.6f, 1);
+        SN.Vector4 accent = new(1f, 0.48f, 0.18f, 1);
+        SN.Vector4 txt = new(0.93f, 0.92f, 0.9f, 1);
+        SN.Vector4 muted = new(0.6f, 0.6f, 0.6f, 1);
         string title = _fd1Menu ? "Fire Department" : O("OtherMissions");
         float ts = _scale * 1.6f;
         _ui.Rect(0, ly - lh * 3.5f, _fbW, _font.LineHeight * ts + 16 * _scale, new SN.Vector4(0, 0, 0, 0.55f));
@@ -354,8 +356,8 @@ public sealed partial class OpenFDGame
         // rouge dans un cadre bleu à la place de la case, au lieu du nombre entre parenthèses
         bool anyBar = h.Objectives.Any(o => o.Progress && o.Status == 1);
         float barW = box * 2.4f, gap = (anyBar ? barW : box) + 8 * _scale;
-        List<(string s, SN.Vector4 c, int status, bool first, float? frac)> rows = new List<(string s, SN.Vector4 c, int status, bool first, float? frac)>();
-        List<MissionHost.Objective> owners = new List<MissionHost.Objective>();   // objectif de chaque ligne (clic : la caméra y va)
+        List<(string s, SN.Vector4 c, int status, bool first, float? frac)> rows = [];
+        List<MissionHost.Objective> owners = [];   // objectif de chaque ligne (clic : la caméra y va)
         foreach (MissionHost.Objective o in h.Objectives)
         {
             SN.Vector4 col = o.Status == 2 ? new SN.Vector4(0.45f, 0.95f, 0.45f, 1) : o.Status == 3 ? new SN.Vector4(1f, 0.4f, 0.35f, 1) : new SN.Vector4(0.98f, 0.92f, 0.45f, 1);
@@ -399,7 +401,7 @@ public sealed partial class OpenFDGame
     }
 
     // lignes du panneau des objectifs, à l'écran (dernière image dessinée)
-    private readonly List<(float x, float y, float w, float h, MissionHost.Objective o)> _objectiveRows = new();
+    private readonly List<(float x, float y, float w, float h, MissionHost.Objective o)> _objectiveRows = [];
 
     /// <summary>
     /// Clic sur un objectif : la caméra va sur son repère (LEV_SetObjectivePos, celui de la mini-carte). Sans repère, rien.
@@ -457,13 +459,13 @@ public sealed partial class OpenFDGame
         float mh = _ui.LineHeight * 1.7f, mw = mh * MedalW / MedalH, gap = 4 * _scale;
         float row = MathF.Max(lh, mh + 4 * _scale);
         float barW = 4 * _scale, barGap = 8 * _scale;
-        List<string> debrief = !string.IsNullOrEmpty(h.DebriefText) ? Wrap(_loc.Get(h.DebriefText!), w, _scale) : new List<string>();
+        List<string> debrief = !string.IsNullOrEmpty(h.DebriefText) ? Wrap(_loc.Get(h.DebriefText!), w, _scale) : [];
         float content = debrief.Count * lh + (h.Scoring.Count > 0 ? lh / 2 + h.Scoring.Count * row : 0);
         if (content > viewH)
         {
             // place pour la barre : le texte et les médailles se resserrent un peu à gauche
             w -= barW + barGap;
-            debrief = !string.IsNullOrEmpty(h.DebriefText) ? Wrap(_loc.Get(h.DebriefText!), w, _scale) : new List<string>();
+            debrief = !string.IsNullOrEmpty(h.DebriefText) ? Wrap(_loc.Get(h.DebriefText!), w, _scale) : [];
             content = debrief.Count * lh + (h.Scoring.Count > 0 ? lh / 2 + h.Scoring.Count * row : 0);
         }
         float maxScroll = MathF.Max(0, content - viewH);
@@ -504,7 +506,7 @@ public sealed partial class OpenFDGame
                     bool on = m < won && lit < reveal;
                     if (m < won)
                         lit++;
-                    Rectangle src = new Rectangle((on ? 0 : 1) * MedalW, 0, MedalW, MedalH);
+                    Rectangle src = new((on ? 0 : 1) * MedalW, 0, MedalW, MedalH);
                     _ui.Image(medal, mx, y + (row - mh) / 2, mw, mh, src, SN.Vector4.One);
                 }
             y += row;

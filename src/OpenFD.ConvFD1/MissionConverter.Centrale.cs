@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Text;
+
 using OpenFD.Formats;
 
 namespace OpenFD.ConvFD1;
@@ -33,7 +34,7 @@ public sealed partial class MissionConverter
 
     /// <summary>Échelles métalliques FD1 : bout en haut (plancher à 15 m), bout en bas (sol), cm.</summary>
     private static readonly (Vector3 top, Vector3 bottom)[] CentraleLadders =
-    {
+    [
         (new(11815, 13131, 1500), new(11815, 13531, 0)), (new(16872, 13812, 1500), new(16472, 13812, 0)),
         (new(15133, 5317, 1500), new(15533, 5317, 0)), (new(21563, 3130, 1500), new(21563, 3530, 0)),
         (new(15133, 12567, 1500), new(15533, 12567, 0)), (new(2133, 12818, 1500), new(2533, 12818, 0)),
@@ -41,39 +42,39 @@ public sealed partial class MissionConverter
         (new(17127, 14444, 1500), new(17527, 14444, 0)), (new(2566, 5140, 1500), new(2566, 5540, 0)),
         (new(4562, 10883, 1500), new(4562, 11283, 0)), (new(9309, 5134, 1500), new(9309, 5534, 0)),
         (new(9313, 7246, 1500), new(9313, 6846, 0)),
-    };
+    ];
 
-    private static readonly Vector2 CenBack = new Vector2(5370, 13230);
-    private static readonly Vector2 CenTurbine1At = new Vector2(5008, 8636);
-    private static readonly Vector2 CenTurbine2At = new Vector2(7055, 9082);
-    private static readonly Vector2 CenTurbine3At = new Vector2(9055, 9081);
+    private static readonly Vector2 CenBack = new(5370, 13230);
+    private static readonly Vector2 CenTurbine1At = new(5008, 8636);
+    private static readonly Vector2 CenTurbine2At = new(7055, 9082);
+    private static readonly Vector2 CenTurbine3At = new(9055, 9081);
 
     /// <summary>Flaques d'huile des fuites des turbines 2 et 3 (FD1 : T2F1 à 11, T3F1 à 8) : leurs feux prennent quand la turbine casse.</summary>
     private static readonly Vector2[] CenLeak2At =
-    {
+    [
         new(6245, 7538), new(6366, 7908), new(6681, 7520), new(7202, 10455), new(6619, 10296), new(6486, 10778), new(7025, 10652),
         new(6239, 11390), new(6540, 11890), new(7176, 11548), new(6714, 11440),
-    };
+    ];
     private static readonly Vector2[] CenLeak3At =
-    {
+    [
         new(9151, 10668), new(8658, 10705), new(8827, 10339), new(9094, 11367), new(8651, 11347), new(8852, 11722), new(8390, 11735), new(8850, 12100),
-    };
+    ];
 
     /// <summary>Coupe-circuits des quatre sections de la tranche électrique (FD1 : ce0 à ce3).</summary>
-    private static readonly Vector2[] CenBreakers = { new(12569, 11031), new(12576, 7003), new(13531, 11048), new(13532, 6988) };
+    private static readonly Vector2[] CenBreakers = [new(12569, 11031), new(12576, 7003), new(13531, 11048), new(13532, 6988)];
 
     /// <summary>Pompes primaires (sol) et générateurs de vapeur (15 m) du réacteur, 1 à 8.</summary>
     private static readonly Vector2[] CenPumps =
-    {
+    [
         new(17308, 13301), new(18495, 13291), new(19464, 13293), new(20666, 13294), new(17300, 4649), new(18506, 4657), new(19470, 4657), new(20672, 4647),
-    };
+    ];
     private static readonly Vector2[] CenGenerators =
-    {
+    [
         new(17371, 9475), new(18596, 10641), new(19527, 10634), new(20700, 9401), new(17373, 8505), new(18575, 7303), new(19528, 7277), new(20711, 8458),
-    };
+    ];
 
     /// <summary>Points des plans de la cinématique de l'acte 2 : la salle des turbines prend feu autour d'eux.</summary>
-    private static readonly Vector2[] CenHallFires = { new(2738, 11572), new(2320, 9021), new(3910, 8033), new(7622, 8735) };
+    private static readonly Vector2[] CenHallFires = [new(2738, 11572), new(2320, 9021), new(3910, 8033), new(7622, 8735)];
 
     /// <summary>Délais (s) : la machine de la salle de sécurité saute, les actes s'enchaînent, la pompe 1 saute, le renfort.</summary>
     private const int CenStartBlast = 8, CenActPause = 3, CenPumpBlast = 26, CenReinforcement = 38;
@@ -82,7 +83,7 @@ public sealed partial class MissionConverter
     private const float CenDecay = 0.34f;
 
     /// <summary>Victimes de la centrale.</summary>
-    private static readonly string[] CenVictims = { "Garde1", "Scientifique" };
+    private static readonly string[] CenVictims = ["Garde1", "Scientifique"];
 
     /// <summary>Groupes qui attendent le script (FD1 : Init_HPScenars).</summary>
     private static bool CenWaiting(int g) => g is CenBackdraft or CenHall or CenTurbine1 or CenLeak2 or CenLeak3 or CenElectric or CenReactor
@@ -101,7 +102,7 @@ public sealed partial class MissionConverter
     {
         if (!IsCentrale)
             return -1;
-        Vector2 p = new Vector2(at.X, at.Y);
+        Vector2 p = new(at.X, at.Y);
         bool up = at.Z > 800;
         if (!up)
         {
@@ -164,7 +165,7 @@ public sealed partial class MissionConverter
     /// <summary>Ce foyer prend-il quand le script allume son groupe (A_n) ?</summary>
     private static bool CentraleIgnites(int g, Vector3 at, string type)
     {
-        Vector2 p = new Vector2(at.X, at.Y);
+        Vector2 p = new(at.X, at.Y);
         if (g is CenBackdraft or CenLeak2 or CenLeak3 || (g >= CenPump1 && g < CenPump1 + 8) || (g >= CenGenerator1 && g < CenGenerator1 + 8)
             || (g >= CenSection1 && g < CenSection1 + 4))
             return true;
@@ -217,7 +218,7 @@ public sealed partial class MissionConverter
     private (string functions, string start, string main) CentraleScript(Fd1Level fd1)
     {
         string T(string key) => _hasTexts ? TextKey(key) : key;
-        StringBuilder f = new StringBuilder();
+        StringBuilder f = new();
         void L(string line) => f.Append(line).Append("\r\n");
         void Msg(string indent, string key) => L($"{indent}PNL_AddMessage(\"\", \"{T(key)}\", 0.0, 0.0);");
         void Cin(string indent, string name)
@@ -250,8 +251,8 @@ public sealed partial class MissionConverter
         string G(int g) => $"SCR_GetVarS32(\"G_{g}\")";
         string A(int g) => $"SCR_GetVarS32(\"A_{g}\")";
         // groupes : tous les foyers (G_n), ceux qui prennent quand le script allume le groupe (A_n)
-        Dictionary<int, List<string>> all = new Dictionary<int, List<string>>();
-        Dictionary<int, List<string>> ignite = new Dictionary<int, List<string>>();
+        Dictionary<int, List<string>> all = [];
+        Dictionary<int, List<string>> ignite = [];
         for (int i = 0; i < fd1.Fires.Count; i++)
         {
             Vector3 at = fd1.Fires[i].at * WorldToCm;
@@ -261,12 +262,12 @@ public sealed partial class MissionConverter
             if (g < 0)
                 continue;
             if (!all.TryGetValue(g, out List<string>? list))
-                all[g] = list = new List<string>();
+                all[g] = list = [];
             list.Add(h);
             if (!CentraleIgnites(g, at, type))
                 continue;
             if (!ignite.TryGetValue(g, out List<string>? il))
-                ignite[g] = il = new List<string>();
+                ignite[g] = il = [];
             il.Add(h);
         }
         Report.Add($"script : groupes de foyers {string.Join(", ", all.OrderBy(g => g.Key).Select(g => $"{g.Key} ({g.Value.Count}, {(ignite.TryGetValue(g.Key, out List<string>? il) ? il.Count : 0)} allumés par le script)"))}");

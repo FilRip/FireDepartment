@@ -1,5 +1,7 @@
 using Microsoft.Xna.Framework.Input;
+
 using OpenFD.Game;
+
 using static OpenFD.MG.InputBinding;
 
 namespace OpenFD.MG;
@@ -61,7 +63,7 @@ public sealed partial class OpenFDGame
     private readonly bool[] _modAlone = new bool[3];
     private readonly bool[] _modHit = new bool[3];
 
-    private static readonly Mods[] ModOrder = { Mods.Ctrl, Mods.Shift, Mods.Alt };
+    private static readonly Mods[] ModOrder = [Mods.Ctrl, Mods.Shift, Mods.Alt];
 
     /// <summary>Début de chaque image en partie : quels Ctrl, Maj ou Alt viennent d'être relâchés seuls.</summary>
     private void ModifierFrame(KeyboardState k)
@@ -98,7 +100,7 @@ public sealed partial class OpenFDGame
 
     // ---- souris ----
 
-    private readonly double[] _mouseLastPress = Enumerable.Repeat(-10.0, 8).ToArray();
+    private readonly double[] _mouseLastPress = [.. Enumerable.Repeat(-10.0, 8)];
 
     private static bool MouseDown(MouseState m, MouseButton b) => b switch
     {
@@ -120,7 +122,7 @@ public sealed partial class OpenFDGame
     /// </summary>
     private List<GameCommand> MouseHits(MouseState m, bool fps = false)
     {
-        List<GameCommand> hits = new List<GameCommand>();
+        List<GameCommand> hits = [];
         MouseButton sel = fps ? MouseButton.None : MouseOf(GameCommand.Select), act = fps ? MouseButton.None : MouseOf(GameCommand.Action);
         for (MouseButton b = MouseButton.Left; b <= MouseButton.X2; b++)
         {
@@ -377,7 +379,7 @@ public sealed partial class OpenFDGame
     /// </summary>
     private void PutDownAt(float x, float y, bool orChosen)
     {
-        List<Unit> who = UnitAt(x, y) is { IsVehicle: false } u ? new List<Unit> { u } : orChosen ? _sel.Where(s => !s.IsVehicle).ToList() : new List<Unit>();
+        List<Unit> who = UnitAt(x, y) is { IsVehicle: false } u ? [u] : orChosen ? _sel.Where(s => !s.IsVehicle).ToList() : [];
         foreach (Unit w in who.Where(w => !w.Unconscious))
         {
             if (w.IsCarrying)
@@ -397,7 +399,7 @@ public sealed partial class OpenFDGame
     /// </summary>
     private List<GameCommand> KeyHits(KeyboardState k)
     {
-        List<GameCommand> hits = new List<GameCommand>();
+        List<GameCommand> hits = [];
         bool fps = _fps != null;
         foreach (GameCommand c in KeyBindings.All)
         {

@@ -1,7 +1,7 @@
 using System.Numerics;
 using System.Text;
+
 using OpenFD.Formats;
-using OpenFD.MG;
 
 namespace OpenFD.ConvFD1;
 
@@ -199,7 +199,7 @@ public sealed partial class MissionConverter
     };
 
     /// <summary>Maillages des planchers en hauteur (dans le repère du monde) et hauteur de chacun.</summary>
-    private readonly List<(List<Fd3Mesh> meshes, Matrix4x4 w, float z, bool sagging)> _upperFloors = new List<(List<Fd3Mesh>, Matrix4x4, float, bool)>();
+    private readonly List<(List<Fd3Mesh> meshes, Matrix4x4 w, float z, bool sagging)> _upperFloors = [];
 
     /// <summary>
     /// Planchers affaissés, par mission (modèle FD1) : leurs bords penchent vers un trou ; on y marche quand même (pente
@@ -212,25 +212,25 @@ public sealed partial class MissionConverter
     };
 
     /// <summary>Portes du script trouvées dans le niveau FD1 (objet, maillages, nom).</summary>
-    private readonly List<(Fd1Object o, List<Fd3Mesh> meshes, string name)> _scriptDoors = new List<(Fd1Object, List<Fd3Mesh>, string)>();
+    private readonly List<(Fd1Object o, List<Fd3Mesh> meshes, string name)> _scriptDoors = [];
 
     /// <summary>Boutons du script trouvés dans le niveau FD1 (objet, maillages, porte, message).</summary>
-    private readonly List<(Fd1Object o, List<Fd3Mesh> meshes, string door, string message)> _scriptButtons = new List<(Fd1Object, List<Fd3Mesh>, string, string)>();
+    private readonly List<(Fd1Object o, List<Fd3Mesh> meshes, string door, string message)> _scriptButtons = [];
 
     /// <summary>Murs (AddWalls) et meubles (AddObstacle) des étages, par hauteur de plancher : carrés de 25 cm.</summary>
-    private readonly Dictionary<float, HashSet<(int x, int y)>> _upperWallQuarters = new Dictionary<float, HashSet<(int, int)>>();
-    private readonly Dictionary<float, HashSet<(int x, int y)>> _upperBlockedQuarters = new Dictionary<float, HashSet<(int, int)>>();
+    private readonly Dictionary<float, HashSet<(int x, int y)>> _upperWallQuarters = [];
+    private readonly Dictionary<float, HashSet<(int x, int y)>> _upperBlockedQuarters = [];
 
     private static HashSet<(int x, int y)> UpperQuarters(Dictionary<float, HashSet<(int x, int y)>> sets, float floor)
     {
         if (!sets.TryGetValue(floor, out HashSet<(int x, int y)>? set))
-            sets[floor] = set = new HashSet<(int, int)>();
+            sets[floor] = set = [];
         return set;
     }
 
     /// <summary>Hauteurs des planchers d'étage de cette mission.</summary>
     private IEnumerable<float> UpperFloorHeights() =>
-        UpperFloors.TryGetValue(Mission, out (string model, float z)[]? floors) ? floors.Select(f => f.z).Distinct() : Enumerable.Empty<float>();
+        UpperFloors.TryGetValue(Mission, out (string model, float z)[]? floors) ? floors.Select(f => f.z).Distinct() : [];
 
     /// <summary>Plancher en hauteur de ce modèle FD1 dans cette mission (null : aucun).</summary>
     private float? UpperFloorOf(string model)
@@ -271,7 +271,7 @@ public sealed partial class MissionConverter
     /// plancher : seul le scout les franchit). Rend le nombre de cases.
     /// </summary>
     /// <summary>Missions où une case au sol prise entre deux cases de plancher d'étage (face à face) devient du plancher.</summary>
-    private static readonly HashSet<string> LowFloorJoints = new(StringComparer.OrdinalIgnoreCase) { "ecole" };
+    private static readonly HashSet<string> LowFloorJoints = [with(StringComparer.OrdinalIgnoreCase), "ecole"];
 
     /// <summary>
     /// Missions où le seuil d'une porte d'étage est une ligne de deux cases au sol (le mur épais), entre deux planchers
@@ -279,12 +279,12 @@ public sealed partial class MissionConverter
     /// d'une porte posée à la hauteur d'un plancher deviennent du plancher ; les murs de l'étage (montants, linteau) ne les
     /// referment pas.
     /// </summary>
-    private static readonly HashSet<string> WideDoorJoints = new(StringComparer.OrdinalIgnoreCase) { "Centrale_Nucleaire" };
+    private static readonly HashSet<string> WideDoorJoints = [with(StringComparer.OrdinalIgnoreCase), "Centrale_Nucleaire"];
 
     /// <summary>Portes FD1 (modèle de porte, porte blindée) posées à la hauteur d'un plancher d'étage : position en cm.</summary>
     private List<Vector3> UpperDoorPositions()
     {
-        List<Vector3> doors = new List<Vector3>();
+        List<Vector3> doors = [];
         if (_fd1 == null)
             return doors;
         foreach (Fd1Object o in _fd1.Objects)
@@ -319,7 +319,7 @@ public sealed partial class MissionConverter
                     for (int cy = y0; cy <= y1; cy++)
                         for (int cx = x0; cx <= x1; cx++)
                         {
-                            Vector2 p = new Vector2((cx + 0.5f) * Grid.CellSize, (cy + 0.5f) * Grid.CellSize);
+                            Vector2 p = new((cx + 0.5f) * Grid.CellSize, (cy + 0.5f) * Grid.CellSize);
                             if (!g.Inside(cx, cy) || !InTriangle(p, a, b, c))
                                 continue;
                             int k = g.Index(cx, cy);
@@ -331,9 +331,9 @@ public sealed partial class MissionConverter
                 }
         // une case fermée entre deux cases de plancher à la même hauteur (en face l'une de l'autre) : le plancher continue
         // (Entrepot : la jointure entre la passerelle et le dessus du bloc noir)
-        List<int> joints = new List<int>();
+        List<int> joints = [];
         // cases au sol devenues du plancher (LowFloorJoints) : leur hauteur d'avant
-        Dictionary<int, float> lowJoints = new Dictionary<int, float>();
+        Dictionary<int, float> lowJoints = [];
         for (int cy = 1; cy + 1 < g.Height; cy++)
             for (int cx = 1; cx + 1 < g.Width; cx++)
             {
@@ -358,7 +358,7 @@ public sealed partial class MissionConverter
             }
         // seuil de deux cases (WideDoorJoints) : près d'une porte d'étage, une case au sol entre deux planchers à la même
         // hauteur, à une ou deux cases de chaque côté
-        Dictionary<int, float> doorJoints = new Dictionary<int, float>();
+        Dictionary<int, float> doorJoints = [];
         if (WideDoorJoints.Contains(Mission))
             foreach (Vector3 door in UpperDoorPositions())
             {
@@ -425,8 +425,8 @@ public sealed partial class MissionConverter
             {
                 // les cases que le moteur prend pour le mur du passage (dans la ligne du mur à 70 cm près, sur 2,2 m de part
                 // et d'autre du repère) : ouvertes, à la hauteur du plancher le plus proche
-                Vector2 axis = new Vector2(MathF.Cos(yaw), MathF.Sin(yaw));
-                Vector2 perp = new Vector2(-axis.Y, axis.X);
+                Vector2 axis = new(MathF.Cos(yaw), MathF.Sin(yaw));
+                Vector2 perp = new(-axis.Y, axis.X);
                 float floor = _upperFloors.Select(f => f.z).OrderBy(z => MathF.Abs(z - top.Z)).DefaultIfEmpty(top.Z).First();
                 for (int cy = 0; cy < g.Height; cy++)
                     for (int cx = 0; cx < g.Width; cx++)
@@ -561,20 +561,20 @@ public sealed partial class MissionConverter
         w.M41 *= WorldToCm;
         w.M42 *= WorldToCm;
         w.M43 *= WorldToCm;
-        List<Vector3> local = meshes.SelectMany(m => Enumerable.Range(0, m.VertexCount).Select(i => Vertex(m, i))).ToList();
+        List<Vector3> local = [.. meshes.SelectMany(m => Enumerable.Range(0, m.VertexCount).Select(i => Vertex(m, i)))];
         if (local.Count == 0)
             return (o, meshes);
-        Vector3 center = new Vector3((local.Min(p => p.X) + local.Max(p => p.X)) / 2, (local.Min(p => p.Y) + local.Max(p => p.Y)) / 2, 0);
+        Vector3 center = new((local.Min(p => p.X) + local.Max(p => p.X)) / 2, (local.Min(p => p.Y) + local.Max(p => p.Y)) / 2, 0);
         Vector3 world = Vector3.Transform(center, w);
         if (world.X < 0 || world.Y < 0 || world.X > MaxMapCm || world.Y > MaxMapCm)
             return null;
         if (center.Length() < 300)
             return (o, meshes);
-        List<Fd3Mesh> moved = meshes.Select(m => Shifted(m, -center)).ToList();
+        List<Fd3Mesh> moved = [.. meshes.Select(m => Shifted(m, -center))];
         Matrix4x4 nw = o.World;
         nw.M41 = world.X / WorldToCm;
         nw.M42 = world.Y / WorldToCm;
-        Fd1Object c = new Fd1Object { Model = o.Model + "_C", Class = o.Class, Name = o.Name, Race = o.Race, World = nw, Offset = o.Offset };
+        Fd1Object c = new() { Model = o.Model + "_C", Class = o.Class, Name = o.Name, Race = o.Race, World = nw, Offset = o.Offset };
         return (c, moved);
     }
 
@@ -584,7 +584,7 @@ public sealed partial class MissionConverter
     /// <summary>Copie d'un maillage déplacé.</summary>
     private static Fd3Mesh Shifted(Fd3Mesh m, Vector3 by)
     {
-        Fd3Mesh r = new Fd3Mesh { Name = m.Name, Uv = m.Uv, Indices = m.Indices, Groups = m.Groups, Normals = m.Normals };
+        Fd3Mesh r = new() { Name = m.Name, Uv = m.Uv, Indices = m.Indices, Groups = m.Groups, Normals = m.Normals };
         for (int i = 0; i + 2 < m.Positions.Count; i += 3)
         {
             r.Positions.Add(m.Positions[i] + by.X);
@@ -661,7 +661,7 @@ public sealed partial class MissionConverter
     /// <summary>Script des boutons : chacun ouvre sa porte (ou montre son échelle) une fois, puis ne sert plus.</summary>
     private string ButtonScript()
     {
-        StringBuilder s = new StringBuilder();
+        StringBuilder s = new();
         foreach ((Fd1Object o, List<Fd3Mesh> _, string door, string message) in _scriptButtons)
         {
             s.Append($"// {o.Name} : {(door.StartsWith('@') ? "appelle" : IsScriptStair(door) ? "rend utilisable l'échelle" : "ouvre")} {door.TrimStart('@')}\r\n");

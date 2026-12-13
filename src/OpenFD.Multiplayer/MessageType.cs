@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace OpenFD.Multiplayer;
 
 /// <summary>Types des messages échangés.</summary>

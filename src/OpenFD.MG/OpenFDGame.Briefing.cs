@@ -1,7 +1,9 @@
-using OpenFD.Formats;
-using OpenFD.Game;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
+
+using OpenFD.Formats;
+using OpenFD.Game;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
@@ -14,7 +16,7 @@ namespace OpenFD.MG;
 public sealed partial class OpenFDGame
 {
     private VideoScreen? _briefing;
-    private readonly List<(double from, double to, string key)> _briefSubs = new();
+    private readonly List<(double from, double to, string key)> _briefSubs = [];
     private int _briefNext;
     private (string dir, string difficulty)? _briefGo;
     private bool _briefFrozen;   // essais (captures) : la vidéo reste sur l'image choisie
@@ -23,7 +25,7 @@ public sealed partial class OpenFDGame
     // les lignes jaunes ont déjà été écrites pendant une vidéo précédente : elles restent affichées en entier
     private bool _briefAllTyped;
     // cadres d'informations à droite de la vidéo : titre (blanc) et lignes (jaune)
-    private readonly List<(string title, List<string> lines)> _briefInfo = new();
+    private readonly List<(string title, List<string> lines)> _briefInfo = [];
     // les lignes jaunes s'écrivent lettre par lettre, cadre après cadre, avec le son UI_BRIEFING_TEXT_DISPLAY ; tout est
     // écrit au bout de BriefTypeMax secondes au plus
     private const float BriefTypeRate = 50;   // lettres par seconde au moins
@@ -53,20 +55,20 @@ public sealed partial class OpenFDGame
         {
             return;
         }
-        List<string> Keys(string prefix) => Enumerable.Range(1, 12).Select(i => mis.Get("BRIEFING", prefix + i)?.Trim('"', ' '))
-            .Where(k => !string.IsNullOrEmpty(k)).Select(k => _loc!.Get(k!)).ToList();
+        List<string> Keys(string prefix) => [.. Enumerable.Range(1, 12).Select(i => mis.Get("BRIEFING", prefix + i)?.Trim('"', ' '))
+            .Where(k => !string.IsNullOrEmpty(k)).Select(k => _loc!.Get(k!))];
         _briefInfo.Add((_loc.Get("&PrimaryObjectives"), Keys("Objective")));
         _briefInfo.Add((_loc.Get("&LocationData"), Keys("LocationData")));
         _briefInfo.Add((_loc.Get("&FireTypeProbability"), Keys("FireType")));
         _briefInfo.Add((_loc.Get("&SpecificHazards"), Keys("SpecificHazard")));
         // caserne initiale : nombre d'unités de chaque sorte (nom public de la classe, au pluriel s'il y en a plusieurs)
-        List<string> initial = new List<string>();
+        List<string> initial = [];
         string? dispatch = mis.Get("FIRESTATION", "InitialDispatch")?.Trim('"', ' ');
         if (!string.IsNullOrEmpty(dispatch) && StationFile(dispatch!) is { } st)
         {
-            List<string> units = Enumerable.Range(1, 20).Select(i => st.Get("FIRESTATION", $"UNIT{i:00}")?.Trim('"', ' '))
-                .Where(u => !string.IsNullOrEmpty(u)).Select(u => u!).ToList();
-            List<(string name, int count)> groups = new List<(string name, int count)>();
+            List<string> units = [.. Enumerable.Range(1, 20).Select(i => st.Get("FIRESTATION", $"UNIT{i:00}")?.Trim('"', ' '))
+                .Where(u => !string.IsNullOrEmpty(u)).Select(u => u!)];
+            List<(string name, int count)> groups = [];
             foreach (string u in units)
             {
                 string? key = UnitPublicName(u);
@@ -87,7 +89,7 @@ public sealed partial class OpenFDGame
         }
         _briefInfo.Add((_loc.Get("&InitialDispatch"), initial));
         // renforts : nom de chaque caserne (Caserne Pompe…)
-        List<string> reinf = new List<string>();
+        List<string> reinf = [];
         for (int i = 1; i <= 9; i++)
         {
             string? r = mis.Get("FIRESTATION", $"Reinforcement{i}")?.Trim('"', ' ');
@@ -132,14 +134,14 @@ public sealed partial class OpenFDGame
         if (_briefInfo.Count == 0)
             return;
         float pad = 10 * _scale, margin = 16 * _scale, lh = _ui.LineHeight + 3 * _scale, border = MathF.Max(1, 2 * _scale);
-        SN.Vector4 green = new SN.Vector4(0.25f, 0.85f, 0.3f, 1), back = new SN.Vector4(0.16f, 0.16f, 0.17f, 0.95f);
-        SN.Vector4 white = SN.Vector4.One, yellow = new SN.Vector4(1f, 0.88f, 0.2f, 1);
+        SN.Vector4 green = new(0.25f, 0.85f, 0.3f, 1), back = new(0.16f, 0.16f, 0.17f, 0.95f);
+        SN.Vector4 white = SN.Vector4.One, yellow = new(1f, 0.88f, 0.2f, 1);
         float inner = w - 2 * pad;
-        List<(List<string> title, List<string> lines, float h)> boxes = new List<(List<string> title, List<string> lines, float h)>();
+        List<(List<string> title, List<string> lines, float h)> boxes = [];
         foreach ((string title, List<string> lines) in _briefInfo)
         {
             List<string> t = Wrap(title, inner, _scale);
-            List<string> l = lines.SelectMany(x => Wrap(x, inner - 8 * _scale, _scale)).ToList();
+            List<string> l = [.. lines.SelectMany(x => Wrap(x, inner - 8 * _scale, _scale))];
             float h = 2 * pad + t.Count * lh + MathF.Max(1, l.Count) * lh + 4 * _scale;
             boxes.Add((t, l, h));
         }
@@ -223,7 +225,7 @@ public sealed partial class OpenFDGame
     /// </summary>
     private List<string> BriefingSequence(string dir)
     {
-        List<string> list = new List<string>();
+        List<string> list = [];
         for (int i = 1; i < 100; i++)
         {
             string? p = VideoPath(dir + i + ".mpg");
@@ -245,7 +247,7 @@ public sealed partial class OpenFDGame
         if (File.Exists(subtitles))
             foreach (string line in File.ReadAllLines(subtitles))
             {
-                string[] f = line.Split(new[] { '\t', ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                string[] f = line.Split(['\t', ' '], StringSplitOptions.RemoveEmptyEntries);
                 if (f.Length >= 3 && double.TryParse(f[0], out double a) && double.TryParse(f[1], out double b))
                     _briefSubs.Add((a / 1000.0, b / 1000.0, f[2]));
             }

@@ -75,18 +75,18 @@ public readonly record struct InputBinding(InputBinding.Source Kind, int Code, I
         switch (Kind)
         {
             case Source.Key:
-            {
-                List<string> parts = new List<string>();
-                if ((Modifiers & Mods.Ctrl) != 0)
-                    parts.Add("Ctrl");
-                if ((Modifiers & Mods.Shift) != 0)
-                    parts.Add("Shift");
-                if ((Modifiers & Mods.Alt) != 0)
-                    parts.Add("Alt");
-                if (Code != 0)
-                    parts.Add(Key.ToString());
-                return string.Join("+", parts);
-            }
+                {
+                    List<string> parts = [];
+                    if ((Modifiers & Mods.Ctrl) != 0)
+                        parts.Add("Ctrl");
+                    if ((Modifiers & Mods.Shift) != 0)
+                        parts.Add("Shift");
+                    if ((Modifiers & Mods.Alt) != 0)
+                        parts.Add("Alt");
+                    if (Code != 0)
+                        parts.Add(Key.ToString());
+                    return string.Join("+", parts);
+                }
             case Source.Mouse:
                 return Button + (Double ? " x2" : "");
             case Source.Pad:
@@ -105,42 +105,42 @@ public readonly record struct InputBinding(InputBinding.Source Kind, int Code, I
         switch (column)
         {
             case Source.Key:
-            {
-                Mods mods = Mods.None;
-                Keys key = Keys.None;
-                foreach (string part in t.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                 {
-                    if (part.Equals("Ctrl", StringComparison.OrdinalIgnoreCase))
-                        mods |= Mods.Ctrl;
-                    else if (part.Equals("Shift", StringComparison.OrdinalIgnoreCase))
-                        mods |= Mods.Shift;
-                    else if (part.Equals("Alt", StringComparison.OrdinalIgnoreCase))
-                        mods |= Mods.Alt;
-                    else if (Enum.TryParse(part, true, out Keys k) && k != Keys.None)
-                        key = k;
-                    else
-                        return Empty;
+                    Mods mods = Mods.None;
+                    Keys key = Keys.None;
+                    foreach (string part in t.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                    {
+                        if (part.Equals("Ctrl", StringComparison.OrdinalIgnoreCase))
+                            mods |= Mods.Ctrl;
+                        else if (part.Equals("Shift", StringComparison.OrdinalIgnoreCase))
+                            mods |= Mods.Shift;
+                        else if (part.Equals("Alt", StringComparison.OrdinalIgnoreCase))
+                            mods |= Mods.Alt;
+                        else if (Enum.TryParse(part, true, out Keys k) && k != Keys.None)
+                            key = k;
+                        else
+                            return Empty;
+                    }
+                    if (key == Keys.None)
+                        return mods is Mods.Ctrl or Mods.Shift or Mods.Alt ? OfModifier(mods) : Empty;
+                    return OfKey(key, mods);
                 }
-                if (key == Keys.None)
-                    return mods is Mods.Ctrl or Mods.Shift or Mods.Alt ? OfModifier(mods) : Empty;
-                return OfKey(key, mods);
-            }
             case Source.Mouse:
-            {
-                bool twice = t.EndsWith(" x2", StringComparison.OrdinalIgnoreCase);
-                string name = twice ? t[..^3].Trim() : t;
-                if (!Enum.TryParse(name, true, out MouseButton b) || b == MouseButton.None)
-                    return Empty;
-                return OfMouse(b, twice && b is not (MouseButton.WheelUp or MouseButton.WheelDown));
-            }
+                {
+                    bool twice = t.EndsWith(" x2", StringComparison.OrdinalIgnoreCase);
+                    string name = twice ? t[..^3].Trim() : t;
+                    if (!Enum.TryParse(name, true, out MouseButton b) || b == MouseButton.None)
+                        return Empty;
+                    return OfMouse(b, twice && b is not (MouseButton.WheelUp or MouseButton.WheelDown));
+                }
             case Source.Pad:
-            {
-                bool held = t.EndsWith(" long", StringComparison.OrdinalIgnoreCase);
-                string name = held ? t[..^5].Trim() : t;
-                if (!Enum.TryParse(name, true, out PadInput p) || p == PadInput.None)
-                    return Empty;
-                return OfPad(p, held);
-            }
+                {
+                    bool held = t.EndsWith(" long", StringComparison.OrdinalIgnoreCase);
+                    string name = held ? t[..^5].Trim() : t;
+                    if (!Enum.TryParse(name, true, out PadInput p) || p == PadInput.None)
+                        return Empty;
+                    return OfPad(p, held);
+                }
             default:
                 return Empty;
         }

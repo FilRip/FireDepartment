@@ -1,7 +1,5 @@
-using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using SN = System.Numerics;
 
 namespace OpenFD.MG;
 
@@ -15,7 +13,7 @@ public sealed class MeshGpu : IDisposable
     public IndexBuffer Ib = null!;
     public bool Dual;
     public int VertexCount;
-    public List<(int start, int count, Texture2D? tex, Texture2D? lm, bool alpha)> Groups = new();
+    public List<(int start, int count, Texture2D? tex, Texture2D? lm, bool alpha)> Groups = [];
     private VertexPositionNormalTexture[]? _dyn;
 
     public static MeshGpu Create(GraphicsDevice gd, float[] pos, float[] nrm, float[] uv0, uint[] idx, bool dynamic = false)
@@ -24,7 +22,7 @@ public sealed class MeshGpu : IDisposable
         VertexPositionNormalTexture[] v = new VertexPositionNormalTexture[n];
         for (int i = 0; i < n; i++)
             v[i] = new VertexPositionNormalTexture(new Vector3(pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]), new Vector3(nrm[3 * i], nrm[3 * i + 1], nrm[3 * i + 2]), new Vector2(uv0[2 * i], uv0[2 * i + 1]));
-        MeshGpu m = new MeshGpu { VertexCount = n };
+        MeshGpu m = new() { VertexCount = n };
         m.Vb = dynamic ? new DynamicVertexBuffer(gd, typeof(VertexPositionNormalTexture), n, BufferUsage.WriteOnly) : new VertexBuffer(gd, typeof(VertexPositionNormalTexture), n, BufferUsage.WriteOnly);
         m.Vb.SetData(v);
         if (dynamic)
@@ -36,7 +34,7 @@ public sealed class MeshGpu : IDisposable
 
     public static MeshGpu CreateDual(GraphicsDevice gd, VertexDual[] v, int[] idx)
     {
-        MeshGpu m = new MeshGpu { VertexCount = v.Length, Dual = true };
+        MeshGpu m = new() { VertexCount = v.Length, Dual = true };
         m.Vb = new VertexBuffer(gd, VertexDual.Decl, v.Length, BufferUsage.WriteOnly);
         m.Vb.SetData(v);
         m.Ib = new IndexBuffer(gd, IndexElementSize.ThirtyTwoBits, idx.Length, BufferUsage.WriteOnly);
@@ -46,7 +44,7 @@ public sealed class MeshGpu : IDisposable
 
     public static MeshGpu CreateLit(GraphicsDevice gd, VertexPositionNormalTexture[] v, int[] idx)
     {
-        MeshGpu m = new MeshGpu { VertexCount = v.Length };
+        MeshGpu m = new() { VertexCount = v.Length };
         m.Vb = new VertexBuffer(gd, typeof(VertexPositionNormalTexture), v.Length, BufferUsage.WriteOnly);
         m.Vb.SetData(v);
         m.Ib = new IndexBuffer(gd, IndexElementSize.ThirtyTwoBits, idx.Length, BufferUsage.WriteOnly);

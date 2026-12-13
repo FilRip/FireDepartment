@@ -1,11 +1,12 @@
 using System.Numerics;
+
 using OpenFD.Formats;
 
 namespace OpenFD.Game;
 
 public sealed partial class UnitManager
 {
-    public List<GrapplePoint> Grapples { get; } = new();
+    public List<GrapplePoint> Grapples { get; } = [];
 
     private void LoadGrapples(Level level)
     {
@@ -15,14 +16,14 @@ public sealed partial class UnitManager
         foreach (LevelObject o in level.Objects.Where(o => o.HasTransform && o.ClassPath.EndsWith("koshka_symbol", StringComparison.OrdinalIgnoreCase)))
         {
             Matrix4x4 m = o.Matrix;
-            Vector2 axis = new Vector2(m.M11, m.M12);
-            Vector2 perp = new Vector2(m.M21, m.M22);
+            Vector2 axis = new(m.M11, m.M12);
+            Vector2 perp = new(m.M21, m.M22);
             if (axis.LengthSquared() < 1e-6f || perp.LengthSquared() < 1e-6f)
                 continue;
             axis = Vector2.Normalize(axis);
             perp = Vector2.Normalize(perp);
-            GrapplePoint gp = new GrapplePoint { Id = o.Id, Top = o.Position, Axis = axis, Perp = perp };
-            Vector2 p = new Vector2(o.Position.X, o.Position.Y);
+            GrapplePoint gp = new() { Id = o.Id, Top = o.Position, Axis = axis, Perp = perp };
+            Vector2 p = new(o.Position.X, o.Position.Y);
             // cases du mur sous le repère : dans la ligne du mur (à 0,7 m près), sur 2 m de part et d'autre du repère
             for (int cy = 0; cy < g.Height; cy++)
                 for (int cx = 0; cx < g.Width; cx++)
@@ -63,7 +64,7 @@ public sealed partial class UnitManager
         if (!u.CanGrapple || _s.Grid is not { } g || Grapples.Count == 0)
             return false;
         // le trajet vers le prochain point traverse-t-il le mur d'un passage ? (le chemin peut l'enjamber d'un seul trait)
-        Vector2 from = new Vector2(u.Position.X, u.Position.Y);
+        Vector2 from = new(u.Position.X, u.Position.Y);
         int hit = -1;
         float len = Vector2.Distance(from, next);
         for (float s = 0; s <= len && hit < 0; s += 40)
@@ -78,8 +79,8 @@ public sealed partial class UnitManager
         GrapplePoint? gp = Grapples.FirstOrDefault(x => x.Cells.Contains(hit));
         if (gp == null)
             return false;
-        Vector2 me = new Vector2(u.Position.X, u.Position.Y);
-        Vector2 top = new Vector2(gp.Top.X, gp.Top.Y);
+        Vector2 me = new(u.Position.X, u.Position.Y);
+        Vector2 top = new(gp.Top.X, gp.Top.Y);
         float side = MathF.Sign(Vector2.Dot(me - top, gp.Perp));
         if (side == 0)
             side = 1;
@@ -171,7 +172,7 @@ public sealed partial class UnitManager
             u.Status = "pas de grappin";
             return false;
         }
-        Vector2 me = new Vector2(u.Position.X, u.Position.Y);
+        Vector2 me = new(u.Position.X, u.Position.Y);
         bool fromA = Vector2.DistanceSquared(me, gp.SideA) <= Vector2.DistanceSquared(me, gp.SideB);
         Vector2 near = fromA ? gp.SideA : gp.SideB;
         Vector2 far = fromA ? gp.SideB : gp.SideA;
@@ -205,15 +206,15 @@ public sealed partial class UnitManager
         }
         u.ClimbTimer += dt;
         float speed = MathF.Max(30, u.ClimbSpeed);
-        Vector2 wall = new Vector2(u.ClimbAnchor.X, u.ClimbAnchor.Y);
+        Vector2 wall = new(u.ClimbAnchor.X, u.ClimbAnchor.Y);
         Vector2 near = new Vector2(u.ClimbWall.X, u.ClimbWall.Y) - wall;
         near = near.LengthSquared() > 1 ? Vector2.Normalize(near) : Vector2.UnitX;   // vers le côté de départ
-        Vector2 cw = new Vector2(u.ClimbWall.X, u.ClimbWall.Y);
-        Vector3 standAt = new Vector3(cw - near * StandForward, u.ClimbWall.Z + StandRise);   // debout sur le mur
+        Vector2 cw = new(u.ClimbWall.X, u.ClimbWall.Y);
+        Vector3 standAt = new(cw - near * StandForward, u.ClimbWall.Z + StandRise);   // debout sur le mur
         // pendu de l'autre côté, au-dessus du point d'arrivée ; il passe le bord à reculons depuis 1,5 m avant
-        Vector2 hangXY = new Vector2(u.ClimbTo.X, u.ClimbTo.Y);
-        Vector3 turnAt = new Vector3(hangXY + near * OverBack, standAt.Z);                     // quelques pas plus loin, vers l'autre bord
-        Vector3 hangAt = new Vector3(hangXY, turnAt.Z - OverDrop);
+        Vector2 hangXY = new(u.ClimbTo.X, u.ClimbTo.Y);
+        Vector3 turnAt = new(hangXY + near * OverBack, standAt.Z);                     // quelques pas plus loin, vers l'autre bord
+        Vector3 hangAt = new(hangXY, turnAt.Z - OverDrop);
         float stepTime = MathF.Max(GrappleStepSeconds, Vector2.Distance(new(standAt.X, standAt.Y), new(turnAt.X, turnAt.Y)) / 150f);
         float up = MathF.Max(0.5f, (u.ClimbWall.Z - u.ClimbFrom.Z) / speed), down = MathF.Max(0.5f, (hangAt.Z - u.ClimbTo.Z) / speed);
         switch (u.Climb)
@@ -224,14 +225,14 @@ public sealed partial class UnitManager
                     Next(ClimbPhase.Climb, "grimpe");
                 break;
             case ClimbPhase.Climb:
-            {
-                float k = Math.Clamp(u.ClimbTimer / up, 0, 1);
-                Vector2 xy = Vector2.Lerp(new(u.ClimbFrom.X, u.ClimbFrom.Y), cw, MathF.Min(1, k * 4));
-                u.Position = new Vector3(xy, u.ClimbFrom.Z + (u.ClimbWall.Z - u.ClimbFrom.Z) * k);
-                if (k >= 1)
-                    Next(ClimbPhase.Stand, "se hisse sur le mur");
-                break;
-            }
+                {
+                    float k = Math.Clamp(u.ClimbTimer / up, 0, 1);
+                    Vector2 xy = Vector2.Lerp(new(u.ClimbFrom.X, u.ClimbFrom.Y), cw, MathF.Min(1, k * 4));
+                    u.Position = new Vector3(xy, u.ClimbFrom.Z + (u.ClimbWall.Z - u.ClimbFrom.Z) * k);
+                    if (k >= 1)
+                        Next(ClimbPhase.Stand, "se hisse sur le mur");
+                    break;
+                }
             case ClimbPhase.Stand:
                 u.Position = u.ClimbWall;
                 if (u.ClimbTimer >= GrappleStandSeconds)
@@ -241,19 +242,19 @@ public sealed partial class UnitManager
                 }
                 break;
             case ClimbPhase.Step when u.ClimbStay:
-            {
-                // il reste en haut : quelques pas jusqu'à la case où marcher, et c'est fini
-                float walk = MathF.Max(GrappleStepSeconds, Vector3.Distance(standAt, u.ClimbTo) / 150f);
-                u.Position = Vector3.Lerp(standAt, u.ClimbTo, Math.Clamp(u.ClimbTimer / walk, 0, 1));
-                if (u.ClimbTimer < walk)
+                {
+                    // il reste en haut : quelques pas jusqu'à la case où marcher, et c'est fini
+                    float walk = MathF.Max(GrappleStepSeconds, Vector3.Distance(standAt, u.ClimbTo) / 150f);
+                    u.Position = Vector3.Lerp(standAt, u.ClimbTo, Math.Clamp(u.ClimbTimer / walk, 0, 1));
+                    if (u.ClimbTimer < walk)
+                        break;
+                    u.Position = u.ClimbTo;
+                    u.Climb = ClimbPhase.None;
+                    u.ClimbGrapple = null;
+                    u.ClimbStay = false;
+                    u.Status = u.Path.Count > 0 ? "en route" : "attend les ordres";
                     break;
-                u.Position = u.ClimbTo;
-                u.Climb = ClimbPhase.None;
-                u.ClimbGrapple = null;
-                u.ClimbStay = false;
-                u.Status = u.Path.Count > 0 ? "en route" : "attend les ordres";
-                break;
-            }
+                }
             case ClimbPhase.Step:
                 u.Position = Vector3.Lerp(standAt, turnAt, Math.Clamp(u.ClimbTimer / stepTime, 0, 1));
                 if (u.ClimbTimer >= stepTime)
@@ -276,13 +277,13 @@ public sealed partial class UnitManager
                 }   // face au mur, de l'autre côté
                 break;
             case ClimbPhase.Descend:
-            {
-                float k = Math.Clamp(u.ClimbTimer / down, 0, 1);
-                u.Position = new Vector3(hangAt.X, hangAt.Y, hangAt.Z + (u.ClimbTo.Z - hangAt.Z) * k);
-                if (k >= 1)
-                    Next(ClimbPhase.Land, "touche le sol");
-                break;
-            }
+                {
+                    float k = Math.Clamp(u.ClimbTimer / down, 0, 1);
+                    u.Position = new Vector3(hangAt.X, hangAt.Y, hangAt.Z + (u.ClimbTo.Z - hangAt.Z) * k);
+                    if (k >= 1)
+                        Next(ClimbPhase.Land, "touche le sol");
+                    break;
+                }
             case ClimbPhase.Land:
                 u.Position = u.ClimbTo;
                 if (u.ClimbTimer < GrappleLandSeconds)

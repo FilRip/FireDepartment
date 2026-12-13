@@ -15,7 +15,7 @@ internal static class PngDecode
         int w = 0, h = 0, depth = 0, type = 0, interlace = 0;
         byte[]? palette = null;
         byte[]? trns = null;
-        using MemoryStream idat = new MemoryStream();
+        using MemoryStream idat = new();
         int p = 8;
         while (p + 8 <= d.Length)
         {
@@ -52,7 +52,7 @@ internal static class PngDecode
         int bpp = Math.Max(1, bitsPerPixel / 8);
         byte[] raw = new byte[(stride + 1) * h];
         idat.Position = 0;
-        using (ZLibStream z = new ZLibStream(idat, CompressionMode.Decompress))
+        using (ZLibStream z = new(idat, CompressionMode.Decompress))
         {
             int got = 0;
             while (got < raw.Length)
@@ -90,48 +90,48 @@ internal static class PngDecode
                 switch (type)
                 {
                     case 0:
-                    {
-                        int v = Sample(cur, x, depth);
-                        r = g = bl = Scale(v, depth);
-                        if (trns != null && trns.Length >= 2 && v == ((trns[0] << 8) | trns[1]))
-                            al = 0;
-                        break;
-                    }
+                        {
+                            int v = Sample(cur, x, depth);
+                            r = g = bl = Scale(v, depth);
+                            if (trns != null && trns.Length >= 2 && v == ((trns[0] << 8) | trns[1]))
+                                al = 0;
+                            break;
+                        }
                     case 3:
-                    {
-                        int idx = Sample(cur, x, depth);
-                        r = palette != null && idx * 3 + 2 < palette.Length ? palette[idx * 3] : (byte)0;
-                        g = palette != null && idx * 3 + 2 < palette.Length ? palette[idx * 3 + 1] : (byte)0;
-                        bl = palette != null && idx * 3 + 2 < palette.Length ? palette[idx * 3 + 2] : (byte)0;
-                        if (trns != null && idx < trns.Length)
-                            al = trns[idx];
-                        break;
-                    }
+                        {
+                            int idx = Sample(cur, x, depth);
+                            r = palette != null && idx * 3 + 2 < palette.Length ? palette[idx * 3] : (byte)0;
+                            g = palette != null && idx * 3 + 2 < palette.Length ? palette[idx * 3 + 1] : (byte)0;
+                            bl = palette != null && idx * 3 + 2 < palette.Length ? palette[idx * 3 + 2] : (byte)0;
+                            if (trns != null && idx < trns.Length)
+                                al = trns[idx];
+                            break;
+                        }
                     default:
-                    {
-                        int step = depth == 16 ? 2 : 1;
-                        int baseI = x * channels * step;
-                        byte C(int k) => cur[baseI + k * step];
-                        if (type == 2)
                         {
-                            r = C(0);
-                            g = C(1);
-                            bl = C(2);
+                            int step = depth == 16 ? 2 : 1;
+                            int baseI = x * channels * step;
+                            byte C(int k) => cur[baseI + k * step];
+                            if (type == 2)
+                            {
+                                r = C(0);
+                                g = C(1);
+                                bl = C(2);
+                            }
+                            else if (type == 4)
+                            {
+                                r = g = bl = C(0);
+                                al = C(1);
+                            }
+                            else
+                            {
+                                r = C(0);
+                                g = C(1);
+                                bl = C(2);
+                                al = C(3);
+                            }
+                            break;
                         }
-                        else if (type == 4)
-                        {
-                            r = g = bl = C(0);
-                            al = C(1);
-                        }
-                        else
-                        {
-                            r = C(0);
-                            g = C(1);
-                            bl = C(2);
-                            al = C(3);
-                        }
-                        break;
-                    }
                 }
                 rgba[o] = r;
                 rgba[o + 1] = g;

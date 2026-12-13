@@ -74,7 +74,7 @@ internal static class FileDialog
             return MacDialog(title, folder, "", ext, true);
         try
         {
-            ProcessStartInfo psi = new ProcessStartInfo("zenity")
+            ProcessStartInfo psi = new("zenity")
             {
                 RedirectStandardOutput = true,
                 UseShellExecute = false,
@@ -97,7 +97,7 @@ internal static class FileDialog
     private static string? SaveWindows(string title, string folder, string name, string ext, string kind, bool open = false)
     {
         string? result = null;
-        Thread t = new Thread(() =>
+        Thread t = new(() =>
         {
             IntPtr buf = Marshal.AllocHGlobal(MaxPath * 2);
             try
@@ -105,7 +105,7 @@ internal static class FileDialog
                 char[] init = new char[MaxPath];
                 name.CopyTo(0, init, 0, Math.Min(name.Length, MaxPath - 1));
                 Marshal.Copy(init, 0, buf, MaxPath);
-                OpenFileName ofn = new OpenFileName
+                OpenFileName ofn = new()
                 {
                     lStructSize = Marshal.SizeOf<OpenFileName>(),
                     lpstrFilter = $"{kind} (*.{ext})\0*.{ext}\0\0",
@@ -148,7 +148,7 @@ internal static class FileDialog
             : $"POSIX path of (choose file name with prompt {Q(title)} default name {Q(name)}{where})";
         try
         {
-            ProcessStartInfo psi = new ProcessStartInfo("osascript")
+            ProcessStartInfo psi = new("osascript")
             {
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
@@ -175,7 +175,7 @@ internal static class FileDialog
     {
         try
         {
-            ProcessStartInfo psi = new ProcessStartInfo("zenity")
+            ProcessStartInfo psi = new("zenity")
             {
                 RedirectStandardOutput = true,
                 UseShellExecute = false,

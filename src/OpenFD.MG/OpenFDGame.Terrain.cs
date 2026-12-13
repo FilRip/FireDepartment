@@ -1,5 +1,6 @@
 using OpenFD.Formats;
 using OpenFD.Game;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
@@ -56,7 +57,7 @@ public sealed partial class OpenFDGame
         return new SceneAssets.MeshAsset
         {
             Mesh = new Mesh { Name = "terrain", Positions = pos, Normals = nrm, Indices = idx, VertexCount = z.Length },
-            Groups = new() { new SceneAssets.Group(0, idx.Length, "", TerrainTex, false) },
+            Groups = [new SceneAssets.Group(0, idx.Length, "", TerrainTex, false)],
             Uv0 = uv,
         };
     }
@@ -68,7 +69,7 @@ public sealed partial class OpenFDGame
             return;
         const int S = 128;
         byte[] rgba = new byte[S * S * 4];
-        Random r = new Random(7);
+        Random r = new(7);
         float[] noise = new float[S * S];
         for (int i = 0; i < noise.Length; i++)
             noise[i] = (float)r.NextDouble();

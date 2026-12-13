@@ -1,4 +1,3 @@
-using System.Numerics;
 using OpenFD.Fire;
 using OpenFD.Formats;
 
@@ -17,9 +16,9 @@ public sealed class BackdraftRoom
 {
     public required string Name { get; init; }
     public required Rooms.Room Box { get; init; }
-    public readonly List<HotPoint> Sleepers = new();      // foyers à backdraft de la pièce
-    public readonly List<HotPoint> All = new();           // tous les foyers de la pièce
-    public readonly List<Opening> Openings = new();
+    public readonly List<HotPoint> Sleepers = [];      // foyers à backdraft de la pièce
+    public readonly List<HotPoint> All = [];           // tous les foyers de la pièce
+    public readonly List<Opening> Openings = [];
     public bool Closed => Openings.All(o => o.State == OpeningState.Closed);
     public bool Asleep => Sleepers.Any(h => h.Sleeping);
 }

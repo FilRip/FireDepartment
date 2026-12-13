@@ -30,6 +30,7 @@
          plus, moteur CoreCLR ; avant, moteur Mono : rien à régler) -->
     <PublishTrimmed>false</PublishTrimmed>
     <PublishReadyToRun>false</PublishReadyToRun>
+    <LangVersion>latest</LangVersion>
   </PropertyGroup>
   <!-- paquet AAB (Play Store, paquet_aab.cmd) : la démo dans un « asset pack » installé avec le jeu (le reste du paquet est
        limité à 200 Mo) ; lu comme les autres fichiers rangés dans l'application. APK : tout dans l'APK. -->

@@ -1,4 +1,5 @@
 using System.Numerics;
+
 using OpenFD.Formats;
 
 namespace OpenFD.Game;
@@ -11,7 +12,7 @@ namespace OpenFD.Game;
 // l'objet est visible, par le même chemin que les zones d'occupation (Occupations.cs).
 public sealed partial class UnitManager
 {
-    public List<FlameJet> FlameJets { get; } = new();
+    public List<FlameJet> FlameJets { get; } = [];
 
     private void LoadFlameJets(Level level, Grid g)
     {
@@ -25,10 +26,10 @@ public sealed partial class UnitManager
             dir.Z = 0;
             dir = dir.LengthSquared() > 1e-6f ? Vector3.Normalize(dir) : Vector3.UnitX;
             Vector3 start = o.Position + new Vector3(0, 0, height);
-            FlameJet jet = new FlameJet { Id = o.Id, Name = o.Name, Start = start, End = start + dir * length, Width = width };
-            Occupation oc = new Occupation { Id = o.Id, Name = o.Name, StartVisible = o.StartVisible };
-            HashSet<int> cells = new HashSet<int>();
-            Vector3 side = new Vector3(-dir.Y, dir.X, 0);
+            FlameJet jet = new() { Id = o.Id, Name = o.Name, Start = start, End = start + dir * length, Width = width };
+            Occupation oc = new() { Id = o.Id, Name = o.Name, StartVisible = o.StartVisible };
+            HashSet<int> cells = [];
+            Vector3 side = new(-dir.Y, dir.X, 0);
             float halfSide = width > 100 ? width / 2 - 50 : 0;
             int steps = Math.Max(1, (int)(length / 10));
             for (int i = 0; i <= steps; i++)
@@ -40,7 +41,7 @@ public sealed partial class UnitManager
                         cells.Add(g.Index(cx, cy));
                 }
             oc.Cells.AddRange(cells);
-            HashSet<int> wide = new HashSet<int>();
+            HashSet<int> wide = [];
             foreach (int i in cells)
             {
                 int x = i % g.Width, y = i / g.Width;

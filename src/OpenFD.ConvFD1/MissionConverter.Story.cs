@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Text;
+
 using OpenFD.Formats;
 
 namespace OpenFD.ConvFD1;
@@ -259,17 +260,16 @@ public sealed partial class MissionConverter
             return null;
         // après le nom de la classe (« Mechanisme », « ObjetDecor »…) : le nom de l'objet, puis celui de l'instance (celui des
         // scripts : « CoffreMec1 », « bob3 », « PorteCoupe0 ») ; ce dernier peut manquer
-        List<string> texts = _fd1.Strings.Where(s => s.offset > o.Offset && s.offset < o.Offset + 400).Select(s => s.text).ToList();
+        List<string> texts = [.. _fd1.Strings.Where(s => s.offset > o.Offset && s.offset < o.Offset + 400).Select(s => s.text)];
         int cls = texts.FindIndex(t => t.Equals(o.Class, StringComparison.OrdinalIgnoreCase));
         string? Name(int i) => i < texts.Count && texts[i] != "NULL" && !texts[i].EndsWith(".SCP", StringComparison.OrdinalIgnoreCase)
             && !texts[i].EndsWith(".FLX", StringComparison.OrdinalIgnoreCase) ? texts[i] : null;
         if (cls >= 0)
             return Name(cls + 2) ?? Name(cls + 1);
-        List<string> near = _fd1.Strings.Where(s => s.offset > o.Offset + 40 && s.offset < o.Offset + 140).Select(s => s.text)
-            .Where(t => t != "NULL").ToList();
+        List<string> near = [.. _fd1.Strings.Where(s => s.offset > o.Offset + 40 && s.offset < o.Offset + 140).Select(s => s.text).Where(t => t != "NULL")];
         int script = near.FindIndex(t => t.EndsWith(".SCP", StringComparison.OrdinalIgnoreCase));
         if (script >= 0)
-            near = near.Take(script).ToList();
+            near = [.. near.Take(script)];
         return near.Count > 0 ? near[^1] : null;
     }
 
@@ -357,7 +357,7 @@ public sealed partial class MissionConverter
     /// Foyers FD1 (rang dans le niveau) qui prennent feu au début de l'acte 2 (relevés sur deux captures du jeu) : contre le
     /// mur sous le bureau, la rangée de machines du haut de l'atelier, les machines de gauche et les machines rouges.
     /// </summary>
-    private static readonly int[] EntrepotAct2Fires = { 61, 292, 193, 104, 320, 298, 218, 307, 309 };
+    private static readonly int[] EntrepotAct2Fires = [61, 292, 193, 104, 320, 298, 218, 307, 309];
 
     /// <summary>
     /// Foyer FD1 du premier bureau (meuble) à gauche de l'étage, côté fenêtres : il prend feu la première fois qu'on monte
@@ -390,8 +390,8 @@ public sealed partial class MissionConverter
         if (!Mission.Equals("Entrepot", StringComparison.OrdinalIgnoreCase))
             return ("", "", "");
         string T(string key) => _hasTexts ? TextKey(key) : key;
-        List<string> hall1 = new List<string>();
-        List<string> hall2 = new List<string>();
+        List<string> hall1 = [];
+        List<string> hall2 = [];
         for (int i = 0; i < fd1.Fires.Count; i++)
         {
             Vector3 p = fd1.Fires[i].at * WorldToCm;
@@ -401,7 +401,7 @@ public sealed partial class MissionConverter
                 hall2.Add($"foyer_{i + 1}");
         }
         Report.Add($"script : {hall1.Count} foyers dans le premier hall, {hall2.Count} dans l'atelier");
-        StringBuilder f = new StringBuilder();
+        StringBuilder f = new();
         void L(string line) => f.Append(line).Append("\r\n");
         void Msg(string indent, string key) => L($"{indent}PNL_AddMessage(\"\", \"{T(key)}\", 0.0, 0.0);");
 
@@ -704,7 +704,7 @@ public sealed partial class MissionConverter
         L("\tv = SCR_GetVarS32(\"VideoDone\");");
         L("\td = SCR_GetVarS32(\"DocDone\");");
         L("\tb = SCR_GetVarS32(\"BombeDone\");");
-        (int v, int d, int b, int k)[] endings = { (1, 1, 1, 1), (1, 1, 0, 2), (1, 0, 0, 3), (0, 0, 0, 4), (0, 1, 1, 5), (0, 0, 1, 6), (0, 1, 0, 7), (1, 0, 1, 8) };
+        (int v, int d, int b, int k)[] endings = [(1, 1, 1, 1), (1, 1, 0, 2), (1, 0, 0, 3), (0, 0, 0, 4), (0, 1, 1, 5), (0, 0, 1, 6), (0, 1, 0, 7), (1, 0, 1, 8)];
         foreach ((int v, int d, int b, int k) in endings)
         {
             // plus de 8 machines détruites : le texte « BIS » (FD1)

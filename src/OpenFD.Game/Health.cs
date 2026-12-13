@@ -1,4 +1,5 @@
 using System.Numerics;
+
 using OpenFD.Script;
 
 namespace OpenFD.Game;
@@ -163,7 +164,7 @@ public sealed partial class UnitManager
         v.Status = "hors service (détruit)";
         if (v.Passengers.Count > 0)
         {
-            List<Unit> saved = v.Passengers.ToList();
+            List<Unit> saved = [.. v.Passengers];
             UnloadPassengers(v);
             if (v.Passengers.Count > 0)
                 foreach (Unit p in saved)

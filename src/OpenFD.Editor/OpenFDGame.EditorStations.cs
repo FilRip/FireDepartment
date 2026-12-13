@@ -1,7 +1,10 @@
 using System.Globalization;
+
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+
 using OpenFD.Formats;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
@@ -24,18 +27,18 @@ public sealed partial class OpenFDGame
     private (int row, int unit)? _edStAgentTest;              // essai : liste des agents ouverte pour cette unité
 
     /// <summary>Casernes écrites par l'éditeur pour la mission : nom du fichier → texte (écrites à la sauvegarde).</summary>
-    private readonly Dictionary<string, string> _edStationCfgs = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _edStationCfgs = [with(StringComparer.OrdinalIgnoreCase)];
 
     // unités proposées : classes sans nationalité (le jeu prend celle de la mission : Veh_P_pumper → Veh_P_pumper_gb)
     private List<string>? _edStChoices;
-    private static readonly string[] NationSuffixes = { "_us", "_fr", "_gb", "_gr", "_ua", "_lp", "_us1" };
+    private static readonly string[] NationSuffixes = ["_us", "_fr", "_gb", "_gr", "_ua", "_lp", "_us1"];
 
     // ---- lire et écrire les casernes de la mission ----
 
     /// <summary>Casernes de la mission dans l'ordre : le départ (toujours là, même vide), puis les renforts.</summary>
     private List<EdStation> EdStationsRead()
     {
-        List<EdStation> list = new();
+        List<EdStation> list = [];
         string init = (IniText.Get(_edMisText, StationSection, "InitialDispatch") ?? "").Trim('"', ' ');
         EdStation first = EdStationFrom(init);
         first.Spawn = EdMisInt("InitialDispatchSpawnPoint", 1);
@@ -62,7 +65,7 @@ public sealed partial class OpenFDGame
     /// <summary>Caserne d'après son fichier (celles de l'éditeur d'abord, puis celles du jeu).</summary>
     private EdStation EdStationFrom(string cfgName)
     {
-        EdStation st = new EdStation { Cfg = cfgName };
+        EdStation st = new() { Cfg = cfgName };
         if (cfgName.Length == 0)
             return st;
         ClassFile? c = null;
@@ -136,7 +139,7 @@ public sealed partial class OpenFDGame
 
     private string EdStationText(EdStation st)
     {
-        System.Text.StringBuilder b = new System.Text.StringBuilder();
+        System.Text.StringBuilder b = new();
         b.AppendLine($"; OpenFD : caserne de la mission « {EdShortName} » (éditeur)");
         b.AppendLine("[FIRESTATION]");
         if (st.Name.Length > 0)
@@ -276,7 +279,7 @@ public sealed partial class OpenFDGame
         float by = y + h - bh - pad;
         string note = hoverName ?? Tr("StationsNote", "Les casernes du jeu ne sont pas modifiées : une caserne changée est copiée pour cette mission (écrite à la sauvegarde). Les scripts appellent les renforts par leur numéro (LEV_CallReinforcement).");
         float nw = w - 2 * pad - 170 * s;
-        List<string> nl = Wrap(note, nw, _scale).Take(2).ToList();
+        List<string> nl = [.. Wrap(note, nw, _scale).Take(2)];
         for (int i = 0; i < nl.Count; i++)
             _ui.Text(x + pad, by + i * (_ui.LineHeight + 2 * s), nl[i], hoverName != null ? EdText : EdMuted);
         if (!picking && EdButton(x + w - pad - 150 * s, by, 150 * s, bh, Tr("Close", "Fermer")))
@@ -351,7 +354,7 @@ public sealed partial class OpenFDGame
         if (EdButton(x + w - bw - gw - 12 * s, fy, gw, fh, Tr("StationFromGame", "Caserne du jeu…")))
         {
             List<string> teams = EdTeams();
-            EdOpenPopup(Tr("StationFromGameTitle", "Caserne du jeu pour : {0}", title), teams.Select(EdTeamLabel).ToList(), i => EdStationsChange(l =>
+            EdOpenPopup(Tr("StationFromGameTitle", "Caserne du jeu pour : {0}", title), [.. teams.Select(EdTeamLabel)], i => EdStationsChange(l =>
             {
                 if (row >= l.Count)
                     return;
@@ -408,7 +411,7 @@ public sealed partial class OpenFDGame
                 _edPressR = false;
                 _edStAgentTest = null;
                 string label = EdUnitLabel(cls);
-                EdOpenPopup(Tr("AgentTitle", "Agent de : {0}", label), EdAgents.Select(EdAgentName).ToList(), k => EdStationsChange(l =>
+                EdOpenPopup(Tr("AgentTitle", "Agent de : {0}", label), [.. EdAgents.Select(EdAgentName)], k => EdStationsChange(l =>
                 {
                     if (row >= l.Count || idx >= l[row].Units.Count)
                         return;
@@ -433,7 +436,7 @@ public sealed partial class OpenFDGame
     // ---- agent de départ des pompiers ----
 
     /// <summary>Agents proposés pour les pompiers (clic droit sur l'unité).</summary>
-    private static readonly string[] EdAgents = { "WATER", "FOAM", "METAL" };
+    private static readonly string[] EdAgents = ["WATER", "FOAM", "METAL"];
 
     private static string EdAgentName(string agent) => agent switch
     {
@@ -574,18 +577,17 @@ public sealed partial class OpenFDGame
     {
         if (_edStChoices != null)
             return _edStChoices;
-        List<string> res = new();
+        List<string> res = [];
         foreach ((string folder, string prefix) in new[] { ("Firevehicle", "Firevehicle\\"), ("Fireman", "Fireman\\") })
         {
-            List<string> names = _files.List("Design\\Unit\\" + folder + "\\")
+            List<string> names = [.. _files.List("Design\\Unit\\" + folder + "\\")
                 .Where(p => p.EndsWith(".class", StringComparison.OrdinalIgnoreCase))
                 .Select(p => Path.GetFileNameWithoutExtension(p.Replace('\\', '/')))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .Where(n => !n.StartsWith("base_", StringComparison.OrdinalIgnoreCase) && !n.StartsWith("openfd_", StringComparison.OrdinalIgnoreCase)
                             && !n.StartsWith("FD1_", StringComparison.OrdinalIgnoreCase) && !n.Contains("factice", StringComparison.OrdinalIgnoreCase)
                             && !NationSuffixes.Any(suf => n.EndsWith(suf, StringComparison.OrdinalIgnoreCase)))
-                .OrderBy(n => EdUnitLabel(prefix + n), StringComparer.CurrentCultureIgnoreCase)
-                .ToList();
+                .OrderBy(n => EdUnitLabel(prefix + n), StringComparer.CurrentCultureIgnoreCase)];
             res.AddRange(names.Select(n => prefix + n));
         }
         return _edStChoices = res;
@@ -609,11 +611,11 @@ public sealed partial class OpenFDGame
         float cell = 128 * s, iconH = 64 * s, tileH = iconH + _ui.LineHeight + 12 * s;
         int perLine = Math.Max(1, (int)((w - 2 * pad - sb) / cell));
         // deux groupes : véhicules, pompiers
-        List<(string head, List<string> items)> groups = new()
-        {
+        List<(string head, List<string> items)> groups =
+        [
             (Tr("StationVehicles", "Véhicules"), choices.Where(c => c.StartsWith("Firevehicle", StringComparison.OrdinalIgnoreCase)).ToList()),
             (Tr("StationFiremen", "Unités à pied"), choices.Where(c => !c.StartsWith("Firevehicle", StringComparison.OrdinalIgnoreCase)).ToList()),
-        };
+        ];
         float used = groups.Sum(g => _ui.LineHeight + 10 * s + (g.items.Count + perLine - 1) / perLine * tileH + 8 * s);
         if (EdHit(x, top, w, area) && _edWheel != 0)
         {

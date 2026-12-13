@@ -22,28 +22,28 @@ public sealed partial class MissionConverter
     /// Zones (cm : x min, x max, y min, y max), à l'étage (en haut) ou au sol.
     /// </summary>
     private static readonly (int group, float x0, float x1, float y0, float y1, bool up)[] QuartierGroups =
-    {
+    [
         (7, 6300, 7700, 12400, 13400, true),
         (2, 5200, 8300, 8100, 11700, true),
         (3, 8300, 14300, 8100, 11700, true),
         (8, 5200, 14300, 11700, 15400, true),
         (1, -1000, 30000, -1000, 8100, false),
-    };
+    ];
 
     /// <summary>Groupes du Quartier qui attendent le script (FD1 : Init_HPScenar2 et 3, et les fenêtres).</summary>
-    private static readonly int[] QuartierWaitingGroups = { 3, 4, 7, 8 };
+    private static readonly int[] QuartierWaitingGroups = [3, 4, 7, 8];
 
     /// <summary>Voitures accidentées de la rue (cm) : les foyers à moins de 5 m brûlent au départ.</summary>
     private static readonly Vector2[] QuartierWrecks =
-    {
-        new Vector2(9638, 3591), new Vector2(9998, 5294), new Vector2(9703, 6488), new Vector2(12252, 6878), new Vector2(10479, 5496),
-    };
+    [
+        new(9638, 3591), new(9998, 5294), new(9703, 6488), new(12252, 6878), new(10479, 5496),
+    ];
 
     /// <summary>Le foyer de l'aile ouest près de la façade soufflée (cm : x max, y max) brûle au départ.</summary>
-    private static readonly Vector2 QuartierBlast = new Vector2(7400, 10000);
+    private static readonly Vector2 QuartierBlast = new(7400, 10000);
 
     /// <summary>Victimes : la rue (0 à 3), l'étage sud (4 à 7), la réception (8 à 11 ; Civil9 : l'ambassadeur).</summary>
-    private static readonly string[] QuartierCivilians = Enumerable.Range(0, 12).Select(i => $"Civil{i}").ToArray();
+    private static readonly string[] QuartierCivilians = [.. Enumerable.Range(0, 12).Select(i => $"Civil{i}")];
 
     /// <summary>Somme des intensités de la rue et de l'étage sud sous laquelle l'acte 2 peut finir (FD1 : 1 300 points).</summary>
     private const int QuartierAct2Fire = 300;
@@ -80,7 +80,7 @@ public sealed partial class MissionConverter
     private (string functions, string start, string main) QuartierScript(Fd1Level fd1)
     {
         string T(string key) => _hasTexts ? TextKey(key) : key;
-        StringBuilder f = new StringBuilder();
+        StringBuilder f = new();
         void L(string line) => f.Append(line).Append("\r\n");
         void Msg(string indent, string key) => L($"{indent}PNL_AddMessage(\"\", \"{T(key)}\", 0.0, 0.0);");
         void Cin(string indent, string name)
@@ -94,9 +94,9 @@ public sealed partial class MissionConverter
                 L($"{indent}ENT_SetVisibility(ENT_FindByName(\"{n}\"), 1);");
         }
         // groupes : tous les foyers (G_n) et ceux qui prennent quand le script allume le groupe (A_n : pas l'herbe)
-        Dictionary<int, List<string>> all = new Dictionary<int, List<string>>();
-        Dictionary<int, List<string>> ignite = new Dictionary<int, List<string>>();
-        List<(float x, string fire)> windows = new List<(float, string)>();
+        Dictionary<int, List<string>> all = [];
+        Dictionary<int, List<string>> ignite = [];
+        List<(float x, string fire)> windows = [];
         for (int i = 0; i < fd1.Fires.Count; i++)
         {
             Vector3 at = fd1.Fires[i].at * WorldToCm;
@@ -106,17 +106,17 @@ public sealed partial class MissionConverter
             if (g == 4)
                 windows.Add((at.X, $"foyer_{i + 1}"));
             if (!all.TryGetValue(g, out List<string>? list))
-                all[g] = list = new List<string>();
+                all[g] = list = [];
             list.Add($"foyer_{i + 1}");
             if (!Ignites(fd1.Fires[i].type))
                 continue;
             if (!ignite.TryGetValue(g, out List<string>? il))
-                ignite[g] = il = new List<string>();
+                ignite[g] = il = [];
             il.Add($"foyer_{i + 1}");
         }
         Report.Add($"script : groupes de foyers {string.Join(", ", all.OrderBy(g => g.Key).Select(g => $"{g.Key} ({g.Value.Count})"))}");
         // les fenêtres, d'ouest en est (FD1 : de Fenetre1 à Fenetre8), deux foyers chacune (la torche et le feu de fenêtre)
-        List<List<string>> windowFires = windows.GroupBy(w => (int)MathF.Round(w.x / 1000)).OrderBy(w => w.Key).Select(w => w.Select(x => x.fire).ToList()).ToList();
+        List<List<string>> windowFires = [.. windows.GroupBy(w => (int)MathF.Round(w.x / 1000)).OrderBy(w => w.Key).Select(w => w.Select(x => x.fire).ToList())];
 
         L("// ===== Quartier : déroulement (traduit des scripts FD1) =====");
         L("");

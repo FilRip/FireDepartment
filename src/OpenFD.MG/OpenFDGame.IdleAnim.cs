@@ -10,8 +10,8 @@ public sealed partial class OpenFDGame
     private const float IdleRollEvery = 3f;
     private const float IdleFidgetChance = 0.5f;
     private const float FidgetMotion = 0.8f;
-    private static readonly string[] IdleTags = { "WAIT1", "WAIT2", "WAIT3" };
-    private readonly Dictionary<string, float> _clipMotion = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly string[] IdleTags = ["WAIT1", "WAIT2", "WAIT3"];
+    private readonly Dictionary<string, float> _clipMotion = [with(StringComparer.OrdinalIgnoreCase)];
 
     // somme, sur les os, du plus grand écart de rotation par rapport à la première clé
     private float ClipMotion(string file)

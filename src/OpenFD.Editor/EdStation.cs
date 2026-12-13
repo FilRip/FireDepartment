@@ -17,10 +17,10 @@ internal sealed class EdStation
     public string Icon = "";
 
     /// <summary>Unités, dans l'ordre (20 au plus).</summary>
-    public List<string> Units = new();
+    public List<string> Units = [];
 
     /// <summary>Agent choisi pour chaque unité (même ordre que Units ; null : celui de sa classe ou du camion de l'équipe).</summary>
-    public List<string?> Agents = new();
+    public List<string?> Agents = [];
 
     /// <summary>Agent choisi pour l'unité i, null s'il n'y en a pas.</summary>
     public string? AgentAt(int i) => i < Agents.Count ? Agents[i] : null;

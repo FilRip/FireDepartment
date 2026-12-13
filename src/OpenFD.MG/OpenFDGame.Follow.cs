@@ -1,7 +1,8 @@
-using OpenFD.Game;
-using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
+
+using OpenFD.Game;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;

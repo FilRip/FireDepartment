@@ -1,6 +1,4 @@
 using System.Numerics;
-using OpenFD.Formats;
-using OpenFD.Script;
 
 namespace OpenFD.Game;
 

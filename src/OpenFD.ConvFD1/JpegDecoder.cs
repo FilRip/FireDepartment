@@ -7,11 +7,11 @@ namespace OpenFD.ConvFD1;
 internal static class JpegDecoder
 {
     private static readonly int[] ZigZag =
-    {
+    [
         0, 1, 8, 16, 9, 2, 3, 10, 17, 24, 32, 25, 18, 11, 4, 5, 12, 19, 26, 33, 40, 48, 41, 34, 27, 20, 13, 6, 7, 14, 21,
         28, 35, 42, 49, 56, 57, 50, 43, 36, 29, 22, 15, 23, 30, 37, 44, 51, 58, 59, 52, 45, 38, 31, 39, 46, 53, 60, 61,
         54, 47, 55, 62, 63,
-    };
+    ];
 
     /// <summary>Table de Huffman : pour chaque longueur de code, le premier code, le nombre de codes et l'indice des valeurs.</summary>
     private sealed class Huffman
@@ -19,7 +19,7 @@ internal static class JpegDecoder
         public readonly int[] MaxCode = new int[18];
         public readonly int[] ValPtr = new int[17];
         public readonly int[] MinCode = new int[17];
-        public byte[] Values = Array.Empty<byte>();
+        public byte[] Values = [];
     }
 
     private sealed class Component
@@ -31,23 +31,17 @@ internal static class JpegDecoder
         public int Dc;
         public int Ac;
         public int Pred;
-        public byte[] Pixels = Array.Empty<byte>();
+        public byte[] Pixels = [];
         public int Stride;
     }
 
     /// <summary>Lecteur de bits des données compressées (octets 0xFF00 → 0xFF ; s'arrête sur un marqueur).</summary>
-    private sealed class Bits
+    private sealed class Bits(byte[] d, int pos)
     {
-        private readonly byte[] _d;
-        public int Pos;
+        private readonly byte[] _d = d;
+        public int Pos = pos;
         private int _acc;
         private int _n;
-
-        public Bits(byte[] d, int pos)
-        {
-            _d = d;
-            Pos = pos;
-        }
 
         public int Bit()
         {
@@ -113,7 +107,7 @@ internal static class JpegDecoder
         int[][] quant = new int[4][];
         Huffman?[] dcTables = new Huffman?[4];
         Huffman?[] acTables = new Huffman?[4];
-        List<Component> comps = new List<Component>();
+        List<Component> comps = [];
         int width = 0;
         int height = 0;
         int restart = 0;
@@ -157,7 +151,7 @@ internal static class JpegDecoder
                         int tc = d[seg] >> 4;
                         int th = d[seg] & 15;
                         seg++;
-                        Huffman h = new Huffman();
+                        Huffman h = new();
                         int[] counts = new int[17];
                         int total = 0;
                         for (int i = 1; i <= 16; i++)
@@ -204,19 +198,19 @@ internal static class JpegDecoder
                     restart = (d[seg] << 8) | d[seg + 1];
                     break;
                 case 0xDA:
-                {
-                    int ns = d[seg];
-                    List<Component> scan = new List<Component>();
-                    for (int i = 0; i < ns; i++)
                     {
-                        Component c = comps.First(x => x.Id == d[seg + 1 + i * 2]);
-                        c.Dc = d[seg + 2 + i * 2] >> 4;
-                        c.Ac = d[seg + 2 + i * 2] & 15;
-                        scan.Add(c);
+                        int ns = d[seg];
+                        List<Component> scan = [];
+                        for (int i = 0; i < ns; i++)
+                        {
+                            Component c = comps.First(x => x.Id == d[seg + 1 + i * 2]);
+                            c.Dc = d[seg + 2 + i * 2] >> 4;
+                            c.Ac = d[seg + 2 + i * 2] & 15;
+                            scan.Add(c);
+                        }
+                        p = DecodeScan(d, end, width, height, comps, scan, quant, dcTables, acTables, restart);
+                        continue;
                     }
-                    p = DecodeScan(d, end, width, height, comps, scan, quant, dcTables, acTables, restart);
-                    continue;
-                }
             }
             p = end;
         }
@@ -240,7 +234,7 @@ internal static class JpegDecoder
                 c.Pixels = new byte[c.Stride * mcuy * c.V * 8];
             c.Pred = 0;
         }
-        Bits bits = new Bits(d, start);
+        Bits bits = new(d, start);
         int[] block = new int[64];
         int count = 0;
         for (int my = 0; my < mcuy; my++)
@@ -343,7 +337,7 @@ internal static class JpegDecoder
     }
 
     /// <summary>cos((2x + 1) u π / 16), rangé [x * 8 + u].</summary>
-    private static readonly float[] Cos = Enumerable.Range(0, 64).Select(i => MathF.Cos((2 * (i / 8) + 1) * (i % 8) * MathF.PI / 16)).ToArray();
+    private static readonly float[] Cos = [.. Enumerable.Range(0, 64).Select(i => MathF.Cos((2 * (i / 8) + 1) * (i % 8) * MathF.PI / 16))];
 
     /// <summary>Plans des composantes (rééchantillonnés) → RGBA ; une composante : gris, trois : YCbCr.</summary>
     private static (int w, int h, byte[] rgba) ToRgba(int width, int height, List<Component> comps)

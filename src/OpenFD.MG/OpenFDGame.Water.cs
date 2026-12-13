@@ -1,7 +1,9 @@
-using OpenFD.Formats;
-using OpenFD.Game;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+
+using OpenFD.Formats;
+using OpenFD.Game;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
@@ -27,7 +29,7 @@ public partial class OpenFDGame
         public float[]? Fresnel;
     }
 
-    private readonly List<WaterPatch> _water = new();
+    private readonly List<WaterPatch> _water = [];
     private BasicEffect? _waterFx;
     private SN.Vector2 _waterScroll0, _waterScroll1;
     private float _waterDensity = 0.6f;
@@ -39,16 +41,16 @@ public partial class OpenFDGame
     /// <summary>Découpe des grands triangles de l'eau (côtés plus courts que ça, en unités).</summary>
     private const float WaterTessel = 1500f;
     /// <summary>Couleur de l'eau profonde (vue d'au-dessus) et du ciel reflété (vue de biais).</summary>
-    private static readonly Vector3 WaterDeep = new Vector3(0.09f, 0.15f, 0.27f), WaterSkyTint = new Vector3(0.40f, 0.48f, 0.58f);
+    private static readonly Vector3 WaterDeep = new(0.09f, 0.15f, 0.27f), WaterSkyTint = new(0.40f, 0.48f, 0.58f);
 
     private void AddWater(SceneAssets.MeshAsset a, SN.Matrix4x4 world)
     {
         Mesh m = a.Mesh;
         foreach (SceneAssets.Group gr in a.Groups)
         {
-            List<SN.Vector3> pos = new List<SN.Vector3>();
-            List<Vector2> uv = new List<Vector2>();
-            List<int> idx = new List<int>();
+            List<SN.Vector3> pos = [];
+            List<Vector2> uv = [];
+            List<int> idx = [];
             for (int k = gr.Start; k + 2 < gr.Start + gr.Count && k + 2 < m.Indices.Length; k += 3)
             {
                 (SN.Vector3 p, Vector2 t) V(int v) => (SN.Vector3.Transform(new SN.Vector3(m.Positions[3 * v], m.Positions[3 * v + 1], m.Positions[3 * v + 2]), world),
@@ -69,7 +71,7 @@ public partial class OpenFDGame
             {
                 Console.WriteLine($"Ciel de l'eau : {e.Message}");
             }
-            _water.Add(new WaterPatch { Pos = pos.ToArray(), Uv = uv.ToArray(), Index = idx.ToArray(), Tex = TexOf(gr.Diffuse), Sky = sky });
+            _water.Add(new WaterPatch { Pos = [.. pos], Uv = [.. uv], Index = [.. idx], Tex = TexOf(gr.Diffuse), Sky = sky });
 
             // découpe récursive d'un triangle en quatre tant qu'un côté est trop long
             void Split((SN.Vector3 p, Vector2 t) p0, (SN.Vector3 p, Vector2 t) p1, (SN.Vector3 p, Vector2 t) p2, int depth)

@@ -27,22 +27,22 @@ public sealed partial class MissionConverter
 
     /// <summary>Les sept maisons du village (cm : x min, x max, y min, y max) et le feu (intensité) qui les détruit (FD1).</summary>
     private static readonly (float x0, float x1, float y0, float y1, int limit)[] TrainHouses =
-    {
+    [
         (7473, 8874, 14123, 14982, 300), (1380, 3222, 14500, 16936, 350), (7852, 9379, 16071, 17730, 200), (5157, 7475, 17157, 18399, 500),
         (4876, 7337, 20699, 22589, 300), (7892, 9346, 21060, 23002, 350), (1082, 2534, 20338, 22792, 250),
-    };
+    ];
 
     /// <summary>Les premiers foyers du village à l'acte 2 (cm : les plans de la cinématique CUT_ACTE2), à moins de 8 m.</summary>
-    private static readonly Vector2[] TrainVillageStarts = { new Vector2(3255, 13859), new Vector2(8592, 13595), new Vector2(12161, 13207) };
+    private static readonly Vector2[] TrainVillageStarts = [new(3255, 13859), new(8592, 13595), new(12161, 13207)];
 
     /// <summary>Le flanc de l'écurie qui prend feu pendant l'acte 2 (cm : plan de CUT_PALEFRENIER), à moins de 8 m.</summary>
-    private static readonly Vector2 TrainStable = new Vector2(14271, 18640);
+    private static readonly Vector2 TrainStable = new(14271, 18640);
 
     /// <summary>La locomotive de tête (cm) : quand elle explose, ses foyers à moins de 10 m prennent.</summary>
-    private static readonly Vector2 TrainLoco = new Vector2(3822, 12077);
+    private static readonly Vector2 TrainLoco = new(3822, 12077);
 
     /// <summary>La voiture qui saute devant le tunnel (cm, acte 3) : ses foyers à moins de 6 m prennent.</summary>
-    private static readonly Vector2 TrainTunnelCar = new Vector2(14980, 12218);
+    private static readonly Vector2 TrainTunnelCar = new(14980, 12218);
 
     /// <summary>Délai (s) entre l'acte 2 et le feu de l'écurie.</summary>
     private const int TrainStableDelay = 60;
@@ -60,11 +60,11 @@ public sealed partial class MissionConverter
     private const float TrainPollutionRate = 1f;
 
     /// <summary>Victimes de chaque acte (FD1 : CheckScenario1, 2, 3).</summary>
-    private static readonly string[] TrainAct1Victims = { "Conducteur1", "Conducteur2" };
-    private static readonly string[] TrainAct3Victims = { "Conducteur3", "Conducteur4" };
+    private static readonly string[] TrainAct1Victims = ["Conducteur1", "Conducteur2"];
+    private static readonly string[] TrainAct3Victims = ["Conducteur3", "Conducteur4"];
 
     /// <summary>Groupes du Train qui attendent le script (FD1 : Init_HPScenars, Init_Pollution).</summary>
-    private static readonly int[] TrainWaitingGroups = { 28, 29 };
+    private static readonly int[] TrainWaitingGroups = [28, 29];
 
     /// <summary>Le foyer FD1 est-il un feu de produits chimiques (il pollue) ?</summary>
     private static bool TrainChemical(string type) => type.Contains("chimique", StringComparison.OrdinalIgnoreCase);
@@ -74,7 +74,7 @@ public sealed partial class MissionConverter
     {
         if (!Mission.Equals("train", StringComparison.OrdinalIgnoreCase))
             return -1;
-        Vector2 p = new Vector2(at.X, at.Y);
+        Vector2 p = new(at.X, at.Y);
         if (type.Contains("fumtoxique", StringComparison.OrdinalIgnoreCase))
             return 28;
         if (TrainChemical(type))
@@ -119,7 +119,7 @@ public sealed partial class MissionConverter
     /// <summary>Ce foyer prend-il quand le script allume son groupe (A_n) ?</summary>
     private static bool TrainIgnites(int g, Vector3 at, string type)
     {
-        Vector2 p = new Vector2(at.X, at.Y);
+        Vector2 p = new(at.X, at.Y);
         if (!Ignites(type) && g is not (28 or 29))
             return false;
         return g switch
@@ -136,7 +136,7 @@ public sealed partial class MissionConverter
     private (string functions, string start, string main) TrainScript(Fd1Level fd1)
     {
         string T(string key) => _hasTexts ? TextKey(key) : key;
-        StringBuilder f = new StringBuilder();
+        StringBuilder f = new();
         void L(string line) => f.Append(line).Append("\r\n");
         void Msg(string indent, string key) => L($"{indent}PNL_AddMessage(\"\", \"{T(key)}\", 0.0, 0.0);");
         void Cin(string indent, string name)
@@ -163,10 +163,10 @@ public sealed partial class MissionConverter
         }
         // groupes : tous les foyers (G_n), ceux qui prennent quand le script allume le groupe (A_n), les maisons (M_k), les
         // foyers autour de la locomotive de tête
-        Dictionary<int, List<string>> all = new Dictionary<int, List<string>>();
-        Dictionary<int, List<string>> ignite = new Dictionary<int, List<string>>();
-        List<string>[] houses = Enumerable.Range(0, TrainHouses.Length).Select(_ => new List<string>()).ToArray();
-        List<string> loco = new List<string>();
+        Dictionary<int, List<string>> all = [];
+        Dictionary<int, List<string>> ignite = [];
+        List<string>[] houses = [.. Enumerable.Range(0, TrainHouses.Length).Select(_ => new List<string>())];
+        List<string> loco = [];
         for (int i = 0; i < fd1.Fires.Count; i++)
         {
             Vector3 at = fd1.Fires[i].at * WorldToCm;
@@ -181,12 +181,12 @@ public sealed partial class MissionConverter
             if (g < 0)
                 continue;
             if (!all.TryGetValue(g, out List<string>? list))
-                all[g] = list = new List<string>();
+                all[g] = list = [];
             list.Add(h);
             if (!TrainIgnites(g, at, type))
                 continue;
             if (!ignite.TryGetValue(g, out List<string>? il))
-                ignite[g] = il = new List<string>();
+                ignite[g] = il = [];
             il.Add(h);
         }
         Report.Add($"script : groupes de foyers {string.Join(", ", all.OrderBy(g => g.Key).Select(g => $"{g.Key} ({g.Value.Count}, {(ignite.TryGetValue(g.Key, out List<string>? il) ? il.Count : 0)} allumés par le script)"))}, maisons {string.Join("/", houses.Select(x => x.Count))}, locomotive {loco.Count}");

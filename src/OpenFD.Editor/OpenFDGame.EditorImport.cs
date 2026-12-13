@@ -1,5 +1,3 @@
-using Microsoft.Xna.Framework.Graphics;
-
 namespace OpenFD.MG;
 
 // éditeur : bouton « Importer » de la barre de menu → un fichier OBJ (Blender) devient un objet à poser, simple décor ou
@@ -22,7 +20,7 @@ public sealed partial class OpenFDGame
         _edImportDir = Path.GetDirectoryName(path);
         _edImportPath = path;
         _edImportName = ObjImport.Safe(Path.GetFileNameWithoutExtension(path));
-        EdDialogBox d = new EdDialogBox
+        EdDialogBox d = new()
         {
             Title = Tr("ImportAsk", "Importer « {0} »", Path.GetFileName(path)),
             Lines = { Tr("ImportText", "Nom de l'objet dans la liste, puis sa sorte : simple décor, ou objet utilisable par les pompiers (clic avec un pompier choisi, comme une armoire électrique).") },
@@ -54,7 +52,8 @@ public sealed partial class OpenFDGame
             EdAsk(Tr("ImportExistsTitle", "« {0} » existe déjà", name),
                 new[] { Tr("ImportExists", "Un objet importé porte déjà ce nom. Le remplacer par ce fichier ? (les objets déjà posés dans les missions prendront le nouveau modèle)") },
                 (Tr("Replace", "Remplacer"), () => EdImportMasks(name, usable)),
-                (Tr("Cancel", "Annuler"), () => { }));
+                (Tr("Cancel", "Annuler"), () => { }
+            ));
         else
             EdImportMasks(name, usable);
     }
@@ -65,7 +64,8 @@ public sealed partial class OpenFDGame
             new[] { Tr("ImportMasksText", "Fabriquer automatiquement les couvercles noirs des pièces ? (un par objet « …_ROOM1 », « …_ROOM2 »… du fichier qui n'a pas déjà son « …_MASK » ; sans pièce nommée, un seul sur tout l'objet). Ils cachent l'intérieur tant qu'un pompier n'y est pas entré.") },
             (Tr("ImportMasksYes", "Oui, les fabriquer"), () => EdDoImport(name, usable, true)),
             (Tr("ImportMasksNo", "Non, seulement l'objet"), () => EdDoImport(name, usable, false)),
-            (Tr("Cancel", "Annuler"), () => { }));
+            (Tr("Cancel", "Annuler"), () => { }
+    ));
 
     private void EdDoImport(string name, bool usable, bool masks)
     {
@@ -79,7 +79,7 @@ public sealed partial class OpenFDGame
         }
         try
         {
-            ObjImport imp = new ObjImport { AutoMasks = masks };
+            ObjImport imp = new() { AutoMasks = masks };
             imp.Read(path);
             imp.Write(_files.DataDir, name, usable, template);
             foreach (string w in imp.Warnings)

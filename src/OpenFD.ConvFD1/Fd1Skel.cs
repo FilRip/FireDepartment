@@ -9,14 +9,14 @@ namespace OpenFD.ConvFD1;
 /// </summary>
 public sealed class Fd1Skel
 {
-    public List<string> Names = new();
-    public List<Matrix4x4> Local = new();
-    public List<int> Parent = new();
+    public List<string> Names = [];
+    public List<Matrix4x4> Local = [];
+    public List<int> Parent = [];
 
     public static Fd1Skel Load(byte[] data)
     {
-        Fd1Reader r = new Fd1Reader(data, 13);
-        Fd1Skel s = new Fd1Skel();
+        Fd1Reader r = new(data, 13);
+        Fd1Skel s = new();
         int n = r.I32();
         for (int i = 0; i < n; i++)
         {

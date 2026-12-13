@@ -1,4 +1,5 @@
 using System.Numerics;
+
 using OpenFD.Formats;
 using OpenFD.Script;
 
@@ -16,7 +17,7 @@ namespace OpenFD.Game;
 public sealed partial class UnitManager
 {
     /// <summary>Voitures que le script interdit de prendre (ENT_SetCapacityTarget(…, "Drivable", 0)).</summary>
-    private readonly HashSet<uint> _drivableOff = new();
+    private readonly HashSet<uint> _drivableOff = [];
 
     /// <summary>Places dans une voiture civile.</summary>
     private const int CivilianCarSeats = 1;
@@ -89,10 +90,15 @@ public sealed partial class UnitManager
         if (string.IsNullOrEmpty(m))
             return null;
         float speed = c!.GetFloat("OPENFD", "Speed", 15);
-        Unit car = new Unit
+        Unit car = new()
         {
-            Id = (int)id, Name = o.Name, ClassPath = o.ClassPath, Model = SceneAssets.GfxPath("Placeable", m), IsVehicle = true,
-            Position = o.Position, Speed = speed * VehicleSpeedFactor,
+            Id = (int)id,
+            Name = o.Name,
+            ClassPath = o.ClassPath,
+            Model = SceneAssets.GfxPath("Placeable", m),
+            IsVehicle = true,
+            Position = o.Position,
+            Speed = speed * VehicleSpeedFactor,
         };
         car.Heading = o.Rotation.Z - VehicleModelYaw;
         car.IsCivilianCar = true;

@@ -1,4 +1,5 @@
 using Microsoft.Xna.Framework.Audio;
+
 using OpenFD.Formats;
 
 namespace OpenFD.MG;
@@ -7,23 +8,18 @@ namespace OpenFD.MG;
 /// Musiques du jeu (Data\Sound\Music\*.mp3 : Menu, Briefing, Victory, Defeat…) : décodées au fur et à mesure par NLayer
 /// (OpenFD.Mp3) et jouées par un son dynamique de MonoGame, en boucle ou une seule fois. Volume : général × ambiance.
 /// </summary>
-public sealed class MusicPlayer : IDisposable
+public sealed class MusicPlayer(string dataDir) : IDisposable
 {
-    private readonly string _dir;
+    private readonly string _dir = CasePath.Combine(dataDir, "Sound", "Music");
     private NLayer.MpegFile? _file;
     private DynamicSoundEffectInstance? _inst;
-    private float[] _floats = Array.Empty<float>();
-    private byte[] _bytes = Array.Empty<byte>();
+    private float[] _floats = [];
+    private byte[] _bytes = [];
     private bool _loop, _ended;
     private string? _current;
 
     /// <summary>Volume (0 à 1) : volume général × volume d'ambiance.</summary>
     public float Volume = 0.5f;
-
-    public MusicPlayer(string dataDir)
-    {
-        _dir = CasePath.Combine(dataDir, "Sound", "Music");
-    }
 
     /// <summary>
     /// Musique voulue maintenant (nom du fichier sans extension, « Menu ») ; null : silence. La même musique continue sans

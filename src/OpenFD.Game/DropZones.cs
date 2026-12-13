@@ -1,4 +1,5 @@
 using System.Numerics;
+
 using OpenFD.Formats;
 
 namespace OpenFD.Game;
@@ -12,7 +13,7 @@ namespace OpenFD.Game;
 public sealed partial class UnitManager
 {
     /// <summary>Salles de secours du niveau.</summary>
-    public List<DropZone> DropZones { get; } = new();
+    public List<DropZone> DropZones { get; } = [];
 
     /// <summary>Le porteur va à cette distance de la croix (× 0,8) ; sans déclencheur autour de la croix, la salle est ce rayon × 1,5.</summary>
     public const float DropZoneReach = 250f;

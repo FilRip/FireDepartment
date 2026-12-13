@@ -1,6 +1,8 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+
 using OpenFD.Formats;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
@@ -25,7 +27,7 @@ public sealed partial class OpenFDGame
     {
         if (_loadingHints == null)
         {
-            _loadingHints = new Dictionary<string, LoadingHint>(StringComparer.OrdinalIgnoreCase);
+            _loadingHints = [with(StringComparer.OrdinalIgnoreCase)];
             try
             {
                 ClassFile ini = ClassFile.Load(_files, "Design\\Mission\\campaign.ini");
@@ -70,7 +72,7 @@ public sealed partial class OpenFDGame
             string dir = CasePath.Combine(_files.DataDir, "Overlay", "Textures");
             if (Directory.Exists(dir))
             {
-                List<string> files = Directory.EnumerateFiles(dir, "BACKGROUND_LOADING_*_800.png", CasePath.NoCase).Select(f => Path.GetFileName(f)).ToList();
+                List<string> files = [.. Directory.EnumerateFiles(dir, "BACKGROUND_LOADING_*_800.png", CasePath.NoCase).Select(f => Path.GetFileName(f))];
                 name = files.FirstOrDefault(f => f.Equals(exact, StringComparison.OrdinalIgnoreCase))
                     ?? files.FirstOrDefault(f => f.EndsWith($"_{mission}_800.png", StringComparison.OrdinalIgnoreCase));
             }

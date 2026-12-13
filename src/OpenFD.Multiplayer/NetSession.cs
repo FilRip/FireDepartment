@@ -30,8 +30,8 @@ public sealed class NetSession : IDisposable
     /// <summary>Paramètres de la partie, choisis par le serveur : nationalité des unités et réglages de jeu (JSON).</summary>
     public string Nationality = "", Settings = "";
     /// <summary>Les autres joueurs (pour le serveur : les clients ; pour un client : le serveur et les autres clients).</summary>
-    public List<PlayerInfo> Players { get; } = new();
-    public List<NetEvent> Events { get; } = new();
+    public List<PlayerInfo> Players { get; } = [];
+    public List<NetEvent> Events { get; } = [];
     public IPEndPoint? ServerEndPoint { get; private set; }
 
     private readonly NetTransport _net;
@@ -40,16 +40,16 @@ public sealed class NetSession : IDisposable
     private double _connectStart;
 
     // ---- partie : ordres datés ----
-    private readonly List<NetCommand> _pending = new();
+    private readonly List<NetCommand> _pending = [];
     private int _lastAssigned = -1;
     private int _allowSent = -1;
-    private readonly Dictionary<int, ulong> _hashes = new();
+    private readonly Dictionary<int, ulong> _hashes = [];
     /// <summary>Client : les ordres sont connus jusqu'à ce pas compris.</summary>
     public int AllowedStep { get; private set; } = -1;
     /// <summary>Serveur : pas atteint par la simulation (mis par le jeu à chaque image).</summary>
     public int CurrentStep;
     /// <summary>Client pendant une resynchronisation : ordres à rejouer depuis le début.</summary>
-    public List<NetCommand> ResyncCommands { get; } = new();
+    public List<NetCommand> ResyncCommands { get; } = [];
     private bool _resyncing;
 
     private NetSession(bool server, string name, int port)
@@ -61,8 +61,8 @@ public sealed class NetSession : IDisposable
         if (server)
             _net.Info = () =>
             {
-                using MemoryStream ms = new MemoryStream();
-                using (BinaryWriter w = new BinaryWriter(ms, System.Text.Encoding.UTF8, true))
+                using MemoryStream ms = new();
+                using (BinaryWriter w = new(ms, System.Text.Encoding.UTF8, true))
                 {
                     w.Write(NetProtocol.Version);
                     w.Write(ServerName);
@@ -77,7 +77,7 @@ public sealed class NetSession : IDisposable
     /// <summary>Crée le serveur : ouvre le port UDP 27999 et attend les joueurs.</summary>
     public static NetSession Host(string name, int port = NetProtocol.Port)
     {
-        NetSession s = new NetSession(true, name, port) { MyId = 1, ServerName = name, State = NetState.Lobby };
+        NetSession s = new(true, name, port) { MyId = 1, ServerName = name, State = NetState.Lobby };
         return s;
     }
 
@@ -85,7 +85,7 @@ public sealed class NetSession : IDisposable
     public static NetSession Join(string address, string name)
     {
         IPEndPoint ep = Resolve(address);
-        NetSession s = new NetSession(false, name, 0) { State = NetState.Connecting, ServerEndPoint = ep };
+        NetSession s = new(false, name, 0) { State = NetState.Connecting, ServerEndPoint = ep };
         s._server = s._net.Connect(ep);
         s._connectStart = s._net.Now;
         s._net.Send(s._server, NetMessage.Build(MessageType.Hello, w =>
@@ -179,41 +179,41 @@ public sealed class NetSession : IDisposable
         switch (type)
         {
             case MessageType.Hello:
-            {
-                int version = r.ReadInt32();
-                string name = r.ReadString().Trim();
-                if (version != NetProtocol.Version)
                 {
-                    Refuse(from, "&WrongVersion");
-                    return;
+                    int version = r.ReadInt32();
+                    string name = r.ReadString().Trim();
+                    if (version != NetProtocol.Version)
+                    {
+                        Refuse(from, "&WrongVersion");
+                        return;
+                    }
+                    if (State != NetState.Lobby)
+                    {
+                        Refuse(from, "Partie déjà commencée");
+                        return;
+                    }
+                    if (Players.Count >= 7)
+                    {
+                        Refuse(from, "&ServerFull");
+                        return;
+                    }
+                    // pseudo déjà pris : un numéro est ajouté
+                    string unique = name.Length == 0 ? "Joueur" : name;
+                    for (int k = 2; unique.Equals(MyName, StringComparison.OrdinalIgnoreCase) || Players.Any(x => x.Name.Equals(unique, StringComparison.OrdinalIgnoreCase)); k++)
+                        unique = $"{name} ({k})";
+                    from.PlayerId = _nextPlayer++;
+                    PlayerInfo np = new() { Id = from.PlayerId, Name = unique };
+                    Players.Add(np);
+                    _net.Send(from, NetMessage.Build(MessageType.Welcome, w =>
+                    {
+                        w.Write(np.Id);
+                        w.Write(unique);
+                        w.Write(MyName);
+                    }));
+                    Event(NetEventKind.PlayerJoined, np.Id, unique);
+                    SendLobby();
+                    break;
                 }
-                if (State != NetState.Lobby)
-                {
-                    Refuse(from, "Partie déjà commencée");
-                    return;
-                }
-                if (Players.Count >= 7)
-                {
-                    Refuse(from, "&ServerFull");
-                    return;
-                }
-                // pseudo déjà pris : un numéro est ajouté
-                string unique = name.Length == 0 ? "Joueur" : name;
-                for (int k = 2; unique.Equals(MyName, StringComparison.OrdinalIgnoreCase) || Players.Any(x => x.Name.Equals(unique, StringComparison.OrdinalIgnoreCase)); k++)
-                    unique = $"{name} ({k})";
-                from.PlayerId = _nextPlayer++;
-                PlayerInfo np = new PlayerInfo { Id = from.PlayerId, Name = unique };
-                Players.Add(np);
-                _net.Send(from, NetMessage.Build(MessageType.Welcome, w =>
-                {
-                    w.Write(np.Id);
-                    w.Write(unique);
-                    w.Write(MyName);
-                }));
-                Event(NetEventKind.PlayerJoined, np.Id, unique);
-                SendLobby();
-                break;
-            }
             case MessageType.SetReady when p != null:
                 p.Ready = r.ReadBoolean();
                 SendLobby();
@@ -228,21 +228,21 @@ public sealed class NetSession : IDisposable
                 p.LastStep = Math.Max(p.LastStep, r.ReadInt32());
                 break;
             case MessageType.CommandRequest when p != null && State == NetState.Playing:
-            {
-                NetCommand c = NetCommand.Read(r);
-                c.Player = p.Id;
-                Schedule(c);
-                break;
-            }
+                {
+                    NetCommand c = NetCommand.Read(r);
+                    c.Player = p.Id;
+                    Schedule(c);
+                    break;
+                }
             case MessageType.Hash when p != null:
-            {
-                int step = r.ReadInt32();
-                ulong h = r.ReadUInt64();
-                p.LastStep = Math.Max(p.LastStep, step);
-                if (_hashes.TryGetValue(step, out ulong mine) && mine != h)
-                    Event(NetEventKind.Desync, p.Id, p.Name, step);
-                break;
-            }
+                {
+                    int step = r.ReadInt32();
+                    ulong h = r.ReadUInt64();
+                    p.LastStep = Math.Max(p.LastStep, step);
+                    if (_hashes.TryGetValue(step, out ulong mine) && mine != h)
+                        Event(NetEventKind.Desync, p.Id, p.Name, step);
+                    break;
+                }
         }
     }
 
@@ -398,23 +398,23 @@ public sealed class NetSession : IDisposable
                 Event(NetEventKind.Lost, text: r.ReadString());
                 break;
             case MessageType.Lobby:
-            {
-                Mission = r.ReadString();
-                Difficulty = r.ReadString();
-                Night = r.ReadBoolean();
-                int n = r.ReadInt32();
-                Players.Clear();
-                for (int i = 0; i < n; i++)
                 {
-                    PlayerInfo p = new PlayerInfo { Id = r.ReadInt32(), Name = r.ReadString(), Ready = r.ReadBoolean() };
-                    if (p.Id == 1)
-                        ServerName = p.Name;
-                    if (p.Id != MyId)
-                        Players.Add(p);
+                    Mission = r.ReadString();
+                    Difficulty = r.ReadString();
+                    Night = r.ReadBoolean();
+                    int n = r.ReadInt32();
+                    Players.Clear();
+                    for (int i = 0; i < n; i++)
+                    {
+                        PlayerInfo p = new() { Id = r.ReadInt32(), Name = r.ReadString(), Ready = r.ReadBoolean() };
+                        if (p.Id == 1)
+                            ServerName = p.Name;
+                        if (p.Id != MyId)
+                            Players.Add(p);
+                    }
+                    Event(NetEventKind.LobbyChanged);
+                    break;
                 }
-                Event(NetEventKind.LobbyChanged);
-                break;
-            }
             case MessageType.StartGame:
                 Mission = r.ReadString();
                 Difficulty = r.ReadString();
@@ -430,14 +430,14 @@ public sealed class NetSession : IDisposable
                 Event(NetEventKind.BeginMission);
                 break;
             case MessageType.Command:
-            {
-                NetCommand c = NetCommand.Read(r);
-                if (_resyncing)
-                    ResyncCommands.Add(c);
-                else
-                    _pending.Add(c);
-                break;
-            }
+                {
+                    NetCommand c = NetCommand.Read(r);
+                    if (_resyncing)
+                        ResyncCommands.Add(c);
+                    else
+                        _pending.Add(c);
+                    break;
+                }
             case MessageType.Allow:
                 AllowedStep = Math.Max(AllowedStep, r.ReadInt32());
                 break;
@@ -491,7 +491,7 @@ public sealed class NetSession : IDisposable
     /// <summary>Ordres à appliquer avant de calculer le pas <paramref name="step"/> (dans l'ordre où le serveur les a reçus).</summary>
     public List<NetCommand> TakeDue(int step)
     {
-        List<NetCommand> due = _pending.Where(c => c.Step <= step).ToList();
+        List<NetCommand> due = [.. _pending.Where(c => c.Step <= step)];
         if (due.Count > 0)
             _pending.RemoveAll(c => c.Step <= step);
         return due;

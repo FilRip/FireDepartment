@@ -7,9 +7,9 @@ namespace OpenFD.Mpeg;
 /// </summary>
 internal sealed class MpegDemuxer
 {
-    public byte[] Video = Array.Empty<byte>();
+    public byte[] Video = [];
     public int VideoLength;
-    public byte[] Audio = Array.Empty<byte>();
+    public byte[] Audio = [];
     public int AudioLength;
     /// <summary>Heure (s) du premier paquet d'image et de son, -1 si inconnue : écart de départ entre les deux.</summary>
     public double VideoStart = -1, AudioStart = -1;
@@ -19,14 +19,14 @@ internal sealed class MpegDemuxer
 
     public static MpegDemuxer Read(byte[] file)
     {
-        MpegDemuxer d = new MpegDemuxer();
+        MpegDemuxer d = new();
         if (file.Length >= 4 && file[3] == 0xB3)
         {
             d.Video = file;
             d.VideoLength = file.Length;
             return d;
         }
-        MemoryStream video = new MemoryStream(), audio = new MemoryStream();
+        MemoryStream video = new(), audio = new();
         int videoId = -1, audioId = -1;
         int at = 0;
         while (at + 4 <= file.Length)

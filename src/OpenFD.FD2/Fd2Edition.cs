@@ -13,7 +13,7 @@ public sealed class Fd2Edition : IEdition
     // pas d'histoire dans FD2 : les lignes du briefing de la mission (« &BriefingSuburb_Line1 », « …_Line2 »…)
     public IReadOnlyList<string> CampaignStory(Localization loc, string missionDir, string? storyKey)
     {
-        List<string> lines = new List<string>();
+        List<string> lines = [];
         for (int i = 1; i < 30; i++)
         {
             string key = $"Briefing{missionDir}_Line{i}";

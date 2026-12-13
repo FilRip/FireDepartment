@@ -1,4 +1,5 @@
 using System.Numerics;
+
 using OpenFD.Fire;
 
 namespace OpenFD.Game;
@@ -42,10 +43,10 @@ public sealed partial class UnitManager
     private const int HoseMaxPoints = 600;
 
     /// <summary>Messages pour le joueur (clés de texte, OpenFDGame les traduit et les met dans le panneau des messages).</summary>
-    public List<string> Notices { get; } = new();
+    public List<string> Notices { get; } = [];
 
     /// <summary>Tuyaux de la partie (tenus, rembobinés ou à terre).</summary>
-    public List<Hose> Hoses { get; } = new();
+    public List<Hose> Hoses { get; } = [];
 
     private int _nextHoseId = 1;
 
@@ -61,21 +62,21 @@ public sealed partial class UnitManager
     /// <summary>Raccord du tuyau sur le camion (côté donné dans son repère), à mi-hauteur : il suit le camion qui roule.</summary>
     public static Vector3 HoseOutlet(Unit v, Vector2 side)
     {
-        Vector2 fwd = new Vector2(MathF.Cos(v.Heading), MathF.Sin(v.Heading));
-        Vector2 left = new Vector2(-fwd.Y, fwd.X);
+        Vector2 fwd = new(MathF.Cos(v.Heading), MathF.Sin(v.Heading));
+        Vector2 left = new(-fwd.Y, fwd.X);
         return v.Position + new Vector3(fwd * side.X + left * side.Y, 70);
     }
 
     /// <summary>Côté du camion (repère du camion) tourné vers <paramref name="towards"/> : flanc, un peu en arrière du milieu.</summary>
     public static Vector2 HoseSideOf(Unit v, Vector3 towards)
     {
-        Vector2 fwd = new Vector2(MathF.Cos(v.Heading), MathF.Sin(v.Heading));
-        Vector2 left = new Vector2(-fwd.Y, fwd.X);
-        Vector2 to = new Vector2(towards.X - v.Position.X, towards.Y - v.Position.Y);
+        Vector2 fwd = new(MathF.Cos(v.Heading), MathF.Sin(v.Heading));
+        Vector2 left = new(-fwd.Y, fwd.X);
+        Vector2 to = new(towards.X - v.Position.X, towards.Y - v.Position.Y);
         return new Vector2(-60, Vector2.Dot(left, to) < 0 ? -115 : 115);
     }
 
-    private Vector3 HoseGround(Vector3 p) => new Vector3(p.X, p.Y, GroundZ(new Vector2(p.X, p.Y)));
+    private Vector3 HoseGround(Vector3 p) => new(p.X, p.Y, GroundZ(new Vector2(p.X, p.Y)));
 
     /// <summary>Hauteur (cm) où le tuyau sort d'un enrouleur : au milieu du tambour.</summary>
     private const float ReelOutletHeight = 40f;
@@ -87,14 +88,14 @@ public sealed partial class UnitManager
     /// <summary>Tuyau neuf du camion pour ce pompier : il le tient, et reçoit l'agent du camion.</summary>
     private Hose GiveHose(Unit u, Unit truck)
     {
-        Hose h = new Hose { Id = _nextHoseId++, Truck = truck, Agent = SupplyAgentOf(truck), Side = HoseSideOf(truck, u.Position), State = HoseState.Held, Holder = u };
+        Hose h = new() { Id = _nextHoseId++, Truck = truck, Agent = SupplyAgentOf(truck), Side = HoseSideOf(truck, u.Position), State = HoseState.Held, Holder = u };
         return Start(u, h);
     }
 
     /// <summary>Tuyau neuf de l'enrouleur pour ce pompier : il le tient, et reçoit l'agent de l'enrouleur.</summary>
     private Hose GiveHose(Unit u, WaterReel reel)
     {
-        Hose h = new Hose { Id = _nextHoseId++, Reel = reel, Agent = reel.Agent, State = HoseState.Held, Holder = u };
+        Hose h = new() { Id = _nextHoseId++, Reel = reel, Agent = reel.Agent, State = HoseState.Held, Holder = u };
         return Start(u, h);
     }
 
@@ -277,7 +278,7 @@ public sealed partial class UnitManager
         int n = h.Points.Count;
         if (n == 0)
             return 0;
-        Vector2 me = new Vector2(holder.X, holder.Y);
+        Vector2 me = new(holder.X, holder.Y);
         float total = 0;
         for (int i = 1; i < n; i++)
             total += Vector2.Distance(new Vector2(h.Points[i - 1].X, h.Points[i - 1].Y), new Vector2(h.Points[i].X, h.Points[i].Y));
@@ -286,7 +287,7 @@ public sealed partial class UnitManager
         float best = float.MaxValue;
         for (int i = n - 1; i >= 0; i--)
         {
-            Vector2 p = new Vector2(h.Points[i].X, h.Points[i].Y);
+            Vector2 p = new(h.Points[i].X, h.Points[i].Y);
             if (total - along > window && i < n - 1)
                 break;
             best = MathF.Min(best, along + Vector3.Distance(h.Points[i], holder));
@@ -328,7 +329,7 @@ public sealed partial class UnitManager
         if (u.Target is { } fire)
         {
             if (!_autoGiveUp.TryGetValue(u.Id, out Dictionary<uint, float>? given))
-                _autoGiveUp[u.Id] = given = new();
+                _autoGiveUp[u.Id] = given = [];
             given[fire.Id] = _s.Time + 10;
         }
         u.Path.Clear();

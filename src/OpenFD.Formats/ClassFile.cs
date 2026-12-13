@@ -9,8 +9,8 @@ namespace OpenFD.Formats;
 /// </summary>
 public sealed class ClassFile
 {
-    private readonly Dictionary<string, Dictionary<string, string>> _values = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, Dictionary<string, string>> _types = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Dictionary<string, string>> _values = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, Dictionary<string, string>> _types = [with(StringComparer.OrdinalIgnoreCase)];
     public string Path { get; private set; } = "";
 
     public IEnumerable<string> Sections => _values.Keys;
@@ -27,7 +27,7 @@ public sealed class ClassFile
     public bool GetBool(string section, string key, bool fallback = false) => GetInt(section, key, fallback ? 1 : 0) != 0;
 
     public IReadOnlyDictionary<string, string> Section(string name) =>
-        _values.TryGetValue(name, out Dictionary<string, string>? s) ? s : new Dictionary<string, string>();
+        _values.TryGetValue(name, out Dictionary<string, string>? s) ? s : [];
 
     public string? TypeOf(string section, string key) =>
         _types.TryGetValue(section, out Dictionary<string, string>? s) && s.TryGetValue(key, out string? v) ? v : null;
@@ -35,12 +35,12 @@ public sealed class ClassFile
     /// <summary>Charge un fichier et ses inclusions. relPath est relatif à Data (ex. « Design\Hotpoint\ground_L.class »).</summary>
     public static ClassFile Load(GameFiles files, string relPath, Dictionary<string, ClassFile>? cache = null)
     {
-        cache ??= new(StringComparer.OrdinalIgnoreCase);
+        cache ??= [with(StringComparer.OrdinalIgnoreCase)];
         relPath = Pak.Normalize(relPath);
         if (cache.TryGetValue(relPath, out ClassFile? c))
             return c;
         byte[] bytes = files.Read(relPath);
-        ClassFile result = new ClassFile { Path = relPath };
+        ClassFile result = new() { Path = relPath };
         cache[relPath] = result;
         string dir = relPath.Contains('\\') ? relPath[..relPath.LastIndexOf('\\')] : "";
         ClassFile own = Parse(Encoding.Latin1.GetString(bytes), out List<string>? includes);
@@ -61,8 +61,8 @@ public sealed class ClassFile
     public static ClassFile Load(GameFiles files, string relPath, string text)
     {
         relPath = Pak.Normalize(relPath);
-        Dictionary<string, ClassFile> cache = new(StringComparer.OrdinalIgnoreCase);
-        ClassFile result = new ClassFile { Path = relPath };
+        Dictionary<string, ClassFile> cache = [with(StringComparer.OrdinalIgnoreCase)];
+        ClassFile result = new() { Path = relPath };
         string dir = relPath.Contains('\\') ? relPath[..relPath.LastIndexOf('\\')] : "";
         ClassFile own = Parse(text, out List<string>? includes);
         foreach (string inc in includes)
@@ -77,7 +77,7 @@ public sealed class ClassFile
 
     private static string Combine(string dir, string rel)
     {
-        List<string> parts = new List<string>(dir.Split('\\', StringSplitOptions.RemoveEmptyEntries));
+        List<string> parts = [.. dir.Split('\\', StringSplitOptions.RemoveEmptyEntries)];
         foreach (string seg in rel.Replace('/', '\\').Split('\\', StringSplitOptions.RemoveEmptyEntries))
         {
             if (seg == "..")
@@ -96,14 +96,14 @@ public sealed class ClassFile
         foreach ((string? sec, Dictionary<string, string>? kv) in other._values)
         {
             if (!_values.TryGetValue(sec, out Dictionary<string, string>? dst))
-                _values[sec] = dst = new(StringComparer.OrdinalIgnoreCase);
+                _values[sec] = dst = [with(StringComparer.OrdinalIgnoreCase)];
             foreach ((string? k, string? v) in kv)
                 dst[k] = v;
         }
         foreach ((string? sec, Dictionary<string, string>? kv) in other._types)
         {
             if (!_types.TryGetValue(sec, out Dictionary<string, string>? dst))
-                _types[sec] = dst = new(StringComparer.OrdinalIgnoreCase);
+                _types[sec] = dst = [with(StringComparer.OrdinalIgnoreCase)];
             foreach ((string? k, string? v) in kv)
                 dst[k] = v;
         }
@@ -111,8 +111,8 @@ public sealed class ClassFile
 
     private static ClassFile Parse(string text, out List<string> includes)
     {
-        includes = new();
-        ClassFile cf = new ClassFile();
+        includes = [];
+        ClassFile cf = new();
         string section = "";
         foreach (string rawLine in text.Split('\n'))
         {
@@ -142,7 +142,7 @@ public sealed class ClassFile
             if (target == cf._types)
                 key = key[..^5];
             if (!target.TryGetValue(section, out Dictionary<string, string>? s))
-                target[section] = s = new(StringComparer.OrdinalIgnoreCase);
+                target[section] = s = [with(StringComparer.OrdinalIgnoreCase)];
             s[key] = val;
         }
         return cf;

@@ -24,8 +24,8 @@ internal sealed class BikFile : IDisposable
     public int FpsDen { get; }
     public int VideoFlags { get; }
     public int Tracks { get; }
-    public int[] TrackRate { get; } = Array.Empty<int>();
-    public int[] TrackFlags { get; } = Array.Empty<int>();
+    public int[] TrackRate { get; } = [];
+    public int[] TrackFlags { get; } = [];
     public bool[] Keyframe { get; }
 
     /// <summary>Le fichier commence par « BIK » (Bink 1).</summary>

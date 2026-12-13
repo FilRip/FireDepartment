@@ -1,9 +1,11 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
+
 using OpenFD.Fire;
 using OpenFD.Formats;
 using OpenFD.Game;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
@@ -11,14 +13,14 @@ namespace OpenFD.MG;
 // éditeur : les objets de la mission ouverte (chargement, dessin, choix à la souris, déplacement, pose, suppression)
 public sealed partial class OpenFDGame
 {
-    private readonly List<EditorObject> _edObjects = new();
+    private readonly List<EditorObject> _edObjects = [];
     private EditorObject? _edSel;
     private Level _edLevel = null!;
     private string _edMission = "";
     private bool _edAllFires;              // montrer aussi les foyers éteints au départ (touche F)
-    private readonly Dictionary<string, ClassFile?> _edClasses = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, (SN.Vector3 min, SN.Vector3 max)?> _edBoxes = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, bool> _edModelOk = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, ClassFile?> _edClasses = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, (SN.Vector3 min, SN.Vector3 max)?> _edBoxes = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, bool> _edModelOk = [with(StringComparer.OrdinalIgnoreCase)];
     private BasicEffect? _edFx;
 
     // déplacement de l'objet choisi (bouton gauche glissé)
@@ -35,7 +37,7 @@ public sealed partial class OpenFDGame
     private float _edDragDz;
 
     // classes faites par l'éditeur, pas encore écrites (pompier aux outils choisis) : chemin dans Data → texte
-    private readonly Dictionary<string, string> _edNewClasses = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _edNewClasses = [with(StringComparer.OrdinalIgnoreCase)];
 
     private ClassFile? EdClass(string classPath)
     {
@@ -167,8 +169,11 @@ public sealed partial class OpenFDGame
                 {
                     e = new EditorObject
                     {
-                        Source = o, Kind = EditorItemKind.Tree, TreeModel = tree,
-                        TreeHeight = c.GetFloat("SPEEDTREE", "TreeHeight", 1000), TreeSeed = c.GetInt("SPEEDTREE", "TreeSeed", 1),
+                        Source = o,
+                        Kind = EditorItemKind.Tree,
+                        TreeModel = tree,
+                        TreeHeight = c.GetFloat("SPEEDTREE", "TreeHeight", 1000),
+                        TreeSeed = c.GetInt("SPEEDTREE", "TreeSeed", 1),
                     };
                     break;
                 }
@@ -243,7 +248,7 @@ public sealed partial class OpenFDGame
     {
         if (_edBoxes.TryGetValue(model, out (SN.Vector3 min, SN.Vector3 max)? b))
             return b;
-        SN.Vector3 lo = new SN.Vector3(float.MaxValue), hi = new SN.Vector3(float.MinValue);
+        SN.Vector3 lo = new(float.MaxValue), hi = new(float.MinValue);
         try
         {
             foreach (SceneAssets.Node part in _assets.ModelParts(model))
@@ -323,7 +328,7 @@ public sealed partial class OpenFDGame
     partial void EditorRender3D(float time)
     {
         GraphicsDevice gd = GraphicsDevice;
-        BoundingFrustum view = new BoundingFrustum(_viewProj.X());
+        BoundingFrustum view = new(_viewProj.X());
         gd.DepthStencilState = DepthStencilState.Default;
         gd.BlendState = BlendState.Opaque;
         gd.RasterizerState = RasterizerState.CullNone;
@@ -347,7 +352,7 @@ public sealed partial class OpenFDGame
 
     partial void EditorShadows()
     {
-        BoundingFrustum light = new BoundingFrustum(_lightVp);
+        BoundingFrustum light = new(_lightVp);
         if (_edTerrain != null)
             DrawMesh(_edTerrain, Matrix.Identity);
         foreach (EditorObject e in _edObjects)
@@ -376,7 +381,7 @@ public sealed partial class OpenFDGame
         {
             (int bark, int leaves, float h, float y0) v = TreeVariant(e.TreeModel!, e.TreeSeed);
             SN.Matrix4x4 w = TreeWorld(v, e.TreeHeight, e.Shown);
-            BoundingSphere bounds = new BoundingSphere(new Vector3(e.Shown.M41, e.Shown.M42, e.Shown.M43 + e.TreeHeight / 2), e.TreeHeight * 0.75f);
+            BoundingSphere bounds = new(new Vector3(e.Shown.M41, e.Shown.M42, e.Shown.M43 + e.TreeHeight / 2), e.TreeHeight * 0.75f);
             _treeDraw[v.bark].at.Add((w.X(), bounds));
             _treeDraw[v.leaves].at.Add((w.X(), bounds));
         }
@@ -391,7 +396,7 @@ public sealed partial class OpenFDGame
         DrawMesh(_treeDraw[v.leaves].mesh, w.X());
     }
 
-    private readonly List<VertexPositionColor> _edLines = new(), _edTris = new();
+    private readonly List<VertexPositionColor> _edLines = [], _edTris = [];
 
     private void EdLine3(SN.Vector3 a, SN.Vector3 b, Color c)
     {
@@ -402,7 +407,7 @@ public sealed partial class OpenFDGame
     private void EdBox3(SN.Vector3 min, SN.Vector3 max, SN.Matrix4x4 w, Color c)
     {
         SN.Vector3 P(int i) => SN.Vector3.Transform(new SN.Vector3((i & 1) != 0 ? max.X : min.X, (i & 2) != 0 ? max.Y : min.Y, (i & 4) != 0 ? max.Z : min.Z), w);
-        int[] edges = { 0, 1, 1, 3, 3, 2, 2, 0, 4, 5, 5, 7, 7, 6, 6, 4, 0, 4, 1, 5, 2, 6, 3, 7 };
+        int[] edges = [0, 1, 1, 3, 3, 2, 2, 0, 4, 5, 5, 7, 7, 6, 6, 4, 0, 4, 1, 5, 2, 6, 3, 7];
         for (int i = 0; i < edges.Length; i += 2)
             EdLine3(P(edges[i]), P(edges[i + 1]), c);
     }
@@ -429,55 +434,55 @@ public sealed partial class OpenFDGame
                         SN.Vector3.Transform(new(e.BoxMax.X, e.BoxMax.Y, 3), w), SN.Vector3.Transform(new(e.BoxMin.X, e.BoxMax.Y, 3), w), new Color(80, 230, 110, 60));
                     break;
                 case EditorItemKind.FlameJet:
-                {
-                    // le jet : un trait orange de la sortie (à HEIGHT au-dessus de l'objet) jusqu'au bout, avec une pointe
-                    Color orange = new Color(255, 130, 30);
-                    float h = FlameJetClass.Height, len = e.Size.X, half = e.Size.Y / 2;
-                    SN.Vector3 P(float x, float y, float z) => SN.Vector3.Transform(new SN.Vector3(x, y, z), w);
-                    EdLine3(P(0, 0, 0), P(0, 0, h), orange);
-                    EdLine3(P(0, 0, h), P(len, 0, h), orange);
-                    EdLine3(P(0, -half / 3, h), P(len, -half, h), orange);
-                    EdLine3(P(0, half / 3, h), P(len, half, h), orange);
-                    EdLine3(P(len, 0, h), P(len - 60, -40, h), orange);
-                    EdLine3(P(len, 0, h), P(len - 60, 40, h), orange);
-                    break;
-                }
+                    {
+                        // le jet : un trait orange de la sortie (à HEIGHT au-dessus de l'objet) jusqu'au bout, avec une pointe
+                        Color orange = new(255, 130, 30);
+                        float h = FlameJetClass.Height, len = e.Size.X, half = e.Size.Y / 2;
+                        SN.Vector3 P(float x, float y, float z) => SN.Vector3.Transform(new SN.Vector3(x, y, z), w);
+                        EdLine3(P(0, 0, 0), P(0, 0, h), orange);
+                        EdLine3(P(0, 0, h), P(len, 0, h), orange);
+                        EdLine3(P(0, -half / 3, h), P(len, -half, h), orange);
+                        EdLine3(P(0, half / 3, h), P(len, half, h), orange);
+                        EdLine3(P(len, 0, h), P(len - 60, -40, h), orange);
+                        EdLine3(P(len, 0, h), P(len - 60, 40, h), orange);
+                        break;
+                    }
                 case EditorItemKind.RoofMask:
                     EdQuad3(SN.Vector3.Transform(new(e.BoxMin.X, e.BoxMin.Y, 0), w), SN.Vector3.Transform(new(e.BoxMax.X, e.BoxMin.Y, 0), w),
                         SN.Vector3.Transform(new(e.BoxMax.X, e.BoxMax.Y, 0), w), SN.Vector3.Transform(new(e.BoxMin.X, e.BoxMax.Y, 0), w), new Color(0, 0, 0, 235));
                     break;
                 case EditorItemKind.Camera when SN.Vector3.Distance(e.Position, CurrentPose().eye) > 400:
-                {
-                    // petite pyramide : la caméra regarde vers −Y de son repère (comme les repères de caméra du jeu : WaypointPose)
-                    Color blue = new Color(90, 170, 255);
-                    SN.Vector3 o = w.Translation;
-                    SN.Vector3 f = -SN.Vector3.Normalize(new SN.Vector3(w.M21, w.M22, w.M23)) * 260;
-                    SN.Vector3 r = SN.Vector3.Normalize(new SN.Vector3(w.M11, w.M12, w.M13)) * 110, u = SN.Vector3.Normalize(new SN.Vector3(w.M31, w.M32, w.M33)) * 80;
-                    SN.Vector3[] c = { o + f + r + u, o + f - r + u, o + f - r - u, o + f + r - u };
-                    for (int i = 0; i < 4; i++)
                     {
-                        EdLine3(o, c[i], blue);
-                        EdLine3(c[i], c[(i + 1) % 4], blue);
+                        // petite pyramide : la caméra regarde vers −Y de son repère (comme les repères de caméra du jeu : WaypointPose)
+                        Color blue = new(90, 170, 255);
+                        SN.Vector3 o = w.Translation;
+                        SN.Vector3 f = -SN.Vector3.Normalize(new SN.Vector3(w.M21, w.M22, w.M23)) * 260;
+                        SN.Vector3 r = SN.Vector3.Normalize(new SN.Vector3(w.M11, w.M12, w.M13)) * 110, u = SN.Vector3.Normalize(new SN.Vector3(w.M31, w.M32, w.M33)) * 80;
+                        SN.Vector3[] c = [o + f + r + u, o + f - r + u, o + f - r - u, o + f + r - u];
+                        for (int i = 0; i < 4; i++)
+                        {
+                            EdLine3(o, c[i], blue);
+                            EdLine3(c[i], c[(i + 1) % 4], blue);
+                        }
+                        EdBox3(new(-40, -40, -40), new(40, 40, 40), w, blue);
+                        break;
                     }
-                    EdBox3(new(-40, -40, -40), new(40, 40, 40), w, blue);
-                    break;
-                }
                 case EditorItemKind.Waypoint:
-                {
-                    Color c = new Color(120, 190, 255);
-                    SN.Vector3 o = e.Position;
-                    EdLine3(o, o + new SN.Vector3(0, 0, 160), c);
-                    EdLine3(o + new SN.Vector3(-40, 0, 120), o + new SN.Vector3(40, 0, 120), c);
-                    EdLine3(o + new SN.Vector3(0, -40, 120), o + new SN.Vector3(0, 40, 120), c);
-                    break;
-                }
+                    {
+                        Color c = new(120, 190, 255);
+                        SN.Vector3 o = e.Position;
+                        EdLine3(o, o + new SN.Vector3(0, 0, 160), c);
+                        EdLine3(o + new SN.Vector3(-40, 0, 120), o + new SN.Vector3(40, 0, 120), c);
+                        EdLine3(o + new SN.Vector3(0, -40, 120), o + new SN.Vector3(0, 40, 120), c);
+                        break;
+                    }
             }
         }
         EdHeightCursor();
         EdCellMarks();
         if (_edDrag is { Model: null, TreeModel: null } di && _edDragAt is { } at)
         {
-            EditorObject ghost = new EditorObject { Source = _edLevel.Objects[0], Kind = di.Kind, Position = at, Euler = _edDragEuler };
+            EditorObject ghost = new() { Source = _edLevel.Objects[0], Kind = di.Kind, Position = at, Euler = _edDragEuler };
             ghost.Size = di.Kind == EditorItemKind.RoofMask ? new SN.Vector2(400, 400) : new SN.Vector2(1, 1);
             (SN.Vector3 min, SN.Vector3 max) gb = EdMarkerBox(ghost);
             if (di.Kind == EditorItemKind.Zone)
@@ -537,7 +542,7 @@ public sealed partial class OpenFDGame
     private void EdDrawFires()
     {
         Texture2D? tex = FlameTexture(DefaultFlameModel);
-        List<VertexPositionColorTexture> flames = new List<VertexPositionColorTexture>(), dots = new List<VertexPositionColorTexture>();
+        List<VertexPositionColorTexture> flames = [], dots = [];
         SN.Vector3 right = SN.Vector3.Normalize(new SN.Vector3(_view.M11, _view.M21, _view.M31));
         SN.Vector3 up = SN.Vector3.UnitZ;
         const int Frame = 9;
@@ -554,7 +559,7 @@ public sealed partial class OpenFDGame
                 SN.Vector3 b = e.Position + new SN.Vector3(0, 0, 5);
                 SN.Vector3 r = right * (w / 2);
                 SN.Vector3 tint = FlameTint(e.FireClass?.FireType ?? 'A', 0.4f + 0.5f * k);
-                Color col = new Color(tint.X, tint.Y, tint.Z, 1f);
+                Color col = new(tint.X, tint.Y, tint.Z, 1f);
                 EdQuadTex(flames, b - r, b + r, b + r + up * h, b - r + up * h, col, u0, v1, u1, v0);
             }
             else
@@ -882,7 +887,7 @@ public sealed partial class OpenFDGame
     {
         if (_edOtherLevels != null)
             return _edOtherLevels;
-        _edOtherLevels = new List<Level>();
+        _edOtherLevels = [];
         foreach (string lv in _files.List("Design\\Mission\\").Where(p => p.EndsWith(".level", StringComparison.OrdinalIgnoreCase)))
         {
             try

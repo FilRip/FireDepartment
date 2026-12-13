@@ -1,7 +1,8 @@
-using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
+
 using OpenFD.Game;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
@@ -32,7 +33,7 @@ public sealed partial class OpenFDGame
         public bool Classified, OnMini;
     }
 
-    private readonly Dictionary<long, Finger> _fingers = new();
+    private readonly Dictionary<long, Finger> _fingers = [];
     private double _touchClock, _touchLast = -10;
     private (float x, float y, bool others)? _tap;   // doigt levé à cette image (toucher, sans glisser)
     private bool _doubleTap;                         // deuxième toucher rapide au même endroit, à cette image
@@ -171,7 +172,7 @@ public sealed partial class OpenFDGame
         if (!TouchActive)
             return false;
         _dragL = _dragR = _dragM = false;
-        List<Finger> fs = _fingers.Values.ToList();
+        List<Finger> fs = [.. _fingers.Values];
         foreach (Finger f in fs.Where(f => !f.Classified))
         {
             f.Classified = true;
@@ -184,15 +185,15 @@ public sealed partial class OpenFDGame
             if (MiniToWorld(f.X, f.Y) is { } mw)
                 MiniLook(mw);
         }
-        List<Finger> free = fs.Where(f => !f.OnMini).ToList();
+        List<Finger> free = [.. fs.Where(f => !f.OnMini)];
         if (free.Count >= 2)
         {
             // deux doigts qui bougent : pincer (zoom), tourner (rotation), glisser ensemble (inclinaison)
             Finger a = free[0], b = free[1];
             if (a.Moved || b.Moved)
             {
-                SN.Vector2 pa = new SN.Vector2(a.FrameX, a.FrameY), pb = new SN.Vector2(b.FrameX, b.FrameY);
-                SN.Vector2 ca = new SN.Vector2(a.X, a.Y), cb = new SN.Vector2(b.X, b.Y);
+                SN.Vector2 pa = new(a.FrameX, a.FrameY), pb = new(b.FrameX, b.FrameY);
+                SN.Vector2 ca = new(a.X, a.Y), cb = new(b.X, b.Y);
                 float d0 = SN.Vector2.Distance(pa, pb), d1 = SN.Vector2.Distance(ca, cb);
                 if (d0 > 10 && d1 > 10)
                     _dist = Math.Clamp(_dist * d0 / d1, 300, 60000);
@@ -339,7 +340,7 @@ public sealed partial class OpenFDGame
         float r = 60 * _scale;
         if (Ground(x, y) is { } g)
         {
-            SN.Vector3 p = new SN.Vector3(g, _session.Units.GroundZ(g));
+            SN.Vector3 p = new(g, _session.Units.GroundZ(g));
             if (Project(p) is { } c0)
             {
                 float rx = Project(p + new SN.Vector3(RadialRange, 0, 0)) is { } c1 ? SN.Vector2.Distance(c0, c1) : 0;
@@ -348,7 +349,7 @@ public sealed partial class OpenFDGame
             }
         }
         float step = MathF.Max(6 * _scale, r / 7);
-        Dictionary<(Cur, bool), (float x, float y, float d)> best = new();
+        Dictionary<(Cur, bool), (float x, float y, float d)> best = [];
         float kx = _winW / (float)Math.Max(1, _fbW), ky = _winH / (float)Math.Max(1, _fbH);
         for (float sy = -r; sy <= r; sy += step)
             for (float sx = -r; sx <= r; sx += step)
@@ -367,15 +368,15 @@ public sealed partial class OpenFDGame
                 }
             }
         // la même icône avec et sans Ctrl : celle sans Ctrl suffit
-        return best.Where(kv => !(kv.Key.Item2 && best.ContainsKey((kv.Key.Item1, false))))
-            .OrderBy(kv => kv.Value.d).Select(kv => new RadialItem(kv.Key.Item1, kv.Key.Item2, kv.Value.x, kv.Value.y, null)).ToList();
+        return [.. best.Where(kv => !(kv.Key.Item2 && best.ContainsKey((kv.Key.Item1, false))))
+            .OrderBy(kv => kv.Value.d).Select(kv => new RadialItem(kv.Key.Item1, kv.Key.Item2, kv.Value.x, kv.Value.y, null))];
     }
 
     /// <summary>Véhicule touché, des pompiers choisis : ses ordres (aller y remplir l'eau, monter à bord…) et le choisir lui.</summary>
     private void OpenVehicleRadial(float x, float y, Unit v)
     {
         (float cx, float cy) = Fb(x, y);
-        List<RadialItem> items = new List<RadialItem>();
+        List<RadialItem> items = [];
         Cur plain = CursorWith(x, y, false), ctrl = CursorWith(x, y, true);
         if (Useful(plain))
             items.Add(new RadialItem(plain, false, x, y, null));
@@ -403,7 +404,7 @@ public sealed partial class OpenFDGame
     /// <summary>Icônes du cercle : centres (écran) et rayon d'une icône.</summary>
     private List<(RadialItem item, float x, float y)> RadialLayout(out float iconR)
     {
-        List<(RadialItem, float, float)> res = new();
+        List<(RadialItem, float, float)> res = [];
         iconR = 30 * _scale;
         if (_radial is not { } r)
             return res;
@@ -461,10 +462,21 @@ public sealed partial class OpenFDGame
 
     private static string RadialKey(Cur c) => c switch
     {
-        Cur.Axe => "TouchAxe", Cur.Ladder => "TouchLadder", Cur.Water => "TouchWater", Cur.Enter => "TouchEnter",
-        Cur.Heal => "TouchHeal", Cur.Syringe => "TouchSyringe", Cur.Target => "TouchExtinguish", Cur.Use => "TouchUse",
-        Cur.Grapple => "TouchGrapple", Cur.HosePick => "TouchHose", Cur.Bulldozer => "TouchClear", Cur.Extricate => "TouchExtricate",
-        Cur.Move => "TouchGo", Cur.Unit => "TouchSelect", _ => "TouchGo",
+        Cur.Axe => "TouchAxe",
+        Cur.Ladder => "TouchLadder",
+        Cur.Water => "TouchWater",
+        Cur.Enter => "TouchEnter",
+        Cur.Heal => "TouchHeal",
+        Cur.Syringe => "TouchSyringe",
+        Cur.Target => "TouchExtinguish",
+        Cur.Use => "TouchUse",
+        Cur.Grapple => "TouchGrapple",
+        Cur.HosePick => "TouchHose",
+        Cur.Bulldozer => "TouchClear",
+        Cur.Extricate => "TouchExtricate",
+        Cur.Move => "TouchGo",
+        Cur.Unit => "TouchSelect",
+        _ => "TouchGo",
     };
 
     private void RenderRadial()
@@ -528,7 +540,7 @@ public sealed partial class OpenFDGame
         _ui.Rect(x, y, w, h, new SN.Vector4(0.09f, 0.09f, 0.11f, 0.88f));
         _ui.Frame(x, y, w, h, new SN.Vector4(0.45f, 0.45f, 0.48f, 1), MathF.Max(1, _scale));
         float ih = h * 0.46f, bw = ih * 0.28f;
-        SN.Vector4 c = new SN.Vector4(0.93f, 0.92f, 0.9f, 1);
+        SN.Vector4 c = new(0.93f, 0.92f, 0.9f, 1);
         _ui.Rect(x + w / 2 - bw * 1.35f, y + (h - ih) / 2, bw, ih, c);
         _ui.Rect(x + w / 2 + bw * 0.35f, y + (h - ih) / 2, bw, ih, c);
         _ui.End();
@@ -562,7 +574,7 @@ public sealed partial class OpenFDGame
         _ui.Begin();
         _ui.Rect(x, y, w, h, new SN.Vector4(0.09f, 0.09f, 0.11f, 0.88f));
         _ui.Frame(x, y, w, h, new SN.Vector4(0.45f, 0.45f, 0.48f, 1), MathF.Max(1, _scale));
-        SN.Vector4 c = new SN.Vector4(0.93f, 0.92f, 0.9f, 1);
+        SN.Vector4 c = new(0.93f, 0.92f, 0.9f, 1);
         // haut-parleur : le boîtier, puis le pavillon qui s'ouvre vers la droite (colonnes de plus en plus hautes)
         _ui.Rect(x + w * 0.2f, y + h * 0.38f, w * 0.14f, h * 0.24f, c);
         float x1 = x + w * 0.34f, x2 = x + w * 0.6f, step = MathF.Max(1, _scale);
@@ -582,7 +594,7 @@ public sealed partial class OpenFDGame
     // (fractions de la fenêtre), levés après la durée (0,1 s par défaut) ; plusieurs doigts séparés par « ; », plusieurs
     // moments par « | » ----
     private int _touchTestNext;
-    private readonly List<(long id, float x, float y, double up)> _touchTest = new();
+    private readonly List<(long id, float x, float y, double up)> _touchTest = [];
 
     private void TouchTestHooks(List<TouchScreen.Event> events)
     {

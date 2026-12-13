@@ -1,5 +1,4 @@
 using System.Numerics;
-using OpenFD.Formats;
 
 namespace OpenFD.Game;
 
@@ -14,6 +13,6 @@ public sealed class GrapplePoint
     public required Vector3 Top { get; init; }        // haut du mur (repère)
     public required Vector2 Axis { get; init; }       // le long du mur
     public required Vector2 Perp { get; init; }       // en travers du mur
-    public readonly HashSet<int> Cells = new();
+    public readonly HashSet<int> Cells = [];
     public Vector2 SideA, SideB;                      // points au sol de part et d'autre (côté +Perp, côté −Perp)
 }

@@ -1,4 +1,5 @@
 using System.Text;
+
 using Microsoft.Xna.Framework.Graphics;
 
 namespace OpenFD.MG;
@@ -46,8 +47,8 @@ public static class GlslEffect
             File.WriteAllText(Path.Combine(dump, id + ".vert"), vs);
             File.WriteAllText(Path.Combine(dump, id + ".frag"), ps);
         }
-        MemoryStream ms = new MemoryStream();
-        BinaryWriter w = new BinaryWriter(ms);
+        MemoryStream ms = new();
+        BinaryWriter w = new(ms);
         const int Signature = 0x5846474D;   // « MGFX »
         w.Write(Signature);
         w.Write((byte)10);
@@ -55,8 +56,8 @@ public static class GlslEffect
         w.Write((vs + ps).GetHashCode() ^ 0x0FD3);
 
         // tampons de constantes : 0 = sommets, 1 = pixels
-        List<(Param p, int i)> vsParams = parameters.Select((p, i) => (p, i)).Where(x => x.p.Vertex).ToList();
-        List<(Param p, int i)> psParams = parameters.Select((p, i) => (p, i)).Where(x => !x.p.Vertex).ToList();
+        List<(Param p, int i)> vsParams = [.. parameters.Select((p, i) => (p, i)).Where(x => x.p.Vertex)];
+        List<(Param p, int i)> psParams = [.. parameters.Select((p, i) => (p, i)).Where(x => !x.p.Vertex)];
         w.Write(2);
         foreach ((string? name, List<(Param p, int i)>? list) in new[] { ("vs_uniforms_vec4", vsParams), ("ps_uniforms_vec4", psParams) })
         {
@@ -78,9 +79,9 @@ public static class GlslEffect
         byte[] vsCode = Encoding.ASCII.GetBytes(vs);
         byte[] psCode = Encoding.ASCII.GetBytes(ps);
 #endif
-        WriteShader(w, true, vsCode, Array.Empty<(string, int, int, bool)>(), 0, attributes);
+        WriteShader(w, true, vsCode, [], 0, attributes);
         // « Nom@8 » : texture liée à l'unité 8 (sinon : son rang dans la liste)
-        WriteShader(w, false, psCode, textures.Select((t, k) => ($"ps_s{k}", Slot(t, k), parameters.Length + k, t.Contains("Cube"))).ToArray(), 1, Array.Empty<(string, VertexElementUsage, int)>());
+        WriteShader(w, false, psCode, [.. textures.Select((t, k) => ($"ps_s{k}", Slot(t, k), parameters.Length + k, t.Contains("Cube")))], 1, []);
 
         // paramètres : flottants puis textures
         w.Write(parameters.Length + textures.Length);

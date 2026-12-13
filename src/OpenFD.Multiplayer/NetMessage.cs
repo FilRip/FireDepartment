@@ -7,8 +7,8 @@ public static class NetMessage
 {
     public static byte[] Build(MessageType type, Action<BinaryWriter>? body = null)
     {
-        using MemoryStream ms = new MemoryStream();
-        using (BinaryWriter w = new BinaryWriter(ms, Encoding.UTF8, true))
+        using MemoryStream ms = new();
+        using (BinaryWriter w = new(ms, Encoding.UTF8, true))
         {
             w.Write((byte)type);
             body?.Invoke(w);
@@ -18,7 +18,7 @@ public static class NetMessage
 
     public static BinaryReader Reader(byte[] payload, out MessageType type)
     {
-        BinaryReader r = new BinaryReader(new MemoryStream(payload), Encoding.UTF8);
+        BinaryReader r = new(new MemoryStream(payload), Encoding.UTF8);
         type = (MessageType)r.ReadByte();
         return r;
     }

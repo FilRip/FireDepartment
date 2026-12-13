@@ -1,17 +1,17 @@
-using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
 
 /// <summary>Dessin 2D en pixels (interface, carte vue de dessus) avec SpriteBatch : rectangles, disques, images, texte.</summary>
-public sealed class Ui
+public sealed class Ui(GraphicsDevice gd)
 {
-    private readonly SpriteBatch _sb;
+    private readonly SpriteBatch _sb = new SpriteBatch(gd);
     public Font Font = null!;
     public float Scale = 1;    // échelle de l'écran (texte de l'interface)
-    public Ui(GraphicsDevice gd) { _sb = new SpriteBatch(gd); }
+
     public float LineHeight => Font.LineHeight * Scale;
     public float Measure(string s) => Font.Measure(s) * Scale;
 
@@ -62,7 +62,7 @@ public sealed class Ui
         float q = MathF.Sqrt(e * e + h * h), r = MathF.Sqrt(f * f + g * g);
         float sx = q + r, sy = MathF.Abs(q - r);
         float rot = (MathF.Atan2(g, f) + MathF.Atan2(h, e)) / 2;
-        Vector2 scale = new Vector2(2 * sx / Hard.Width, 2 * sy / Hard.Height);
+        Vector2 scale = new(2 * sx / Hard.Width, 2 * sy / Hard.Height);
         _sb.Draw(Hard, new Vector2(cx, cy), null, c.C(), rot, new Vector2(Hard.Width / 2f, Hard.Height / 2f), scale, SpriteEffects.None, 0);
     }
 

@@ -1,17 +1,11 @@
 namespace OpenFD.Mpeg;
 
 /// <summary>Lecture bit à bit (poids fort d'abord) d'un flux élémentaire MPEG, avec recherche des codes de départ (00 00 01 xx).</summary>
-internal sealed class BitReader
+internal sealed class BitReader(byte[] data, int length)
 {
-    private readonly byte[] _data;
-    private readonly int _length;
+    private readonly byte[] _data = data;
+    private readonly int _length = length;
     private long _bit;
-
-    public BitReader(byte[] data, int length)
-    {
-        _data = data;
-        _length = length;
-    }
 
     /// <summary>Position en bits.</summary>
     public long Position => _bit;

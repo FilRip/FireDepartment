@@ -21,9 +21,9 @@ public static class Fd3Writer
     /// <summary>.sg : un nœud par maillage (nom = nom du fichier .mesh), avec sa matrice dans le monde (cm).</summary>
     public static byte[] Scene(IEnumerable<(string node, Matrix4x4 world)> nodes)
     {
-        using MemoryStream ms = new MemoryStream();
-        using BinaryWriter b = new BinaryWriter(ms);
-        List<(string node, Matrix4x4 world)> list = nodes.ToList();
+        using MemoryStream ms = new();
+        using BinaryWriter b = new(ms);
+        List<(string node, Matrix4x4 world)> list = [.. nodes];
         b.Write(102);
         b.Write(101);
         b.Write(1);
@@ -34,7 +34,7 @@ public static class Fd3Writer
         {
             Str(b, node);
             Str(b, "[ROOT OBJECT]");
-            float[] f = { m.M11, m.M12, m.M13, m.M14, m.M21, m.M22, m.M23, m.M24, m.M31, m.M32, m.M33, m.M34, m.M41, m.M42, m.M43, m.M44 };
+            float[] f = [m.M11, m.M12, m.M13, m.M14, m.M21, m.M22, m.M23, m.M24, m.M31, m.M32, m.M33, m.M34, m.M41, m.M42, m.M43, m.M44];
             foreach (float x in f)
                 b.Write(x);
             foreach (float x in new[] { m.M41, m.M42, m.M43, -0f, -0f, -0f, -1f, 1f, 1f, 1f })
@@ -49,8 +49,8 @@ public static class Fd3Writer
     /// <summary>.mesh : triangles (u16), matériaux, plages de triangles par matériau, boîte englobante.</summary>
     public static byte[] MeshFile(Fd3Mesh m)
     {
-        using MemoryStream ms = new MemoryStream();
-        using BinaryWriter b = new BinaryWriter(ms);
+        using MemoryStream ms = new();
+        using BinaryWriter b = new(ms);
         b.Write(106);
         b.Write(m.Indices.Count);
         foreach (ushort i in m.Indices)
@@ -79,11 +79,11 @@ public static class Fd3Writer
 
     private static (Vector3 lo, Vector3 hi) Bounds(Fd3Mesh m)
     {
-        Vector3 lo = new Vector3(float.MaxValue);
-        Vector3 hi = new Vector3(float.MinValue);
+        Vector3 lo = new(float.MaxValue);
+        Vector3 hi = new(float.MinValue);
         for (int i = 0; i < m.VertexCount; i++)
         {
-            Vector3 p = new Vector3(m.Positions[3 * i], m.Positions[3 * i + 1], m.Positions[3 * i + 2]);
+            Vector3 p = new(m.Positions[3 * i], m.Positions[3 * i + 1], m.Positions[3 * i + 2]);
             lo = Vector3.Min(lo, p);
             hi = Vector3.Max(hi, p);
         }
@@ -97,10 +97,10 @@ public static class Fd3Writer
     {
         int n = m.VertexCount;
         (Vector3 lo, Vector3 hi) = Bounds(m);
-        float[] min = { lo.X, lo.Y, lo.Z };
-        float[] ext = { MathF.Max(hi.X - lo.X, 1e-3f), MathF.Max(hi.Y - lo.Y, 1e-3f), MathF.Max(hi.Z - lo.Z, 1e-3f) };
-        using MemoryStream ms = new MemoryStream();
-        using BinaryWriter b = new BinaryWriter(ms);
+        float[] min = [lo.X, lo.Y, lo.Z];
+        float[] ext = [MathF.Max(hi.X - lo.X, 1e-3f), MathF.Max(hi.Y - lo.Y, 1e-3f), MathF.Max(hi.Z - lo.Z, 1e-3f)];
+        using MemoryStream ms = new();
+        using BinaryWriter b = new(ms);
         b.Write(Encoding.ASCII.GetBytes("TRDT"));
         b.Write(0x67);
         b.Write(Encoding.ASCII.GetBytes("MPAK"));
@@ -132,7 +132,7 @@ public static class Fd3Writer
             b.Write(0);
         b.Write(n);
         for (int i = 0; i < n; i++)
-            b.Write(new byte[] { 255, 255, 255, 255 });
+            b.Write([255, 255, 255, 255]);
         Str(b, "");
         b.Flush();
         return ms.ToArray();
@@ -150,8 +150,8 @@ public static class Fd3Writer
     /// </summary>
     public static byte[] Anim(IReadOnlyList<(string node, (float t, Vector3 p)[] keys)> tracks)
     {
-        using MemoryStream ms = new MemoryStream();
-        using BinaryWriter w = new BinaryWriter(ms);
+        using MemoryStream ms = new();
+        using BinaryWriter w = new(ms);
         w.Write(1);
         w.Write(tracks.Count);
         int start = 0;
@@ -188,7 +188,7 @@ public static class Fd3Writer
 
     public static byte[] Stdmat(byte[] template, string name, string texture)
     {
-        List<(int at, int len, string text)> strings = new List<(int, int, string)>();
+        List<(int at, int len, string text)> strings = [];
         for (int i = 0; i + 8 < template.Length; i++)
         {
             int l = BitConverter.ToInt32(template, i);
@@ -200,8 +200,8 @@ public static class Fd3Writer
             strings.Add((i, 4 + l, s));
             i += 3 + l;
         }
-        using MemoryStream ms = new MemoryStream();
-        using BinaryWriter b = new BinaryWriter(ms);
+        using MemoryStream ms = new();
+        using BinaryWriter b = new(ms);
         int pos = 0;
         bool first = true;
         foreach ((int at, int len, string text) in strings)

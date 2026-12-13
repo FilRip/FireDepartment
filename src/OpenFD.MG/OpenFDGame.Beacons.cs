@@ -1,6 +1,8 @@
-using OpenFD.Game;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+
+using OpenFD.Game;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
@@ -10,7 +12,7 @@ namespace OpenFD.MG;
 // phares avant (« Phare_… ») et halos (« …Glow… ») de la même façon, mais fixes
 public sealed partial class OpenFDGame
 {
-    private readonly Dictionary<string, List<(MeshGpu mesh, SN.Matrix4x4 part, bool spin)>> _beaconModels = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, List<(MeshGpu mesh, SN.Matrix4x4 part, bool spin)>> _beaconModels = [with(StringComparer.OrdinalIgnoreCase)];
     private BasicEffect? _beaconFx;
 
     /// <summary>Tours par seconde d'un gyrophare.</summary>
@@ -32,7 +34,7 @@ public sealed partial class OpenFDGame
     {
         if (_beaconModels.TryGetValue(model, out List<(MeshGpu mesh, SN.Matrix4x4 part, bool spin)>? l))
             return l;
-        l = new();
+        l = [];
         try
         {
             foreach (SceneAssets.Node part in _assets.BeaconParts(model))

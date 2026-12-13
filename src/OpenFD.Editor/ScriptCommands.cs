@@ -8,7 +8,7 @@ namespace OpenFD.MG;
 public static class ScriptCommands
 {
     public static readonly string[] All =
-    {
+    [
         "ANM_Play(int, string, valeur, int)",
         "ANM_Stop(int)",
         "CAM_Cinematic(int)",
@@ -140,5 +140,5 @@ public static class ScriptCommands
         "UTL_GetDeltaGameTime()",
         "UTL_GetGameTime()",
         "UTL_GetRandom()",
-    };
+    ];
 }

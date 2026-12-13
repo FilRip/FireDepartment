@@ -1,6 +1,3 @@
-using System.Numerics;
-using System.Text;
-
 namespace OpenFD.Formats;
 
 /// <summary>Types d'entités de la table de classes d'un .level.</summary>

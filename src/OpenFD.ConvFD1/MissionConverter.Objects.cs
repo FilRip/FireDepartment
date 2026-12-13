@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Text;
+
 using OpenFD.Formats;
 
 namespace OpenFD.ConvFD1;
@@ -162,7 +163,7 @@ public sealed partial class MissionConverter
         && drivable.FirstOrDefault(d => d.name.Equals(name, StringComparison.OrdinalIgnoreCase)) is { name: not null } d ? d : null;
 
     /// <summary>Objets du script trouvés dans le niveau FD1 (objet, maillages, nom, rôle, fonction à la destruction).</summary>
-    private readonly List<(Fd1Object o, List<Fd3Mesh> meshes, string name, ObjectRole role, string script)> _scriptObjects = new();
+    private readonly List<(Fd1Object o, List<Fd3Mesh> meshes, string name, ObjectRole role, string script)> _scriptObjects = [];
 
     /// <summary>Rôle de l'objet FD1 de ce nom dans le script (null : du décor).</summary>
     private (ObjectRole role, string script)? ScriptObjectRole(string? name)
@@ -333,7 +334,7 @@ public sealed partial class MissionConverter
                     e[i + 4] = (byte)(explosive ? 1 : 0);
                     if (explosive)
                     {
-                        float[] values = { 100, 1000, 100, 1500, 100, 1500 };
+                        float[] values = [100, 1000, 100, 1500, 100, 1500];
                         for (int v = 0; v < values.Length; v++)
                             BitConverter.GetBytes(values[v]).CopyTo(e, i + 5 + 4 * v);
                     }
@@ -366,7 +367,7 @@ public sealed partial class MissionConverter
             Report.Add("objets du script : objet modèle introuvable dans les missions du jeu");
             return;
         }
-        Dictionary<(string model, bool explosive, bool underFloor), string> classes = new Dictionary<(string, bool, bool), string>();
+        Dictionary<(string model, bool explosive, bool underFloor), string> classes = [];
         foreach ((Fd1Object o, List<Fd3Mesh> meshes, string name, ObjectRole role, string script) in _scriptObjects)
         {
             if (role == ObjectRole.Drivable)
@@ -388,7 +389,7 @@ public sealed partial class MissionConverter
                 // place d'un objet dans le repère de son modèle, à hauteur d'homme : celle d'une étagère couchée doit y être
                 Matrix4x4 rot = w;
                 rot.M41 = rot.M42 = rot.M43 = 0;
-                parts = meshes.Select(m => Rotated(m, rot)).ToList();
+                parts = [.. meshes.Select(m => Rotated(m, rot))];
                 model = o.Model + "_" + name;
                 euler = Vector3.Zero;
             }
@@ -443,7 +444,7 @@ public sealed partial class MissionConverter
     /// <summary>Copie d'un maillage tourné (sommets et normales).</summary>
     private static Fd3Mesh Rotated(Fd3Mesh m, Matrix4x4 rot)
     {
-        Fd3Mesh r = new Fd3Mesh { Name = m.Name, Uv = m.Uv, Indices = m.Indices, Groups = m.Groups };
+        Fd3Mesh r = new() { Name = m.Name, Uv = m.Uv, Indices = m.Indices, Groups = m.Groups };
         for (int i = 0; i + 2 < m.Positions.Count; i += 3)
         {
             Vector3 p = Vector3.Transform(new Vector3(m.Positions[i], m.Positions[i + 1], m.Positions[i + 2]), rot);
@@ -469,7 +470,7 @@ public sealed partial class MissionConverter
     {
         Matrix4x4 r = w;
         r.M41 = r.M42 = r.M43 = 0;
-        Vector3 best = new Vector3(0, 0, MathF.Atan2(w.M12, w.M11));
+        Vector3 best = new(0, 0, MathF.Atan2(w.M12, w.M11));
         float bestErr = float.MaxValue;
         // candidats : les deux conventions courantes (Z·Y·X et X·Y·Z), essayées contre LevelEdit.MatrixOf
         foreach (Vector3 c in new[]

@@ -1,4 +1,5 @@
 using System.Numerics;
+
 using OpenFD.Formats;
 
 namespace OpenFD.Game;
@@ -7,8 +8,8 @@ namespace OpenFD.Game;
 // ENT_CreateUnitPath, ENT_SetPosition, ENT_SetOrientation, IA_CmdMoveTo, IA_CmdEmbark, IA_CmdAttackFire, ENT_SetReserve…
 public sealed partial class UnitManager
 {
-    private readonly Dictionary<string, Unit> _scriptNames = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<int, Unit> _byId = new();
+    private readonly Dictionary<string, Unit> _scriptNames = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<int, Unit> _byId = [];
 
     public Unit? ById(long id)
     {
@@ -93,10 +94,10 @@ public sealed partial class UnitManager
     /// </summary>
     private void ScriptMoveThroughDoors(Unit u, Vector2 dest)
     {
-        List<Opening> doors = Openings.Where(d => !d.IsWindow && d.Usable && !d.ScriptGate && d.OnGround && d.State == OpeningState.Closed).ToList();
+        List<Opening> doors = [.. Openings.Where(d => !d.IsWindow && d.Usable && !d.ScriptGate && d.OnGround && d.State == OpeningState.Closed)];
         if (doors.Count == 0)
             return;
-        List<Vector2> before = u.Path.ToList();
+        List<Vector2> before = [.. u.Path];
         foreach (Opening d in doors)
             foreach (int i in d.Cells)
                 if (i < Paths.DoorClosed.Length)
@@ -118,11 +119,10 @@ public sealed partial class UnitManager
                 u.Path.Enqueue(p);
             return;
         }
-        List<Vector2> pts = new List<Vector2> { new(u.Position.X, u.Position.Y) };
-        pts.AddRange(u.Path);
+        List<Vector2> pts = [new(u.Position.X, u.Position.Y), .. u.Path];
         foreach (Opening d in doors)
         {
-            Vector2 c = new Vector2(d.Center.X, d.Center.Y);
+            Vector2 c = new(d.Center.X, d.Center.Y);
             for (int i = 0; i + 1 < pts.Count; i++)
                 if (SegmentDistance(c, pts[i], pts[i + 1]) < 120)
                 {
@@ -150,7 +150,7 @@ public sealed partial class UnitManager
             u.ScriptDoors.Clear();
             return;
         }
-        Vector2 me = new Vector2(u.Position.X, u.Position.Y);
+        Vector2 me = new(u.Position.X, u.Position.Y);
         foreach (Opening d in u.ScriptDoors.ToList())
         {
             if (d.State != OpeningState.Closed)
@@ -174,7 +174,7 @@ public sealed partial class UnitManager
     /// </summary>
     public List<string?> StateAnims(LevelObject o)
     {
-        List<string?> list = new List<string?>();
+        List<string?> list = [];
         if (!o.ClassPath.StartsWith("design\\", StringComparison.OrdinalIgnoreCase) || Class("Design\\" + o.ClassPath["design\\".Length..] + ".class") is not { } c)
             return list;
         for (int k = 1; k <= 9; k++)
@@ -217,7 +217,7 @@ public sealed partial class UnitManager
         if (rig == null || clip == null)
             return;
         Matrix4x4[] world = rig.Pose(clip, clip.Duration);
-        Dictionary<string, int> nodeOf = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, int> nodeOf = [with(StringComparer.OrdinalIgnoreCase)];
         foreach (CharacterRig.Part part in rig.Parts)
             nodeOf.TryAdd(part.Mesh, part.Node);
         List<Vector2> pts = PathFind.Footprint(_assets!, path, pose: (mesh, pw) => nodeOf.TryGetValue(mesh, out int n) ? world[n] : pw);
@@ -256,7 +256,7 @@ public sealed partial class UnitManager
     // ---- arrivée des équipes commandée par le script ----
     private (string cfg, int spawn)? _initial;
     private bool _initialDeferred, _initialCalled;
-    private readonly List<(float eta, string cfg, int spawn)> _toGrant = new();
+    private readonly List<(float eta, string cfg, int spawn)> _toGrant = [];
     private int _deferredCrew;
 
     /// <summary>
@@ -276,7 +276,7 @@ public sealed partial class UnitManager
         {
             // numéros 1, 2, 3… de LEV_GrantSpecificReinforcement / LEV_CallReinforcement : l'ordre du .mis
             // (REINFORCEMENT1, 2, 3…), pas celui des délais (Stadium : le renfort 3 a le plus court délai)
-            _allReinforcements = _pending.ToList();
+            _allReinforcements = [.. _pending];
             _toGrant.AddRange(_pending.OrderBy(p => p.eta));
             _pending.Clear();
         }
@@ -321,9 +321,9 @@ public sealed partial class UnitManager
     public IEnumerable<string> ChoosableTeams => (GrantsAvailable > 0 ? _toGrant : _offered).Concat(_offered).Select(t => TeamCode(t.cfg)).Distinct();
 
     // renforts proposés par le script (LEV_GrantSpecificReinforcement, LEV_GrantReinforcementSet), pas encore choisis
-    private readonly List<(float eta, string cfg, int spawn)> _offered = new();
+    private readonly List<(float eta, string cfg, int spawn)> _offered = [];
     // proposés ensemble (LEV_GrantReinforcementSet) : choisir l'un retire les autres de ce choix
-    private readonly List<List<(float eta, string cfg, int spawn)>> _offerSets = new();
+    private readonly List<List<(float eta, string cfg, int spawn)>> _offerSets = [];
 
     /// <summary>
     /// LEV_GrantReinforcementSet(1, 1, 0, 0) : les renforts marqués (numéros de la mission) sont proposés ensemble (voix
@@ -331,9 +331,8 @@ public sealed partial class UnitManager
     /// </summary>
     public void GrantReinforcementSet(List<int> numbers)
     {
-        _allReinforcements ??= _toGrant.ToList();
-        List<(float eta, string cfg, int spawn)> set = numbers.Where(n => n >= 1 && n <= _allReinforcements.Count).Select(n => _allReinforcements[n - 1])
-            .Where(r => _toGrant.Contains(r) && !_offered.Contains(r)).ToList();
+        _allReinforcements ??= [.. _toGrant];
+        List<(float eta, string cfg, int spawn)> set = [.. numbers.Where(n => n >= 1 && n <= _allReinforcements.Count).Select(n => _allReinforcements[n - 1]).Where(r => _toGrant.Contains(r) && !_offered.Contains(r))];
         if (set.Count == 0)
             return;   // déjà proposés ou envoyés
         _offered.AddRange(set);
@@ -348,7 +347,7 @@ public sealed partial class UnitManager
     /// </summary>
     public void GrantSpecificReinforcement(int n)
     {
-        _allReinforcements ??= _toGrant.ToList();
+        _allReinforcements ??= [.. _toGrant];
         if (n < 1 || n > _allReinforcements.Count)
         {
             GrantReinforcement();
@@ -363,7 +362,7 @@ public sealed partial class UnitManager
     }
 
     // renforts choisis, en route : équipe → (moment du choix, durée)
-    private readonly Dictionary<string, (float start, float duration)> _incoming = new();
+    private readonly Dictionary<string, (float start, float duration)> _incoming = [];
 
     /// <summary>Renfort choisi pas encore arrivé : avancement de 0 à 1 (barre sous son nom) ; null sinon.</summary>
     public float? IncomingProgress(string team) =>
@@ -398,7 +397,7 @@ public sealed partial class UnitManager
     /// <summary>Composition d'une caserne de la mission (aperçu au survol de son cadre) : classe, icône, véhicule ou non.</summary>
     public List<(string cls, string? icon, bool vehicle, bool ambulance)> TeamComposition(string team)
     {
-        List<(string cls, string? icon, bool vehicle, bool ambulance)> res = new();
+        List<(string cls, string? icon, bool vehicle, bool ambulance)> res = [];
         string? cfgName = _toGrant.Concat(_granted).Select(t => t.cfg).FirstOrDefault(c => TeamCode(c) == team);
         if (cfgName == null || Class("Design\\Firestation\\" + CfgFile(cfgName) + ".cfg") is not { } cfg)
             return res;
@@ -416,12 +415,12 @@ public sealed partial class UnitManager
 
     // renforts dans l'ordre de la mission (1, 2, 3…), pour LEV_CallReinforcement(n)
     private List<(float eta, string cfg, int spawn)>? _allReinforcements;
-    private readonly List<(float eta, string cfg, int spawn)> _granted = new();
+    private readonly List<(float eta, string cfg, int spawn)> _granted = [];
 
     /// <summary>LEV_CallReinforcement(n) : le renfort n de la mission est envoyé (une seule fois).</summary>
     public void CallReinforcement(int n)
     {
-        _allReinforcements ??= _toGrant.ToList();
+        _allReinforcements ??= [.. _toGrant];
         if (n < 1 || n > _allReinforcements.Count)
         {
             GrantReinforcement();
@@ -462,7 +461,7 @@ public sealed partial class UnitManager
         c.Path.Clear();
         c.RunSpeed = run ? 450f : 280f;
         c.ScriptWalk = true;
-        Vector2 from = new Vector2(c.Position.X, c.Position.Y);
+        Vector2 from = new(c.Position.X, c.Position.Y);
         List<Vector2> path = FindPath(from, dest, out _);
         if (path.Count == 0)
             path.Add(dest);
@@ -478,7 +477,7 @@ public sealed partial class UnitManager
     }
 
     // ---- types d'unités (ENT_GetUnitType) : rang de [UNIT] Type dans l'énumération de la classe ----
-    private readonly Dictionary<string, int> _unitTypes = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, int> _unitTypes = [with(StringComparer.OrdinalIgnoreCase)];
     public int UnitType(Unit u)
     {
         if (_unitTypes.TryGetValue(u.ClassPath, out int t))
@@ -489,7 +488,7 @@ public sealed partial class UnitManager
         string? en = c?.TypeOf("UNIT", "Type") ?? c?.Get("UNIT", "Type#TYPE");
         if (type != null && en != null)
         {
-            List<string> parts = en.Split(' ', StringSplitOptions.RemoveEmptyEntries).Skip(1).ToList();   // « ENUM UNKNOWN FIREMAN CANON… »
+            List<string> parts = [.. en.Split(' ', StringSplitOptions.RemoveEmptyEntries).Skip(1)];   // « ENUM UNKNOWN FIREMAN CANON… »
             int k = parts.FindIndex(p => p.Equals(type, StringComparison.OrdinalIgnoreCase));
             if (k >= 0)
                 t = k;

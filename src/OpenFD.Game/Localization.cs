@@ -8,7 +8,7 @@ namespace OpenFD.Game;
 /// </summary>
 public sealed class Localization
 {
-    private readonly Dictionary<string, string> _texts = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _texts = [with(StringComparer.OrdinalIgnoreCase)];
     public string Language { get; private set; } = "ENG";
     public int Count => _texts.Count;
 
@@ -17,9 +17,9 @@ public sealed class Localization
     {
         string root = CasePath.Combine(dataDir, "Localize");
         if (!Directory.Exists(root))
-            return new();
-        return Directory.EnumerateDirectories(root).Select(Path.GetFileName).Where(n => n!.StartsWith("Lang_", StringComparison.OrdinalIgnoreCase))
-            .Select(n => n![5..].ToUpperInvariant()).Distinct().OrderBy(x => x).ToList();
+            return [];
+        return [.. Directory.EnumerateDirectories(root).Select(Path.GetFileName).Where(n => n!.StartsWith("Lang_", StringComparison.OrdinalIgnoreCase))
+            .Select(n => n![5..].ToUpperInvariant()).Distinct().OrderBy(x => x)];
     }
 
     /// <summary>Langue imposée (options du jeu) ; vide : celle des voix installées.</summary>
@@ -27,7 +27,7 @@ public sealed class Localization
 
     public static Localization Load(string dataDir)
     {
-        Localization loc = new Localization();
+        Localization loc = new();
         string root = CasePath.Combine(dataDir, "Localize");
         if (!Directory.Exists(root))
             return loc;
@@ -120,7 +120,7 @@ public sealed class Localization
     private void Parse(string text)
     {
         string? key = null;
-        System.Text.StringBuilder sb = new System.Text.StringBuilder();
+        System.Text.StringBuilder sb = new();
         void Flush()
         {
             if (key != null)

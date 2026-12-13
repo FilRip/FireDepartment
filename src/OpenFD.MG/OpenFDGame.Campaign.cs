@@ -1,8 +1,10 @@
-using OpenFD.Formats;
-using OpenFD.Game;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
+
+using OpenFD.Formats;
+using OpenFD.Game;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
@@ -16,9 +18,9 @@ public sealed partial class OpenFDGame
     private sealed record CampaignPage(int Number, string Dir, string CampaignKey, string NameKey, string? ImageFile, int ImageW, int ImageH,
         string? Background, string? StoryTitleKey, string? StoryKey, string? Briefing);
 
-    private readonly List<CampaignPage> _campaign = new();
+    private readonly List<CampaignPage> _campaign = [];
     /// <summary>Toutes les missions nommées par campaign.ini, même absentes (démo) : jamais dans « Autres missions ».</summary>
-    private readonly HashSet<string> _campaignDirs = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _campaignDirs = [with(StringComparer.OrdinalIgnoreCase)];
     private int _campaignIndex;
     private float _storyScroll;
 
@@ -278,7 +280,7 @@ public sealed partial class OpenFDGame
         (float sx, float sy, float sw, float sh) = StartButtonRect();
         float rh = sy - 20 * _scale - ry;
         _ui.Rect(rx - 16 * _scale, ry - 12 * _scale, rw + 32 * _scale, rh + 24 * _scale, panel);
-        List<(string s, SN.Vector4 c)> lines = new();
+        List<(string s, SN.Vector4 c)> lines = [];
         float storyScale = _scale * StoryTextSize;   // texte de la mission un peu plus grand que celui des menus
         if (page.StoryTitleKey != null)
             foreach (string l in Wrap(Loc(page.StoryTitleKey), rw, storyScale))

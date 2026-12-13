@@ -33,6 +33,7 @@
     <AppxPackageSigningEnabled>true</AppxPackageSigningEnabled>
     <GenerateAppInstallerFile>false</GenerateAppInstallerFile>
     <AppxBundle>Never</AppxBundle>
+    <LangVersion>latest</LangVersion>
   </PropertyGroup>
   <!--
     Paquet MSIX à installer ou envoyer (paquet_msix.cmd : -p:OpenFDPaquetDir=… -p:OpenFDCertificat=<empreinte>). Réglé

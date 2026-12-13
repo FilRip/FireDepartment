@@ -1,5 +1,6 @@
 using OpenFD.Fire;
 using OpenFD.Formats;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
@@ -29,7 +30,7 @@ public sealed class EditorObject
     public bool Lit;
     public float Intensity;
     /// <summary>Bloqueur (cases de 1 m) ou masque de toit (cm) : taille.</summary>
-    public SN.Vector2 Size = new SN.Vector2(1, 1);
+    public SN.Vector2 Size = new(1, 1);
     /// <summary>Ajouté dans l'éditeur (pas encore dans le fichier du niveau).</summary>
     public bool Added;
     /// <summary>Arbre : modèle SpeedTree, hauteur (cm) et graine de sa classe.</summary>
@@ -45,7 +46,7 @@ public sealed class EditorObject
     public EditorObject Copy()
     {
         EditorObject c = (EditorObject)MemberwiseClone();
-        c.HiddenParts = HiddenParts != null ? new HashSet<int>(HiddenParts) : null;
+        c.HiddenParts = HiddenParts != null ? [.. HiddenParts] : null;
         return c;
     }
 

@@ -12,13 +12,13 @@ public static class Program
     {
         if (args.Length >= 3 && args[0] == "--script")
         {
-            using ScriptEditorGame scripts = new ScriptEditorGame(args[1], args[2], args.Length > 3 ? args[3] : "", args.Length > 4 ? args[4] : null, args.Length > 5 ? args[5] : null);
+            using ScriptEditorGame scripts = new(args[1], args[2], args.Length > 3 ? args[3] : "", args.Length > 4 ? args[4] : null, args.Length > 5 ? args[5] : null);
             scripts.Run();
             return 0;
         }
         CrashLog.Start();
         // dossier du jeu : en argument (le jeu ou son dossier Data), sinon FD3_DATA, sinon le sous-dossier « demo » ; Fire Department 3 de préférence
-        List<string> given = args.Where(a => !a.StartsWith("--") && Directory.Exists(a)).ToList();
+        List<string> given = [.. args.Where(a => !a.StartsWith("--") && Directory.Exists(a))];
         if (given.Count == 0 && Environment.GetEnvironmentVariable("FD3_DATA") is { Length: > 0 } env)
             given.Add(env);
         // aucun dossier de jeu donné : la version de démonstration fournie avec OpenFD (sous-dossier « demo »)
@@ -27,7 +27,7 @@ public static class Program
             given.Add(demo);
             DemoFolder.Announce(!args.Contains("--capture"));
         }
-        List<(string License, string DataDir)> games = new List<(string License, string DataDir)>();
+        List<(string License, string DataDir)> games = [];
         foreach (string g in given)
         {
             string d = Directory.Exists(CasePath.Combine(g, "Data")) ? CasePath.Combine(g, "Data") : g;
@@ -44,7 +44,7 @@ public static class Program
         int i = Array.IndexOf(args, "--capture");
         try
         {
-            using OpenFDGame editor = new OpenFDGame(new GameFiles(dataDir), "", "EASY")
+            using OpenFDGame editor = new(new GameFiles(dataDir), "", "EASY")
             {
                 EditorMode = true,
                 ForceWindowed = true,

@@ -1,9 +1,11 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
+
 using OpenFD.Fire;
 using OpenFD.Formats;
 using OpenFD.Game;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
@@ -27,7 +29,7 @@ public partial class OpenFDGame
     private const float NightTexel = 25f;                 // cm par texel de la carte des lumières
     private RenderTarget2D? _nightRt, _nightRtIn;           // lumières du dehors, du dedans
     private Texture2D? _nightMaskTex;                       // carte du dedans (une case de grille par texel, blanc = dedans)
-    private readonly List<(Texture2D tex, SN.Vector2 at, float rot, SN.Vector2 size, SN.Vector2 origin, SN.Vector3 color, float top, int where)> _nightSprites = new();
+    private readonly List<(Texture2D tex, SN.Vector2 at, float rot, SN.Vector2 size, SN.Vector2 origin, SN.Vector3 color, float top, int where)> _nightSprites = [];
     private SpriteBatch? _nightBatch;
     private Texture2D? _nightDisc, _nightCone, _nightArc;
     private SN.Vector2 _nightWorld;                       // taille de la carte couverte (cm)
@@ -39,21 +41,25 @@ public partial class OpenFDGame
     private float _nightFrameDt = 1 / 60f;                // durée de l'image (marche des pompiers)
 
     /// <summary>Lumière fixe (lampes, plafonds) : centre, rayon (cm), couleur (intensité comprise), hauteur jusqu'où elle éclaire.</summary>
-    private readonly List<(SN.Vector2 at, float radius, SN.Vector3 color, float top, bool inside)> _nightFixed = new();
+    private readonly List<(SN.Vector2 at, float radius, SN.Vector3 color, float top, bool inside)> _nightFixed = [];
     /// <summary>Fenêtres et portes : direction du dehors, foyers à l'intérieur à moins de 15 m.</summary>
-    private readonly List<(Opening o, SN.Vector2 outward, List<HotPoint> fires)> _nightOpenings = new();
+    private readonly List<(Opening o, SN.Vector2 outward, List<HotPoint> fires)> _nightOpenings = [];
     /// <summary>Feux de façade : direction du dehors (null : rond complet).</summary>
-    private readonly Dictionary<HotPoint, SN.Vector2?> _nightWallDir = new();
-    private readonly Dictionary<string, (float front, float side)> _nightVehicleSize = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<int, (SN.Vector3 pos, float move)> _nightWalk = new();
+    private readonly Dictionary<HotPoint, SN.Vector2?> _nightWallDir = [];
+    private readonly Dictionary<string, (float front, float side)> _nightVehicleSize = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<int, (SN.Vector3 pos, float move)> _nightWalk = [];
     // lampes, lampadaires, feux de circulation : points de leur modèle (pour trouver leur tête, en haut, au bout du bras)
-    private readonly Dictionary<string, List<SN.Vector3>> _nightLampPts = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, List<SN.Vector3>> _nightLampPts = [with(StringComparer.OrdinalIgnoreCase)];
     private Texture2D? _nightSoft, _nightSoftArc;           // formes du feu : s'estompent plus lentement
 
     private static readonly BlendState NightBlend = new()
     {
-        ColorSourceBlend = Blend.One, ColorDestinationBlend = Blend.One, ColorBlendFunction = BlendFunction.Add,
-        AlphaSourceBlend = Blend.One, AlphaDestinationBlend = Blend.One, AlphaBlendFunction = BlendFunction.Max,
+        ColorSourceBlend = Blend.One,
+        ColorDestinationBlend = Blend.One,
+        ColorBlendFunction = BlendFunction.Add,
+        AlphaSourceBlend = Blend.One,
+        AlphaDestinationBlend = Blend.One,
+        AlphaBlendFunction = BlendFunction.Max,
     };
 
     /// <summary>Appelé à la fin de LoadSun : la nuit ne se fait que sur une mission de jour (et pas dans l'éditeur).</summary>
@@ -257,7 +263,7 @@ public partial class OpenFDGame
         {
             if (comp[s] >= 0 || !Open(s))
                 continue;
-            List<int> cells = new List<int>();
+            List<int> cells = [];
             comp[s] = id;
             q.Enqueue(s);
             while (q.Count > 0)
@@ -330,7 +336,7 @@ public partial class OpenFDGame
         if (!n.Contains("lamp") && !n.Contains("light") || n.Contains("tree"))
             return;
         if (!_nightLampPts.TryGetValue(name, out List<SN.Vector3>? pts))
-            _nightLampPts[name] = pts = new List<SN.Vector3>();
+            _nightLampPts[name] = pts = [];
         Formats.Mesh m = a.Mesh;
         int step = Math.Max(1, m.VertexCount / 400);
         for (int i = 0; i < m.VertexCount; i += step)
@@ -376,7 +382,7 @@ public partial class OpenFDGame
         try
         {
             // le modèle 3D lui-même (pas sa zone de collision, plus grande) : son bout avant, et sa largeur à l'avant
-            List<SN.Vector3> pts = new List<SN.Vector3>();
+            List<SN.Vector3> pts = [];
             foreach (SceneAssets.Node part in _assets.ModelParts(u.Model).Where(n => !_assets.WreckParts(u.Model).Any(w => w.Mesh.Equals(n.Mesh, StringComparison.OrdinalIgnoreCase))))
             {
                 Formats.Mesh m = _assets.LoadMesh(_mission, part.Mesh, "gfx").Mesh;
@@ -550,7 +556,7 @@ public partial class OpenFDGame
     private void DrawNightChoice()
     {
         (float mx, float my) = Fb(PointerState().X, PointerState().Y);
-        string[] names = { O("NightNormal"), O("NightDark") };
+        string[] names = [O("NightNormal"), O("NightDark")];
         for (int i = 0; i < 2; i++)
         {
             (float x, float y, float w, float h) = NightButtonRect(i);

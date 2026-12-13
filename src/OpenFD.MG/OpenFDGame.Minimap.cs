@@ -1,7 +1,9 @@
-﻿using OpenFD.Fire;
-using OpenFD.Game;
-using Microsoft.Xna.Framework;
+﻿using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+
+using OpenFD.Fire;
+using OpenFD.Game;
+
 using SN = System.Numerics;
 
 namespace OpenFD.MG;
@@ -94,7 +96,7 @@ public sealed partial class OpenFDGame
     }
 
     /// <summary>Cercles qui battent sur la mini-carte (position au sol, moment de l'annonce) : civils annoncés par une voix.</summary>
-    private readonly List<(SN.Vector2 at, long since)> _miniPulses = new();
+    private readonly List<(SN.Vector2 at, long since)> _miniPulses = [];
     private const double MiniPulseSeconds = 3;
     private const float MiniPulseHz = 2.5f;
 
@@ -107,7 +109,7 @@ public sealed partial class OpenFDGame
         _ui.Begin();
         _ui.Rect(r.x - b, r.y - b, r.w + 2 * b, r.h + 2 * b, new SN.Vector4(0.09f, 0.09f, 0.11f, 0.9f));
         _ui.End();
-        Rectangle clip = new Rectangle((int)r.x, (int)r.y, (int)MathF.Ceiling(r.w), (int)MathF.Ceiling(r.h));
+        Rectangle clip = new((int)r.x, (int)r.y, (int)MathF.Ceiling(r.w), (int)MathF.Ceiling(r.h));
         _ui.BeginClipped(clip);
         if (_miniTex != null)
             _ui.Image(_miniTex, r.x, r.y, r.w, r.h, _miniSrc, SN.Vector4.One);
@@ -183,8 +185,8 @@ public sealed partial class OpenFDGame
             }
         }
         // champ de la caméra : coins de l'écran posés sur le sol
-        SN.Vector2[] corners = new[] { (0f, 0f), (_fbW, 0f), (_fbW, _fbH), (0f, _fbH) }.Select(c => GroundFb(c.Item1, c.Item2)).ToArray();
-        SN.Vector4 yellow = new SN.Vector4(1f, 0.92f, 0.2f, 0.95f);
+        SN.Vector2[] corners = [.. new[] { (0f, 0f), (_fbW, 0f), (_fbW, _fbH), (0f, _fbH) }.Select(c => GroundFb(c.Item1, c.Item2))];
+        SN.Vector4 yellow = new(1f, 0.92f, 0.2f, 0.95f);
         for (int i = 0; i < 4; i++)
         {
             SN.Vector2 a = MiniPos(corners[i].X, corners[i].Y);
@@ -269,11 +271,11 @@ public sealed partial class OpenFDGame
         {
             float t = -o.Z / d.Z;
             SN.Vector3 g = o + d * t;
-            SN.Vector2 flat = new SN.Vector2(g.X - o.X, g.Y - o.Y);
+            SN.Vector2 flat = new(g.X - o.X, g.Y - o.Y);
             if (flat.Length() <= far)
                 return new(g.X, g.Y);
         }
-        SN.Vector2 h = new SN.Vector2(d.X, d.Y);
+        SN.Vector2 h = new(d.X, d.Y);
         if (h.LengthSquared() < 1e-9f)
             return new(o.X, o.Y);
         return new SN.Vector2(o.X, o.Y) + SN.Vector2.Normalize(h) * far;

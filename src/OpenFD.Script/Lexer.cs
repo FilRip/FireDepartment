@@ -1,16 +1,14 @@
-using System.Globalization;
 using System.Text;
 
 namespace OpenFD.Script;
 
 public static class Lexer
 {
-    private static readonly string[] Ops3 = { };
-    private static readonly string[] Ops2 = { "++", "--", "+=", "-=", "*=", "/=", "==", "!=", "<=", ">=", "&&", "||" };
+    private static readonly string[] Ops2 = ["++", "--", "+=", "-=", "*=", "/=", "==", "!=", "<=", ">=", "&&", "||"];
 
     public static List<Token> Tokenize(string src)
     {
-        List<Token> toks = new List<Token>();
+        List<Token> toks = [];
         int i = 0, line = 1;
         while (i < src.Length)
         {
@@ -64,7 +62,6 @@ public static class Lexer
                 }
                 if (i < src.Length && (src[i] == 'f' || src[i] == 'F'))
                 {
-                    flt = true;
                     i++;
                     toks.Add(new Token(Tok.Float, src[s..(i - 1)], line));
                     continue;
@@ -74,7 +71,7 @@ public static class Lexer
             }
             if (c == '"')
             {
-                StringBuilder sb = new StringBuilder();
+                StringBuilder sb = new();
                 i++;
                 while (i < src.Length && src[i] != '"' && src[i] != '\n')
                 {

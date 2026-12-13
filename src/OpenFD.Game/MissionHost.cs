@@ -19,32 +19,32 @@ public sealed class MissionHost : IScriptHost
     public ExplosionSystem? Explosions;            // objets explosifs (ENT_GetDamage / ENT_SetDamage)
     public int Difficulty;                         // 0 facile, 1 normal, 2 difficile
     public bool GroupAddSplits;                    // FIR_HPAddIntensity sur un groupe : réparti (true) ou ajouté à chacun (false)
-    public List<string> FireLog { get; } = new();
+    public List<string> FireLog { get; } = [];
 
     // ---- cinématiques : ce que les scripts demandent à la caméra, aux sous-titres et aux sons ----
     /// <summary>Mode cinématique (CAM_Cinematic(1) / CAM_ModeCinematic) : la caméra suit les points de passage, le joueur regarde.</summary>
     public bool Cinematic { get; private set; }
     public float CameraInertia { get; private set; }
     /// <summary>Ordres de caméra en attente : téléportation (duration 0) ou trajet vers le point de passage (durée en s).</summary>
-    public List<(LevelObject waypoint, float duration, bool teleport, double at)> CameraOrders { get; } = new();
+    public List<(LevelObject waypoint, float duration, bool teleport, double at)> CameraOrders { get; } = [];
     /// <summary>Sous-titre affiché (clé de traduction, « &amp;Bank_cat1_m1 »), ou null.</summary>
     public string? Subtitle { get; private set; }
     /// <summary>Sons 2D demandés (étiquettes de la base de sons), à jouer par le jeu.</summary>
-    public List<string> Sounds2D { get; } = new();
+    public List<string> Sounds2D { get; } = [];
     /// <summary>Messages (PNL_AddMessage(voix, texte, x, y)) : étiquette de la voix (peut être vide), clé de traduction du texte, point de la carte.</summary>
-    public List<(string vocal, string text, float x, float y)> Messages { get; } = new();
+    public List<(string vocal, string text, float x, float y)> Messages { get; } = [];
     /// <summary>PNL_StartCutscene (FD2) : petites vidéos du jeu (« data/video/street_houses.bik ») à passer pendant la partie.</summary>
-    public List<string> Cutscenes { get; } = new();
+    public List<string> Cutscenes { get; } = [];
     /// <summary>PNL_ClearAllMessages demandé depuis la dernière image : le panneau des messages se vide.</summary>
     public bool MessagesCleared { get; set; }
     /// <summary>Visibilité changée par les scripts (ENT_SetVisibility).</summary>
-    public Dictionary<uint, bool> Visibility { get; } = new();
+    public Dictionary<uint, bool> Visibility { get; } = [];
     /// <summary>Points des entités sans vie propre, modifiés par ENT_AddDamage (maisons de Residental…), 100 au départ.</summary>
-    public Dictionary<uint, double> ExtraDamage { get; } = new();
+    public Dictionary<uint, double> ExtraDamage { get; } = [];
     /// <summary>Mode de l'interface demandé par PANEL_SetInterfaceMode (« SCORING » : écran des scores).</summary>
     public string? InterfaceMode { get; private set; }
     /// <summary>LEV_RoofVisibility(maillage, 1/0) : toit d'un bâtiment retiré (1) ou remis (0) par le script.</summary>
-    public List<(string mesh, bool hidden)> RoofRequests { get; } = new();
+    public List<(string mesh, bool hidden)> RoofRequests { get; } = [];
 
     // ---- objectifs, victoire, défaite ----
     public sealed class Objective
@@ -54,16 +54,16 @@ public sealed class MissionHost : IScriptHost
         public bool Progress;                            // objectif chiffré (LEV_AddObjectiveProgress)
         public float Value, Min, Max;
         public int Status = 1;                           // 1 en cours, 2 réussi, 3 échoué (comme le jeu : TMI teste « == 3 »)
-        public readonly List<(float x, float y)> Positions = new();
+        public readonly List<(float x, float y)> Positions = [];
     }
-    public List<Objective> Objectives { get; } = new();
+    public List<Objective> Objectives { get; } = [];
     public bool ObjectivesVisible { get; private set; }
     public bool? Outcome { get; private set; }             // true : victoire, false : défaite, null : en cours
     public string? DebriefText { get; private set; }
-    public List<(string label, double value, int medals)> Scoring { get; } = new();
+    public List<(string label, double value, int medals)> Scoring { get; } = [];
     /// <summary>Unités, civils et véhicules (pour LEV_GetNumVictims, LEV_IsHealVehicleRemaining…).</summary>
     public UnitManager? Units;
-    public List<(string key, bool success)> ObjectiveEvents { get; } = new();
+    public List<(string key, bool success)> ObjectiveEvents { get; } = [];
 
     /// <summary>Fin forcée de la cinématique (le joueur la passe).</summary>
     public void EndCinematic()
@@ -72,18 +72,18 @@ public sealed class MissionHost : IScriptHost
         Subtitle = null;
         CameraOrders.Clear();
     }
-    public Dictionary<uint, bool> SwitchedStates { get; } = new();
+    public Dictionary<uint, bool> SwitchedStates { get; } = [];
     /// <summary>État logique des objets du décor changé par ENT_SwitchState (0 : S01).</summary>
-    public Dictionary<uint, int> ObjectStates { get; } = new();
+    public Dictionary<uint, int> ObjectStates { get; } = [];
     /// <summary>Objets du décor déplacés par le script (ENT_SetPosition : le train de l'Eurotunnel…).</summary>
-    public Dictionary<uint, System.Numerics.Vector2> MovedObjects { get; } = new();
+    public Dictionary<uint, System.Numerics.Vector2> MovedObjects { get; } = [];
     /// <summary>
     /// Animations lancées par le script (ANM_Play(entité, « SingleItem/si_… », « hold », boucle)) : nom (« SingleItem\\si_… »),
     /// heure de départ (temps de la partie) et lecture en boucle. Forest et Stadium : l'hélicoptère se pose et redécolle.
     /// </summary>
-    public Dictionary<uint, (string anim, float start, bool loop)> PlayedAnims { get; } = new();
+    public Dictionary<uint, (string anim, float start, bool loop)> PlayedAnims { get; } = [];
     /// <summary>Objets du décor tournés par le script (ENT_SetOrientation, en radians comme le niveau : la manche à air de Forest).</summary>
-    public Dictionary<uint, float> TurnedObjects { get; } = new();
+    public Dictionary<uint, float> TurnedObjects { get; } = [];
     /// <summary>Repère du vent du niveau (point de type « wind » : Forest, « wind_direction ») ; null s'il n'y en a pas.</summary>
     private readonly uint? _windId;
 
@@ -92,7 +92,7 @@ public sealed class MissionHost : IScriptHost
         _level = level;
         _fire = fire;
         _byId = level.Objects.ToDictionary(o => o.Id);
-        _byName = new(StringComparer.OrdinalIgnoreCase);
+        _byName = [with(StringComparer.OrdinalIgnoreCase)];
         foreach (LevelObject o in level.Objects)
             _byName.TryAdd(o.Name, o);
         // vent : sa direction est celle du repère (rotation autour de Z) ; sa force reste 1 (sans effet) tant que le
@@ -113,7 +113,7 @@ public sealed class MissionHost : IScriptHost
 
     private List<HotPoint> HotPointsOf(long id)
     {
-        List<HotPoint> res = new List<HotPoint>();
+        List<HotPoint> res = [];
         void Walk(uint i, int depth)
         {
             if (_fire.ById.TryGetValue(i, out HotPoint? h))
@@ -145,9 +145,9 @@ public sealed class MissionHost : IScriptHost
         }
     }
 
-    private readonly Dictionary<long, List<long>> _groups = new();
+    private readonly Dictionary<long, List<long>> _groups = [];
     /// <summary>Noms des groupes créés par ENT_GroupCreate("nom"), retrouvés ensuite par ENT_FindByName (tutoriel : « group_soldat_8_1 »).</summary>
-    private readonly Dictionary<string, long> _groupNames = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, long> _groupNames = [with(StringComparer.OrdinalIgnoreCase)];
     /// <summary>Entités d'un groupe du script (ENT_GroupCreate), ou l'entité elle-même.</summary>
     /// <summary>
     /// Groupe que le script modifie (ENT_GroupAddEntity, ENT_GroupRemEntity) : créé par lui, ou groupe du niveau copié à sa
@@ -160,12 +160,12 @@ public sealed class MissionHost : IScriptHost
             return l;
         if (!_byId.TryGetValue((uint)id, out LevelObject? g) || g.Kind != EntityKind.Group)
             return null;
-        l = g.Members.Select(m => (long)m).ToList();
+        l = [.. g.Members.Select(m => (long)m)];
         _groups[id] = l;
         return l;
     }
 
-    private IEnumerable<long> Members(long id) => _groups.TryGetValue(id, out List<long>? l) ? l.ToList() : new List<long> { id };
+    private IEnumerable<long> Members(long id) => _groups.TryGetValue(id, out List<long>? l) ? l.ToList() : [id];
 
     /// <summary>
     /// ENT_SetVisibility : le groupe lui-même (comme avant), et, pour un groupe du niveau, chacun de ses objets du décor
@@ -175,12 +175,12 @@ public sealed class MissionHost : IScriptHost
     {
         if (_groups.ContainsKey(id))
             return Members(id);
-        List<long> all = new List<long> { id };
+        List<long> all = [id];
         if (Units?.ById(id) != null || !_byId.TryGetValue((uint)id, out LevelObject? g) || g.Kind != EntityKind.Group)
             return all;
-        Stack<LevelObject> todo = new Stack<LevelObject>();
+        Stack<LevelObject> todo = new();
         todo.Push(g);
-        HashSet<uint> seen = new HashSet<uint> { g.Id };
+        HashSet<uint> seen = [g.Id];
         while (todo.Count > 0)
             foreach (uint m in todo.Pop().Members)
             {
@@ -390,26 +390,26 @@ public sealed class MissionHost : IScriptHost
             case "FIR_HPGETINTENSITY": return Value.F(HotPointsOf(V(0).AsInt).Where(h => h.Lit).Sum(h => (double)h.Intensity));
             case "FIR_HPGETACTIVEINTENSITY": return Value.F(HotPointsOf(V(0).AsInt).Where(h => h.IsBurning).Sum(h => (double)h.Intensity));
             case "FIR_HPADDINTENSITY":
-            {
-                List<HotPoint> hs = HotPointsOf(V(0).AsInt);
-                float amount = (float)V(1).AsNum;
-                if (GroupAddSplits && hs.Count > 1)
-                    amount /= hs.Count;
-                foreach (HotPoint h in hs)
-                    _fire.AddIntensity(h, amount);
-                FireLog.Add($"{GameTime,6:0.0} FIR_HPAddIntensity {NameOf(V(0).AsInt)} {V(1).AsNum} ({hs.Count} foyers)");
-                return Value.Zero;
-            }
+                {
+                    List<HotPoint> hs = HotPointsOf(V(0).AsInt);
+                    float amount = (float)V(1).AsNum;
+                    if (GroupAddSplits && hs.Count > 1)
+                        amount /= hs.Count;
+                    foreach (HotPoint h in hs)
+                        _fire.AddIntensity(h, amount);
+                    FireLog.Add($"{GameTime,6:0.0} FIR_HPAddIntensity {NameOf(V(0).AsInt)} {V(1).AsNum} ({hs.Count} foyers)");
+                    return Value.Zero;
+                }
             case "FIR_HPSETSPRINKLER":
-            {
-                // ajout d'OpenFD (FD1 Banque : DeclencheSprinkler) : les sprinklers du plafond arrosent ces foyers sans fin,
-                // avec cette puissance (celle d'un pompier : 10) ; 0 les arrête
-                List<HotPoint> hs = HotPointsOf(V(0).AsInt);
-                foreach (HotPoint h in hs)
-                    h.Sprinkler = (float)V(1).AsNum;
-                FireLog.Add($"{GameTime,6:0.0} FIR_HPSetSprinkler {NameOf(V(0).AsInt)} {V(1).AsNum} ({hs.Count} foyers)");
-                return Value.Zero;
-            }
+                {
+                    // ajout d'OpenFD (FD1 Banque : DeclencheSprinkler) : les sprinklers du plafond arrosent ces foyers sans fin,
+                    // avec cette puissance (celle d'un pompier : 10) ; 0 les arrête
+                    List<HotPoint> hs = HotPointsOf(V(0).AsInt);
+                    foreach (HotPoint h in hs)
+                        h.Sprinkler = (float)V(1).AsNum;
+                    FireLog.Add($"{GameTime,6:0.0} FIR_HPSetSprinkler {NameOf(V(0).AsInt)} {V(1).AsNum} ({hs.Count} foyers)");
+                    return Value.Zero;
+                }
             case "FIR_HPSETINTENSITY":
                 foreach (HotPoint h in HotPointsOf(V(0).AsInt))
                 {
@@ -428,10 +428,10 @@ public sealed class MissionHost : IScriptHost
                     h.GrowthMultiplier = h.Class.GrowthRate == 0 ? 1 : (float)V(1).AsNum / h.Class.GrowthRate;
                 return Value.Zero;
             case "FIR_HPGETGROWTHRATE":
-            {
-                List<HotPoint> hs = HotPointsOf(V(0).AsInt);
-                return Value.F(hs.Count > 0 ? hs[0].Class.GrowthRate * hs[0].GrowthMultiplier : 0);
-            }
+                {
+                    List<HotPoint> hs = HotPointsOf(V(0).AsInt);
+                    return Value.F(hs.Count > 0 ? hs[0].Class.GrowthRate * hs[0].GrowthMultiplier : 0);
+                }
             case "FIR_SPGETINTENSITY": case "FIR_SPADDINTENSITY": return Value.F(0); // fumée : pas encore simulée
 
             // ---------- caméra, sous-titres, sons ----------
@@ -449,21 +449,21 @@ public sealed class MissionHost : IScriptHost
             // ENT_Destroy : le script supprime une entité (London : la zone qui lance la cinématique du civil se détruit
             // elle-même, pour ne servir qu'une fois)
             case "ENT_DESTROY":
-            {
-                long id = V(0).AsInt;
-                if (Units?.Triggers.FirstOrDefault(t => t.Id == id) is { } trg)
                 {
-                    trg.Enabled = false;
-                    trg.Script = "";
+                    long id = V(0).AsInt;
+                    if (Units?.Triggers.FirstOrDefault(t => t.Id == id) is { } trg)
+                    {
+                        trg.Enabled = false;
+                        trg.Script = "";
+                    }
+                    else if (Units?.ById(id) is { } du)
+                        Units.RemoveUnit(du);
+                    else if (Units?.CivilianById(id) is { } dc)
+                        dc.Hidden = true;
+                    else
+                        Visibility[(uint)id] = false;
+                    return Value.Zero;
                 }
-                else if (Units?.ById(id) is { } du)
-                    Units.RemoveUnit(du);
-                else if (Units?.CivilianById(id) is { } dc)
-                    dc.Hidden = true;
-                else
-                    Visibility[(uint)id] = false;
-                return Value.Zero;
-            }
             case "CAM_MODEPLAY":
                 Cinematic = false;
                 Subtitle = null;
@@ -476,30 +476,32 @@ public sealed class MissionHost : IScriptHost
                 if (_byId.TryGetValue((uint)V(0).AsInt, out LevelObject? wt))
                     CameraOrders.Add((wt, 0, true, GameTime));
                 return Value.Zero;
-            case "CAM_CINEMATICSETTOWAYPOINT": case "CAM_SETTOWAYPOINT":
+            case "CAM_CINEMATICSETTOWAYPOINT":
+            case "CAM_SETTOWAYPOINT":
                 if (_byId.TryGetValue((uint)V(0).AsInt, out LevelObject? wg))
                     CameraOrders.Add((wg, (float)Math.Max(0, V(1).AsNum), false, GameTime));
                 return Value.Zero;
             case "LEV_ADDOBJECTIVEBOOLEAN":
-            {
-                Objective ob = new Objective { Id = Objectives.Count, Text = V(0).AsText };
-                Objectives.Add(ob);
-                ObjectiveEvents.Add((ob.Text, true));
-                return Value.I(ob.Id);
-            }
-            case "LEV_ADDOBJECTIVEPROGRESS": case "LEV_ADDOBJECTIVEITERATE":
-            {
-                Objective op2 = new Objective { Id = Objectives.Count, Text = V(0).AsText, Progress = true, Min = (float)V(1).AsNum, Max = (float)V(2).AsNum, Value = (float)V(1).AsNum };
-                if (name.Equals("LEV_AddObjectiveIterate", StringComparison.OrdinalIgnoreCase))
                 {
-                    op2.Min = 0;
-                    op2.Max = (float)V(1).AsNum;
-                    op2.Value = 0;
+                    Objective ob = new() { Id = Objectives.Count, Text = V(0).AsText };
+                    Objectives.Add(ob);
+                    ObjectiveEvents.Add((ob.Text, true));
+                    return Value.I(ob.Id);
                 }
-                Objectives.Add(op2);
-                ObjectiveEvents.Add((op2.Text, true));
-                return Value.I(op2.Id);
-            }
+            case "LEV_ADDOBJECTIVEPROGRESS":
+            case "LEV_ADDOBJECTIVEITERATE":
+                {
+                    Objective op2 = new() { Id = Objectives.Count, Text = V(0).AsText, Progress = true, Min = (float)V(1).AsNum, Max = (float)V(2).AsNum, Value = (float)V(1).AsNum };
+                    if (name.Equals("LEV_AddObjectiveIterate", StringComparison.OrdinalIgnoreCase))
+                    {
+                        op2.Min = 0;
+                        op2.Max = (float)V(1).AsNum;
+                        op2.Value = 0;
+                    }
+                    Objectives.Add(op2);
+                    ObjectiveEvents.Add((op2.Text, true));
+                    return Value.I(op2.Id);
+                }
             case "LEV_UPDATEOBJECTIVE":
                 if (Obj(V(0).AsInt) is { } ou)
                     ou.Value = (float)V(1).AsNum;
@@ -537,17 +539,17 @@ public sealed class MissionHost : IScriptHost
                 DebriefText = V(0).AsText;
                 return Value.Zero;
             case "LEV_ADDSCORINGLINE":
-            {
-                // une ligne par libellé : le script qui la redonne (Mriya : à chaque tour de sa boucle, en attendant
-                // l'écran de fin) la met à jour au lieu de la répéter
-                (string label, double value, int medals) line = (V(0).AsText, V(1).AsNum, (int)V(2).AsInt);
-                int at = Scoring.FindIndex(sc => sc.label == line.label);
-                if (at >= 0)
-                    Scoring[at] = line;
-                else
-                    Scoring.Add(line);
-                return Value.Zero;
-            }
+                {
+                    // une ligne par libellé : le script qui la redonne (Mriya : à chaque tour de sa boucle, en attendant
+                    // l'écran de fin) la met à jour au lieu de la répéter
+                    (string label, double value, int medals) line = (V(0).AsText, V(1).AsNum, (int)V(2).AsInt);
+                    int at = Scoring.FindIndex(sc => sc.label == line.label);
+                    if (at >= 0)
+                        Scoring[at] = line;
+                    else
+                        Scoring.Add(line);
+                    return Value.Zero;
+                }
             case "LEV_GETNUMVICTIMS": return Value.I(Units?.Victims ?? 0);
             case "LEV_GETNUMKILLEDFIREMEN": return Value.I(Units?.KilledFiremen ?? 0);   // morts (réglage EnableDeath) ; 0 sinon
             case "LEV_GETNUMKILLEDVEHICLES": return Value.I(0);
@@ -641,12 +643,12 @@ public sealed class MissionHost : IScriptHost
                 _fire.Settings.WindPower = MathF.Max(1, (float)V(0).AsNum);
                 return Value.Zero;
             case "ENT_GETORIENTATION":
-            {
-                double deg = Units?.ById(V(0).AsInt) is { } gu ? gu.Heading * 180 / Math.PI : _byId.TryGetValue((uint)V(0).AsInt, out LevelObject? go) ? go.Rotation.Z * 180 / Math.PI : 0;
-                if (a.Count > 1)
-                    a[1].Set(Value.F(deg));
-                return Value.F(deg);
-            }
+                {
+                    double deg = Units?.ById(V(0).AsInt) is { } gu ? gu.Heading * 180 / Math.PI : _byId.TryGetValue((uint)V(0).AsInt, out LevelObject? go) ? go.Rotation.Z * 180 / Math.PI : 0;
+                    if (a.Count > 1)
+                        a[1].Set(Value.F(deg));
+                    return Value.F(deg);
+                }
             case "ENT_GETUNITTYPE": return Value.I(Units?.ById(V(0).AsInt) is { } yu && Units != null ? Units.UnitType(yu) : 0);
             case "ENT_SETRESERVE":
                 foreach (long id in UnitMembers(V(0).AsInt))
@@ -658,13 +660,13 @@ public sealed class MissionHost : IScriptHost
                 return Value.F(UnitMembers(V(0).AsInt).Sum(id => Units?.ById(id) is { } gr ? (double)UnitManager.ReserveOf(gr) : 0));
             case "ENT_GETNBPASSENGERS": return Value.I(Units?.ById(V(0).AsInt) is { } pv ? pv.Passengers.Count : 0);
             case "ENT_GROUPCREATE":
-            {
-                long gid = 0x7F000000 + _groups.Count;
-                _groups[gid] = new();
-                if (V(0).AsText.Length > 0)
-                    _groupNames[V(0).AsText] = gid;
-                return Value.I(gid);
-            }
+                {
+                    long gid = 0x7F000000 + _groups.Count;
+                    _groups[gid] = [];
+                    if (V(0).AsText.Length > 0)
+                        _groupNames[V(0).AsText] = gid;
+                    return Value.I(gid);
+                }
             case "ENT_GROUPADDENTITY":
                 if (EditableGroup(V(0).AsInt) is { } gl)
                     gl.Add(V(1).AsInt);
@@ -692,13 +694,13 @@ public sealed class MissionHost : IScriptHost
                         Units.ScriptStop(su2);
                 return Value.Zero;
             case "IA_CMDATTACKFIRE":
-            {
-                List<HotPoint> hs = HotPointsOf(V(1).AsInt);
-                foreach (long id in Members(V(0).AsInt))
-                    if (Units?.ById(id) is { } au && au.Nozzle != null && hs.Count > 0)
-                        Units.Attack(au, hs.OrderByDescending(h => h.Intensity).First());
-                return Value.Zero;
-            }
+                {
+                    List<HotPoint> hs = HotPointsOf(V(1).AsInt);
+                    foreach (long id in Members(V(0).AsInt))
+                        if (Units?.ById(id) is { } au && au.Nozzle != null && hs.Count > 0)
+                            Units.Attack(au, hs.OrderByDescending(h => h.Intensity).First());
+                    return Value.Zero;
+                }
             case "IA_CMDUSE":
                 foreach (long id in Members(V(0).AsInt))
                     if (Units?.ById(id) is { } uu)
@@ -707,7 +709,8 @@ public sealed class MissionHost : IScriptHost
             case "ENT_SETPROPERTYVALUESTRING":
                 SetProperty(V(0).AsInt, V(1).AsText, V(2).AsText, V(3));
                 return Value.Zero;
-            case "ENT_SETPROPERTYVALUES32": case "ENT_SETPROPERTYVALUEF32":
+            case "ENT_SETPROPERTYVALUES32":
+            case "ENT_SETPROPERTYVALUEF32":
                 SetProperty(V(0).AsInt, V(1).AsText, V(2).AsText, V(3));
                 return Value.Zero;
             case "ENT_GETPROPERTYVALUESTRING": return Value.T(GetProperty(V(0).AsInt, V(1).AsText, V(2).AsText)?.AsText ?? "");
@@ -730,27 +733,27 @@ public sealed class MissionHost : IScriptHost
             // ---------- niveau et utilitaires ----------
             case "LEV_GETDIFFICULTYLEVEL": return Value.I(Difficulty);
             case "LEV_GETFIRESIZEPERCENT":
-            {
-                List<HotPoint> all = _fire.HotPoints;
-                double max = all.Sum(h => (double)h.Class.IntensityMax);
-                // une fraction (0 à 1) : les scripts des deux jeux écrivent « 100.0 * LEV_GetFireSizePercent() » pour le
-                // pourcentage et « LEV_GetFireSizePercent() > 0.45 » pour un seuil (Street : renfort quand le feu dépasse 45 %)
-                return Value.F(max <= 0 ? 0 : all.Where(h => h.IsBurning).Sum(h => (double)h.Intensity) / max);
-            }
+                {
+                    List<HotPoint> all = _fire.HotPoints;
+                    double max = all.Sum(h => (double)h.Class.IntensityMax);
+                    // une fraction (0 à 1) : les scripts des deux jeux écrivent « 100.0 * LEV_GetFireSizePercent() » pour le
+                    // pourcentage et « LEV_GetFireSizePercent() > 0.45 » pour un seuil (Street : renfort quand le feu dépasse 45 %)
+                    return Value.F(max <= 0 ? 0 : all.Where(h => h.IsBurning).Sum(h => (double)h.Intensity) / max);
+                }
             case "UTL_GETRANDOM": return Value.F(_rng.NextDouble());
             case "UTL_GETDELTAGAMETIME": return Value.F(Session.MainLoopPeriod);
 
             // ---------- fonctions ajoutées après l'essai de toutes les missions (OpenFD.Tools toutesmissions) ----------
             // ENT_GetVisibility(entité) : 1 visible, 0 cachée (ENT_SetVisibility)
             case "ENT_GETVISIBILITY":
-            {
-                long id = V(0).AsInt;
-                if (Units?.ById(id) is { } gu)
-                    return Value.I(gu.Hidden || gu.HeliLeaving ? 0 : 1);   // (hélicoptère qui repart : déjà caché pour le script)
-                if (Units?.CivilianById(id) is { } gc)
-                    return Value.I(gc.Hidden ? 0 : 1);
-                return Value.I(Visibility.TryGetValue((uint)id, out bool vis) && !vis ? 0 : 1);
-            }
+                {
+                    long id = V(0).AsInt;
+                    if (Units?.ById(id) is { } gu)
+                        return Value.I(gu.Hidden || gu.HeliLeaving ? 0 : 1);   // (hélicoptère qui repart : déjà caché pour le script)
+                    if (Units?.CivilianById(id) is { } gc)
+                        return Value.I(gc.Hidden ? 0 : 1);
+                    return Value.I(Visibility.TryGetValue((uint)id, out bool vis) && !vis ? 0 : 1);
+                }
             // ENT_GetUnitState(unité) : 4 = hors de combat (mort / véhicule détruit) ; 0 sinon
             case "ENT_GETUNITSTATE": return Value.I(Units?.ById(V(0).AsInt) is { Destroyed: true } ? 4 : 0);
             // ENT_GetStamina(pompier) : endurance en % (100 = pleine forme)
@@ -758,41 +761,41 @@ public sealed class MissionHost : IScriptHost
             // ENT_AddDamage(entité, valeur) : ajoute à ses points (négatif : l'abîme) ; véhicule : sa vie, pompier : son endurance
             // ENT_CreatePath(classe, nom, x, y, z) : objet créé à cet endroit (seuls les explosifs sont pris en charge)
             case "ENT_CREATEPATH":
-            {
-                string cls = V(0).AsText.Replace('/', '\\');
-                if (cls.StartsWith("Data\\", StringComparison.OrdinalIgnoreCase))
-                    cls = cls[5..];
-                uint made = Explosions?.Spawn(cls, V(1).AsText, new System.Numerics.Vector3((float)V(2).AsNum, (float)V(3).AsNum, (float)V(4).AsNum), _fire) ?? 0;
-                return Value.I(made);
-            }
+                {
+                    string cls = V(0).AsText.Replace('/', '\\');
+                    if (cls.StartsWith("Data\\", StringComparison.OrdinalIgnoreCase))
+                        cls = cls[5..];
+                    uint made = Explosions?.Spawn(cls, V(1).AsText, new System.Numerics.Vector3((float)V(2).AsNum, (float)V(3).AsNum, (float)V(4).AsNum), _fire) ?? 0;
+                    return Value.I(made);
+                }
             case "ENT_ADDDAMAGE":
-            {
-                long id = V(0).AsInt;
-                float v = (float)V(1).AsNum;
-                if (Units?.ById(id) is { } du)
                 {
-                    if (du.IsVehicle)
+                    long id = V(0).AsInt;
+                    float v = (float)V(1).AsNum;
+                    if (Units?.ById(id) is { } du)
                     {
-                        if (v < 0)
-                            Units.Damage(du, -v);
-                        else if (!du.Destroyed)
-                            du.Life = Math.Min(du.LifeMax, du.Life + v);
+                        if (du.IsVehicle)
+                        {
+                            if (v < 0)
+                                Units.Damage(du, -v);
+                            else if (!du.Destroyed)
+                                du.Life = Math.Min(du.LifeMax, du.Life + v);
+                        }
+                        else
+                            du.Stamina = Math.Clamp(du.Stamina + v, 0, du.StaminaMax);
+                        return Value.Zero;
                     }
-                    else
-                        du.Stamina = Math.Clamp(du.Stamina + v, 0, du.StaminaMax);
+                    if (Explosions?.LifeOf((uint)id) is { } life)
+                    {
+                        Explosions.SetLife((uint)id, life + v, _fire, _fire.Time);
+                        return Value.Zero;
+                    }
+                    // jamais sous 0 (objet détruit) : Sawmill retire chaque seconde à chaque maison les dégâts de ses feux, et la
+                    // santé du village (« town_health », la somme des maisons) ne doit pas continuer de baisser pour une maison
+                    // déjà brûlée (sinon le village est perdu bien trop vite, et la mission ne peut plus être gagnée)
+                    ExtraDamage[(uint)id] = Math.Max(0.0, (ExtraDamage.TryGetValue((uint)id, out double cur) ? cur : 100.0) + v);
                     return Value.Zero;
                 }
-                if (Explosions?.LifeOf((uint)id) is { } life)
-                {
-                    Explosions.SetLife((uint)id, life + v, _fire, _fire.Time);
-                    return Value.Zero;
-                }
-                // jamais sous 0 (objet détruit) : Sawmill retire chaque seconde à chaque maison les dégâts de ses feux, et la
-                // santé du village (« town_health », la somme des maisons) ne doit pas continuer de baisser pour une maison
-                // déjà brûlée (sinon le village est perdu bien trop vite, et la mission ne peut plus être gagnée)
-                ExtraDamage[(uint)id] = Math.Max(0.0, (ExtraDamage.TryGetValue((uint)id, out double cur) ? cur : 100.0) + v);
-                return Value.Zero;
-            }
             // ENT_SetFireDamageCoef(entité, coef) : sensibilité au feu (0 : insensible)
             case "ENT_SETFIREDAMAGECOEF":
                 if (Units?.ById(V(0).AsInt) is { } fu)
@@ -821,7 +824,7 @@ public sealed class MissionHost : IScriptHost
             // LEV_GrantReinforcementSet(1, 1, 0, 0) : les renforts marqués 1 (ici le 1 et le 2) sont proposés ensemble ; le
             // joueur en choisit un (Suburb : W5 ou W6) ; l'appel suivant propose ceux qui restent
             case "LEV_GRANTREINFORCEMENTSET":
-                Units?.GrantReinforcementSet(Enumerable.Range(0, a.Count).Where(i => V(i).AsInt != 0).Select(i => i + 1).ToList());
+                Units?.GrantReinforcementSet([.. Enumerable.Range(0, a.Count).Where(i => V(i).AsInt != 0).Select(i => i + 1)]);
                 return Value.Zero;
             // PANEL_SetInterfaceMode(« SCORING ») : écran des scores de fin (affiché par le jeu à la fin de mission)
             case "PANEL_SETINTERFACEMODE":
@@ -838,14 +841,14 @@ public sealed class MissionHost : IScriptHost
                 return Value.Zero;
             case "SND_STOPSTATICSOUND": return Value.Zero;
             case "ENT_GETORIENTATIONTOENTITY":
-            {
-                System.Numerics.Vector3? p0 = PositionOf(V(0).AsInt);
-                System.Numerics.Vector3? p1 = PositionOf(V(1).AsInt);
-                double deg = p0 is { } q0 && p1 is { } q1 ? Math.Atan2(q1.Y - q0.Y, q1.X - q0.X) * 180 / Math.PI : 0;
-                if (a.Count > 2)
-                    a[2].Set(Value.F(deg));
-                return Value.F(deg);
-            }
+                {
+                    System.Numerics.Vector3? p0 = PositionOf(V(0).AsInt);
+                    System.Numerics.Vector3? p1 = PositionOf(V(1).AsInt);
+                    double deg = p0 is { } q0 && p1 is { } q1 ? Math.Atan2(q1.Y - q0.Y, q1.X - q0.X) * 180 / Math.PI : 0;
+                    if (a.Count > 2)
+                        a[2].Set(Value.F(deg));
+                    return Value.F(deg);
+                }
             // aide aérienne (bombardier d'eau) : un passage accordé au joueur (AirSupport.cs)
             case "LEV_GRANTAIRSUPPORT":
                 Units?.GrantAirSupport();

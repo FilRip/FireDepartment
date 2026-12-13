@@ -1,5 +1,3 @@
-using System.Runtime.InteropServices;
-using System.Text;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -141,15 +139,15 @@ void main()
 
     public SceneEffect(GraphicsDevice gd)
     {
-        Fx = GlslEffect.Create(gd, Vs, Ps, new[]
-            {
+        Fx = GlslEffect.Create(gd, Vs, Ps,
+            [
                 new GlslEffect.Param("WorldViewProj", 4, true), new GlslEffect.Param("World", 4, true), new GlslEffect.Param("Eye", 1, true),
                 new GlslEffect.Param("Fog", 1, true), new GlslEffect.Param("ShadowViewProj", 4, true),
                 new GlslEffect.Param("Params", 1, false), new GlslEffect.Param("FogColor", 1, false), new GlslEffect.Param("Shadow", 1, false), new GlslEffect.Param("SunDir", 1, false), new GlslEffect.Param("Tint", 1, false),
                 new GlslEffect.Param("RoofMask", 1, false), new GlslEffect.Param("Refl", 1, false), new GlslEffect.Param("Night", 1, false),
-            },
-            new[] { "DiffTex", "DirtTex", "LightTex", "ShadowMap", "RoofMaskTex", "ReflCube", "NormalTex", "ShadowMapObj", "NightTex@8", "NightInTex@9", "NightMaskTex@10" },
-            new[] { ("vs_v0", VertexElementUsage.Position, 0), ("vs_v1", VertexElementUsage.TextureCoordinate, 0), ("vs_v2", VertexElementUsage.TextureCoordinate, 1), ("vs_v3", VertexElementUsage.TextureCoordinate, 2), ("vs_v4", VertexElementUsage.Normal, 0) }, "Scene");
+            ],
+            ["DiffTex", "DirtTex", "LightTex", "ShadowMap", "RoofMaskTex", "ReflCube", "NormalTex", "ShadowMapObj", "NightTex@8", "NightInTex@9", "NightMaskTex@10"],
+            [("vs_v0", VertexElementUsage.Position, 0), ("vs_v1", VertexElementUsage.TextureCoordinate, 0), ("vs_v2", VertexElementUsage.TextureCoordinate, 1), ("vs_v3", VertexElementUsage.TextureCoordinate, 2), ("vs_v4", VertexElementUsage.Normal, 0)], "Scene");
         EffectParameterCollection p = Fx.Parameters;
         _wvp = p["WorldViewProj"];
         _world = p["World"];

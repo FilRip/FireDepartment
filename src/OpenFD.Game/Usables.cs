@@ -1,4 +1,5 @@
 using System.Numerics;
+
 using OpenFD.Formats;
 using OpenFD.Script;
 
@@ -6,7 +7,7 @@ namespace OpenFD.Game;
 
 public sealed partial class UnitManager
 {
-    public List<UsableObject> Usables { get; } = new();
+    public List<UsableObject> Usables { get; } = [];
     public const float UseObjectSeconds = 2.0f, RepairSeconds = 6.0f;
 
     private void LoadUsables(Level level)
@@ -38,7 +39,7 @@ public sealed partial class UnitManager
                 use = false;
             if (enabledLater.Contains((o.Id, "COULDBEREPAIR")))
                 repair = false;
-            UsableObject u = new UsableObject { Id = o.Id, Name = o.Name, Position = o.Position, CanBeUsed = use, CanBeRepaired = repair };
+            UsableObject u = new() { Id = o.Id, Name = o.Name, Position = o.Position, CanBeUsed = use, CanBeRepaired = repair };
             ComputeBox(u, o, c);
             u.Actions.AddRange(ActionsOf(o));
             // sauf si sa propre fonction de script le rend inutilisable une fois utilisé : il l'est donc dès le départ, et le
@@ -57,7 +58,7 @@ public sealed partial class UnitManager
     /// hors lignes en commentaire.</summary>
     private HashSet<(uint id, string cap)> ScriptEnabledLater()
     {
-        HashSet<(uint id, string cap)> res = new HashSet<(uint id, string cap)>();
+        HashSet<(uint id, string cap)> res = [];
         string dir = CasePath.Combine(_files.DataDir, "Script", "Mission", _s.Mission);
         if (!Directory.Exists(dir))
             return res;
@@ -79,11 +80,11 @@ public sealed partial class UnitManager
     /// </summary>
     private HashSet<string> ScriptSelfDisabling()
     {
-        HashSet<string> res = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> res = [with(StringComparer.OrdinalIgnoreCase)];
         string dir = CasePath.Combine(_files.DataDir, "Script", "Mission", _s.Mission);
         if (!Directory.Exists(dir))
             return res;
-        System.Text.RegularExpressions.Regex head = new System.Text.RegularExpressions.Regex(@"^\s*void\s+(\w+)\s*\(\s*EntityID\s+\w+\s*,\s*EntityID\s+(\w+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        System.Text.RegularExpressions.Regex head = new(@"^\s*void\s+(\w+)\s*\(\s*EntityID\s+\w+\s*,\s*EntityID\s+(\w+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         foreach (string f in Directory.EnumerateFiles(dir, "*.scp", CasePath.NoCase))
         {
             string? function = null;
@@ -145,16 +146,16 @@ public sealed partial class UnitManager
     private static List<(string action, string script)> ActionsOf(LevelObject o)
     {
         if (o.GetComponent(0xA027) is not { } comp)
-            return new List<(string action, string script)>();
+            return [];
         List<(string action, string script)> res = ParseActions(o.ComponentBytes(comp).ToArray());
         if (res.Count == 0 && LevelEdit.Actions(o) is { } states)
-            res = states.Where(a => a.action.Length > 0 && a.script.Length > 0).ToList();
+            res = [.. states.Where(a => a.action.Length > 0 && a.script.Length > 0)];
         return res;
     }
 
     private static List<(string action, string script)> ParseActions(byte[] b)
     {
-        List<string> strings = new List<string>();
+        List<string> strings = [];
         for (int p = 0; p + 4 < b.Length; p++)
         {
             int len = BitConverter.ToInt32(b, p);
@@ -168,7 +169,7 @@ public sealed partial class UnitManager
             strings.Add(System.Text.Encoding.Latin1.GetString(b, p + 4, len - 1));
             p += 3 + len;
         }
-        List<(string, string)> res = new List<(string, string)>();
+        List<(string, string)> res = [];
         string? action = null;
         foreach (string s in strings)
         {
@@ -213,7 +214,7 @@ public sealed partial class UnitManager
         u.Boarding = false;
         u.UseTarget = o;
         u.ActionTimer = 0;
-        Vector2 me = new Vector2(u.Position.X, u.Position.Y);
+        Vector2 me = new(u.Position.X, u.Position.Y);
         Vector2 at = NearestPoint(o, me);
         // objet à un autre étage, avec un plancher à sa hauteur tout près (FD1 Entrepot : le bouton sur le bloc noir, à
         // 15 m) : on va sur ce plancher, pas dessous ; sans chemin jusque-là, le pompier n'y va pas
@@ -253,7 +254,7 @@ public sealed partial class UnitManager
                 int x = cx + dx, y = cy + dy;
                 if (!g.Inside(x, y) || !WalkableCell(x, y))
                     continue;
-                Vector2 p = new Vector2((x + 0.5f) * Grid.CellSize, (y + 0.5f) * Grid.CellSize);
+                Vector2 p = new((x + 0.5f) * Grid.CellSize, (y + 0.5f) * Grid.CellSize);
                 if (MathF.Abs(Ground(p) - o.Position.Z) > 250)
                     continue;
                 float d = Vector2.Distance(p, NearestPoint(o, p));
@@ -345,7 +346,7 @@ public sealed partial class UnitManager
     {
         if (u.UseTarget is not { } o || u.Moving || u.OnBoard || u.Unconscious || u.InjuredTimer > 0)
             return;
-        Vector2 me = new Vector2(u.Position.X, u.Position.Y);
+        Vector2 me = new(u.Position.X, u.Position.Y);
         Vector2 at = NearestPoint(o, me);
         if (Vector2.Distance(me, at) > ActionReach + 150 || OtherLevelSpot(u, o) != null)
         {
@@ -363,7 +364,7 @@ public sealed partial class UnitManager
         u.ActionTimer = 0;
         u.UseTarget = null;
         string kind = repair ? "repair" : "use";
-        List<(string action, string script)> candidates = o.Actions.Where(a => a.action.StartsWith(kind, StringComparison.OrdinalIgnoreCase)).ToList();
+        List<(string action, string script)> candidates = [.. o.Actions.Where(a => a.action.StartsWith(kind, StringComparison.OrdinalIgnoreCase))];
         if (candidates.Count == 0)
             candidates = o.Actions;
         (string action, string script)? act = candidates.Count > 0 ? candidates[o.Uses % candidates.Count] : ((string action, string script)?)null;
