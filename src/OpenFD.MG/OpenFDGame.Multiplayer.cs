@@ -24,6 +24,7 @@ public sealed partial class OpenFDGame
     private string _lanIp = "", _wanIp = "";
     private Task<string?>? _wanTask;
     private int _serverIndex = -1;               // serveur choisi dans la liste
+    private long _serverClickAt;                 // heure (ms) du dernier clic sur une ligne de la liste : un second clic rapide la rejoint
     private bool _ipDialog;                      // fenêtre « Rejoindre IP »
     private string _ipText = "";
     private int _textFocus;                      // 0 aucun, 1 pseudo, 2 adresse IP
@@ -1066,7 +1067,18 @@ public sealed partial class OpenFDGame
         float rowH = _ui.LineHeight + 12 * _scale;
         for (int i = 0; i < _serverList.Count; i++)
             if (Clicked(m, (lx, ly + rowH * (i + 1), lw, rowH)))
+            {
+                // double clic sur la même ligne : comme « Rejoindre » (pas une partie déjà en cours)
+                long now = Environment.TickCount64;
+                bool twice = i == _serverIndex && now - _serverClickAt < DoubleClickTime * 1000;
                 _serverIndex = i;
+                _serverClickAt = twice ? 0 : now;
+                if (twice && !_serverList[i].Playing)
+                {
+                    JoinListed(_serverList[i]);
+                    return;
+                }
+            }
         if (Clicked(m, BottomLeft(bw)))
         {
             _screen = 0;
