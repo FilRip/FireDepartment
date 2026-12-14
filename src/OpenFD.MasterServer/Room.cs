@@ -10,7 +10,7 @@ namespace OpenFD.MasterServer;
 public sealed class Room
 {
     public required uint Id { get; init; }
-    public required uint Token { get; init; }
+    public required ulong Token { get; init; }
     public required IPEndPoint Host { get; set; }
     public byte[] Info = [];
     public double LastSeen;

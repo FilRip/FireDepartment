@@ -57,7 +57,9 @@ public sealed class NetTransport : IDisposable
     private IPEndPoint? _relay;
     private readonly ConcurrentQueue<byte[]> _relayInbox = new();
     private bool _relayHost;
-    private uint _room, _token, _peer;
+    private uint _room, _peer;
+    /// <summary>Jetons donnés par le relais : celui de la partie (créateur), celui de la place (joueur).</summary>
+    private ulong _token, _peerToken;
     /// <summary>Biscuit donné par le relais (Challenge), renvoyé dans Register et Join ; 0 : pas encore.</summary>
     private ulong _cookie;
     private double _relayNext;
@@ -183,7 +185,7 @@ public sealed class NetTransport : IDisposable
                         break;
                     case RelayProtocol.Registered when _relayHost:
                         _room = r.ReadUInt32();
-                        _token = r.ReadUInt32();
+                        _token = r.ReadUInt64();
                         RelayReady = true;
                         RelayError = 0;
                         break;
@@ -195,6 +197,7 @@ public sealed class NetTransport : IDisposable
                         }
                     case RelayProtocol.Joined when !_relayHost && r.ReadUInt32() == _room:
                         _peer = r.ReadUInt32();
+                        _peerToken = r.ReadUInt64();
                         RelayReady = true;
                         break;
                     case RelayProtocol.Error:
@@ -203,16 +206,16 @@ public sealed class NetTransport : IDisposable
                             uint room = r.ReadUInt32();
                             if (room != _room && room != 0)
                                 break;
-                            RelayError = code;
-                            if (_relayHost && code == RelayProtocol.ErrRoomGone)
+                            if (code == RelayProtocol.ErrRoomGone && (_relayHost || _peer != 0))
                             {
-                                // relais redémarré, ou partie retirée : elle se réinscrit (nouveau numéro)
-                                _room = _token = 0;
+                                // relais redémarré (ou box qui a changé de port) : on se réinscrit, ou on redemande sa
+                                // place, avec son jeton ; la partie et les places sont rendues sous les mêmes numéros
                                 RelayReady = false;
                                 _relayNext = 0;
+                                break;
                             }
-                            else if (!_relayHost)
-                                RelayReady = false;
+                            RelayError = code;
+                            RelayReady = false;
                             break;
                         }
                 }
@@ -241,6 +244,8 @@ public sealed class NetTransport : IDisposable
             {
                 w.Write(_room);
                 w.Write(_cookie);
+                w.Write(_peer);
+                w.Write(_peerToken);
             }));
         }
     }

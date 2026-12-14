@@ -22,13 +22,20 @@ public sealed class Relay : IDisposable
     private volatile bool _stop;
     private long _forwarded, _dropped;
     /// <summary>Sel des clés d'adresse (PeerKey) : tiré au démarrage, il ne quitte jamais le relais.</summary>
-    private readonly byte[] _salt = RandomNumberGenerator.GetBytes(16);
+    private readonly byte[] _salt;
+    /// <summary>
+    /// Clé du relais (RelayOptions.KeyFile) : elle signe les jetons des créateurs et des joueurs. Après un redémarrage,
+    /// un jeton bien signé rend la même partie, ou la même place, sans rien avoir enregistré.
+    /// </summary>
+    private readonly byte[] _key;
     /// <summary>Clé des biscuits (Challenge) : tirée au démarrage, elle ne quitte jamais le relais.</summary>
     private readonly byte[] _cookieKey = RandomNumberGenerator.GetBytes(32);
 
     public Relay(RelayOptions opt)
     {
         _opt = opt;
+        _key = LoadKey(opt.KeyFile);
+        _salt = Sign("sel", 0, 0).AsSpan(0, 16).ToArray();
         _rate = new RateLimiter(opt.RatePerSecond, opt.RateBurst);
         _socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
         // Windows : un paquet vers un port fermé fait échouer la réception suivante (« connexion réinitialisée ») ; on l'ignore
@@ -45,6 +52,51 @@ public sealed class Relay : IDisposable
     }
 
     private double Now => _clock.Elapsed.TotalSeconds;
+
+    /// <summary>Clé du relais : lue dans son fichier, ou tirée (et écrite si un fichier est donné).</summary>
+    private static byte[] LoadKey(string file)
+    {
+        if (file.Length == 0)
+        {
+            Console.WriteLine("Clé du relais tirée pour ce démarrage (--key-file : les parties en cours survivent à un redémarrage)");
+            return RandomNumberGenerator.GetBytes(32);
+        }
+        try
+        {
+            if (File.Exists(file))
+            {
+                byte[] k = File.ReadAllBytes(file);
+                if (k.Length >= 32)
+                    return k;
+            }
+            byte[] key = RandomNumberGenerator.GetBytes(32);
+            File.WriteAllBytes(file, key);
+            Console.WriteLine($"Clé du relais créée : {file}");
+            return key;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Console.WriteLine($"Clé du relais illisible ou impossible à écrire ({file} : {e.Message}) : clé tirée pour ce démarrage");
+            return RandomNumberGenerator.GetBytes(32);
+        }
+    }
+
+    /// <summary>Signature (HMAC avec la clé du relais) d'un genre de jeton, d'une partie et d'un joueur.</summary>
+    private byte[] Sign(string kind, uint room, uint peer)
+    {
+        byte[] kindBytes = System.Text.Encoding.ASCII.GetBytes(kind);
+        byte[] data = new byte[kindBytes.Length + 8];
+        kindBytes.CopyTo(data, 0);
+        BitConverter.TryWriteBytes(data.AsSpan(kindBytes.Length), room);
+        BitConverter.TryWriteBytes(data.AsSpan(kindBytes.Length + 4), peer);
+        return HMACSHA256.HashData(_key, data);
+    }
+
+    /// <summary>Jeton du créateur de la partie room.</summary>
+    private ulong HostToken(uint room) => BitConverter.ToUInt64(Sign("hote", room, 0), 0);
+
+    /// <summary>Jeton du joueur peer de la partie room.</summary>
+    private ulong PeerToken(uint room, uint peer) => BitConverter.ToUInt64(Sign("joueur", room, peer), 0);
 
     public int LocalPort => ((IPEndPoint)_socket.LocalEndPoint!).Port;
 
@@ -128,14 +180,19 @@ public sealed class Relay : IDisposable
                 {
                     using BinaryReader r = RelayProtocol.Reader(buf, n);
                     uint room = r.ReadUInt32();
-                    if (CheckCookie(from, r.ReadUInt64()))
-                        JoinRoom(from, room, now);
+                    ulong cookie = r.ReadUInt64();
+                    uint peer = r.ReadUInt32();
+                    ulong peerToken = r.ReadUInt64();
+                    if (CheckCookie(from, cookie))
+                        JoinRoom(from, room, peer, peerToken, now);
                     break;
                 }
             case RelayProtocol.Kick:
                 {
                     using BinaryReader r = RelayProtocol.Reader(buf, n);
-                    uint room = r.ReadUInt32(), token = r.ReadUInt32(), peer = r.ReadUInt32();
+                    uint room = r.ReadUInt32();
+                    ulong token = r.ReadUInt64();
+                    uint peer = r.ReadUInt32();
                     bool ban = r.ReadByte() != 0;
                     ulong key = r.ReadUInt64();
                     if (!_rooms.TryGetValue(room, out Room? rm) || rm.Token != token || !rm.Host.Equals(from))
@@ -161,7 +218,8 @@ public sealed class Relay : IDisposable
             case RelayProtocol.Close:
                 {
                     using BinaryReader r = RelayProtocol.Reader(buf, n);
-                    uint room = r.ReadUInt32(), token = r.ReadUInt32();
+                    uint room = r.ReadUInt32();
+                    ulong token = r.ReadUInt64();
                     if (_rooms.TryGetValue(room, out Room? rm) && rm.Token == token)
                     {
                         _rooms.Remove(room);
@@ -175,14 +233,18 @@ public sealed class Relay : IDisposable
         }
     }
 
-    /// <summary>Inscription ou mise à jour d'une partie ; une partie inconnue (relais redémarré, retirée) est recréée.</summary>
+    /// <summary>
+    /// Inscription ou mise à jour d'une partie. Partie inconnue (relais redémarré, ou retirée) avec un jeton bien signé :
+    /// recréée sous le même numéro (ses joueurs y retrouvent leur place) ; sinon, une nouvelle partie.
+    /// </summary>
     private void Register(IPEndPoint from, byte[] buf, int n, double now)
     {
         using BinaryReader r = RelayProtocol.Reader(buf, n);
-        uint id = r.ReadUInt32(), token = r.ReadUInt32();
+        uint id = r.ReadUInt32();
+        ulong token = r.ReadUInt64();
         if (!CheckCookie(from, r.ReadUInt64()))
             return;
-        int infoLen = n - RelayProtocol.Header - 16;
+        int infoLen = n - RelayProtocol.Header - 20;
         if (infoLen > RelayProtocol.MaxInfo)
         {
             Send(from, RelayProtocol.Build(RelayProtocol.Error, w =>
@@ -192,7 +254,7 @@ public sealed class Relay : IDisposable
             }));
             return;
         }
-        byte[] info = buf.AsSpan(RelayProtocol.Header + 16, infoLen).ToArray();
+        byte[] info = buf.AsSpan(RelayProtocol.Header + 20, infoLen).ToArray();
         if (!_rooms.TryGetValue(id, out Room? room) || room.Token != token)
         {
             if (_rooms.Count >= _opt.MaxRooms || _rooms.Values.Count(x => x.Host.Address.Equals(from.Address)) >= _opt.MaxRoomsPerIp)
@@ -204,9 +266,11 @@ public sealed class Relay : IDisposable
                 }));
                 return;
             }
-            room = new Room { Id = NewRoomId(), Token = (uint)RandomNumberGenerator.GetInt32(1, int.MaxValue), Host = from };
+            bool resume = id != 0 && !_rooms.ContainsKey(id) && token == HostToken(id);
+            uint newId = resume ? id : NewRoomId();
+            room = new Room { Id = newId, Token = HostToken(newId), Host = from };
             _rooms[room.Id] = room;
-            Log($"Partie {room.Id} créée par {from}");
+            Log(resume ? $"Partie {room.Id} reprise par {from} (relais redémarré, ou partie retirée)" : $"Partie {room.Id} créée par {from}");
         }
         room.Host = from;   // le créateur a pu changer d'adresse (réseau mobile)
         room.Info = info;
@@ -286,7 +350,7 @@ public sealed class Relay : IDisposable
     }
 
     /// <summary>Un joueur entre dans une salle : il reçoit son numéro (le même s'il redemande depuis la même adresse).</summary>
-    private void JoinRoom(IPEndPoint from, uint id, double now)
+    private void JoinRoom(IPEndPoint from, uint id, uint peerId, ulong peerToken, double now)
     {
         if (!_rooms.TryGetValue(id, out Room? room))
         {
@@ -299,6 +363,18 @@ public sealed class Relay : IDisposable
             return;
         }
         RelayPeer? peer = room.Peers.Values.FirstOrDefault(p => p.EndPoint.Equals(from));
+        if (peer == null && peerId != 0 && peerToken == PeerToken(id, peerId) && (room.Peers.ContainsKey(peerId) || room.Peers.Count < RelayProtocol.MaxPeers))
+        {
+            // jeton bien signé : le joueur retrouve sa place (relais redémarré, ou sa box a changé de port)
+            if (!room.Peers.TryGetValue(peerId, out peer))
+            {
+                peer = new RelayPeer { Id = peerId, EndPoint = from };
+                room.Peers[peerId] = peer;
+                room.NextPeer = Math.Max(room.NextPeer, peerId + 1);
+            }
+            peer.EndPoint = from;
+            Log($"Partie {id} : joueur {peerId} ({from}) a retrouvé sa place");
+        }
         if (peer == null)
         {
             // salle pleine, ou trop de places prises depuis cette adresse
@@ -319,10 +395,12 @@ public sealed class Relay : IDisposable
             w.Write(peer.Id);
             w.Write(KeyOf(from.Address));
         }));
+        ulong token = PeerToken(id, peer.Id);
         Send(from, RelayProtocol.Build(RelayProtocol.Joined, w =>
         {
             w.Write(id);
             w.Write(peer.Id);
+            w.Write(token);
         }));
     }
 
@@ -364,7 +442,10 @@ public sealed class Relay : IDisposable
         }
         if (!room.Peers.TryGetValue(peerId, out RelayPeer? p) || !p.EndPoint.Equals(from))
         {
-            _dropped++;   // ni le créateur ni ce joueur : ignoré
+            // ni le créateur ni ce joueur à cette adresse (relais redémarré, box qui a changé de port) : il le saura,
+            // et redemandera sa place avec son jeton
+            _dropped++;
+            SendError(from, RelayProtocol.ErrRoomGone, id);
             return;
         }
         p.LastSeen = now;

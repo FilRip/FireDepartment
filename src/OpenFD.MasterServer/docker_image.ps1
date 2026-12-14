@@ -88,11 +88,11 @@ if ($Run) {
     # un ancien conteneur du même nom est remplacé
     Invoke-DockerQuiet rm -f openfd-master | Out-Null
     # sécurité : système de fichiers en lecture seule, aucun droit particulier, ressources et journal limités
-    docker run -d --name openfd-master --restart unless-stopped -p "${Port}:${Port}/udp" `
+    docker run -d --name openfd-master --restart unless-stopped -p "${Port}:${Port}/udp" -v openfd-master-data:/data `
         --read-only --tmpfs /tmp:size=16m -e DOTNET_EnableDiagnostics=0 `
         --cap-drop ALL --security-opt no-new-privileges `
         --memory 256m --cpus 0.5 --pids-limit 100 --log-opt max-size=10m --log-opt max-file=3 `
-        "${Name}:latest" --port $Port
+        "${Name}:latest" --port $Port --key-file /data/relais.key
     if ($LASTEXITCODE -ne 0) {
         throw 'Le lancement du conteneur a échoué'
     }

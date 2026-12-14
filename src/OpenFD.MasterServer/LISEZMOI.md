@@ -23,8 +23,13 @@ Protections du relais :
   quelqu'un d'autre ;
 - au plus 4 places par adresse IP dans une même partie, 4 parties par adresse IP, et un débit limité par adresse IP.
 
-**Le jeu et le relais vont ensemble** : depuis la build 430, un jeu de la build 430 ou plus récente a besoin d'un
-relais de la build 430 ou plus récente (et inversement).
+**Redémarrage du relais** : il ne garde rien en mémoire de durable, mais avec sa clé (`--key-file`, gardée dans le
+volume Docker `openfd-master-data`), l'hôte et les joueurs reçoivent des jetons signés. Après un redémarrage (moins de
+15 s), l'hôte réinscrit sa partie sous le même numéro et chaque joueur retrouve sa place : la partie continue. Ne pas
+supprimer ce volume (`docker volume rm`) pendant que des parties tournent. La clé est secrète : ne pas la publier.
+
+**Le jeu et le relais vont ensemble** : depuis la build 431, un jeu de la build 431 ou plus récente a besoin d'un
+relais de la build 431 ou plus récente (et inversement).
 
 Il ne passe que les ordres des joueurs : quelques centaines d'octets par seconde et par joueur. Une petite machine
 suffit (1 processeur, 512 Mo de mémoire).
@@ -53,6 +58,7 @@ Options :
 | Option | Rôle | Par défaut |
 |---|---|---|
 | `--port N` | port UDP | 28000 |
+| `--key-file F` | fichier de la clé du relais (créé s'il manque) : avec lui, les parties en cours survivent à un redémarrage du relais | aucun (clé tirée à chaque démarrage) |
 | `--max-rooms N` | parties au plus sur le relais | 1000 |
 | `--max-rooms-per-ip N` | parties au plus depuis une même adresse IP | 4 |
 | `--rate N` | paquets par seconde et par adresse IP (au-delà : ignorés) | 400 |
@@ -85,7 +91,8 @@ After=network-online.target
 
 [Service]
 WorkingDirectory=/opt/openfd-master
-ExecStart=/usr/bin/dotnet /opt/openfd-master/OpenFD.MasterServer.dll --port 28000
+ExecStart=/usr/bin/dotnet /opt/openfd-master/OpenFD.MasterServer.dll --port 28000 --key-file /var/lib/openfd-master/relais.key
+StateDirectory=openfd-master
 Restart=always
 User=openfd
 

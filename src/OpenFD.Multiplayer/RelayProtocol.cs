@@ -9,18 +9,23 @@ namespace OpenFD.Multiplayer;
 /// falsifie). Register et Join portent un « biscuit » ; s'il est absent (0) ou périmé, le relais répond seulement
 /// Challenge (biscuit), plus petit que la demande, et le client recommence avec. Le biscuit est une empreinte de
 /// l'adresse, du port et de la minute, signée par le relais : il n'a rien à retenir.
-/// Register (créateur → relais) : salle (0 : nouvelle), jeton, biscuit, puis la fiche de la partie (même contenu que la
-/// réponse à la question « qui es-tu ? » du réseau local) ; renvoyé toutes les RegisterEvery secondes.
+/// Jetons : signés avec la clé du relais (gardée dans un fichier), ils rendent la même partie au créateur, et la même
+/// place au joueur, après un redémarrage du relais (qui ne garde rien d'autre).
+/// Register (créateur → relais) : salle (0 : nouvelle), jeton (8 octets), biscuit, puis la fiche de la partie (même
+/// contenu que la réponse à la question « qui es-tu ? » du réseau local) ; renvoyé toutes les RegisterEvery secondes.
+/// Salle inconnue avec un jeton bien signé : recréée sous le même numéro.
 /// Registered (relais → créateur) : salle, jeton.
 /// ListQuery (joueur → relais) : page, puis des zéros jusqu'à MinListQuery octets (la réponse n'est jamais plus grosse
 /// que la demande : le relais ne peut pas servir à inonder quelqu'un d'autre). List (relais → joueur) : page, nombre de
 /// pages, nombre de fiches, puis pour chacune : salle, taille, fiche.
-/// Join (joueur → relais) : salle, biscuit. Joined (relais → joueur) : salle, numéro du joueur dans la salle.
+/// Join (joueur → relais) : salle, biscuit, numéro et jeton de sa place (0 : nouvelle place ; sinon, il la retrouve).
+/// Joined (relais → joueur) : salle, numéro du joueur dans la salle, jeton de sa place.
 /// Challenge (relais → créateur ou joueur) : biscuit, à renvoyer dans Register ou Join.
 /// Kick (créateur → relais) : salle, jeton, numéro du joueur, banni (1 : son adresse ne peut plus entrer dans la salle),
 /// clé de son adresse (PeerKey ; 0 : inconnue) : le bannissement tient même si le joueur est déjà sorti de la salle.
 /// Error (relais → créateur ou joueur) : code, salle.
-/// Data (dans les deux sens) : salle, numéro du joueur (0 : le créateur, vu du joueur), puis le paquet du jeu.
+/// Data (dans les deux sens) : salle, numéro du joueur (0 : le créateur, vu du joueur), puis le paquet du jeu. D'un
+/// joueur inconnu à cette adresse : Error ErrRoomGone (il redemande sa place avec son jeton).
 /// Leave (joueur → relais) : salle, numéro. Close (créateur → relais) : salle, jeton.
 /// PeerKey (relais → créateur, à chaque Join) : salle, numéro du joueur, clé de son adresse Internet (8 octets :
 /// une empreinte, le créateur ne voit pas l'adresse) ; elle sert à bloquer un joueur qui se trompe de mot de passe.

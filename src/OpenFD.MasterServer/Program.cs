@@ -2,7 +2,7 @@ namespace OpenFD.MasterServer;
 
 /// <summary>
 /// Relais et liste des parties d'OpenFD sur Internet.
-/// OpenFD.MasterServer [--port 28000] [--max-rooms 1000] [--max-rooms-per-ip 4] [--rate 400] [--verbose]
+/// OpenFD.MasterServer [--port 28000] [--key-file relais.key] [--max-rooms 1000] [--max-rooms-per-ip 4] [--rate 400] [--verbose]
 /// Ctrl + C l'arrête proprement.
 /// </summary>
 public static class Program
@@ -33,11 +33,15 @@ public static class Program
                     opt.RateBurst = rate * 2;
                     i++;
                     break;
+                case "--key-file" when !string.IsNullOrWhiteSpace(next):
+                    opt.KeyFile = next;
+                    i++;
+                    break;
                 case "--verbose":
                     opt.Verbose = true;
                     break;
                 case "--help" or "-h" or "/?":
-                    Console.WriteLine("OpenFD.MasterServer [--port 28000] [--max-rooms 1000] [--max-rooms-per-ip 4] [--rate 400] [--verbose]");
+                    Console.WriteLine("OpenFD.MasterServer [--port 28000] [--key-file relais.key] [--max-rooms 1000] [--max-rooms-per-ip 4] [--rate 400] [--verbose]");
                     return 0;
                 default:
                     Console.Error.WriteLine($"Option inconnue ou valeur invalide : {args[i]} (--help pour l'aide)");

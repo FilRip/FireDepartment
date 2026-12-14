@@ -59,10 +59,10 @@ if [ -n "$run" ]; then
     # un ancien conteneur du même nom est remplacé
     docker rm -f openfd-master >/dev/null 2>&1 || true
     # sécurité : système de fichiers en lecture seule, aucun droit particulier, ressources et journal limités
-    docker run -d --name openfd-master --restart unless-stopped -p "$port:$port/udp" \
+    docker run -d --name openfd-master --restart unless-stopped -p "$port:$port/udp" -v openfd-master-data:/data \
         --read-only --tmpfs /tmp:size=16m -e DOTNET_EnableDiagnostics=0 \
         --cap-drop ALL --security-opt no-new-privileges \
         --memory 256m --cpus 0.5 --pids-limit 100 --log-opt max-size=10m --log-opt max-file=3 \
-        "$name:latest" --port "$port"
+        "$name:latest" --port "$port" --key-file /data/relais.key
     echo "Relais lancé (conteneur openfd-master, port UDP $port). Journal : docker logs -f openfd-master"
 fi
