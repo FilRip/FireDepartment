@@ -8,11 +8,13 @@ namespace OpenFD.Multiplayer;
 /// <summary>
 /// Point d'échange UDP : une prise, un fil qui reçoit les paquets, et les liaisons avec les autres joueurs.
 /// Paquet : « OF », type (1 message fiable, 2 accusé seul, 3 présence, 4 question « qui es-tu ? » de la liste des
-/// serveurs, 5 réponse du serveur), numéro, accusé (prochain numéro attendu), message.
+/// serveurs, 5 réponse du serveur, 6 morceau d'un gros message), numéro, accusé (prochain numéro attendu), message.
+/// Un message plus gros que Chunk part en morceaux (type 6), le dernier en type 1 : ils arrivent dans l'ordre, et sont
+/// recollés à l'arrivée.
 /// </summary>
 public sealed class NetTransport : IDisposable
 {
-    private const byte KindData = 1, KindAck = 2, KindPing = 3, KindQuery = 4, KindInfo = 5;
+    private const byte KindData = 1, KindAck = 2, KindPing = 3, KindQuery = 4, KindInfo = 5, KindFragment = 6;
     private const int Header = 11, Window = 128;
     private const double Timeout = 15, PingEvery = 1;
     /// <summary>Renvoi sans accusé : ping × 1,5 + 50 ms (entre 0,1 et 1 s ; 0,2 s tant que le ping n'est pas mesuré), doublé à chaque renvoi (au plus MaxResend).</summary>
@@ -24,10 +26,14 @@ public sealed class NetTransport : IDisposable
     private const int MaxPending = 16;
     private const double PendingTimeout = 10;
     /// <summary>
-    /// Taille maximale d'un message : un paquet plus gros est jeté par le relais (RelayProtocol.MaxPacket, moins
-    /// l'en-tête du relais et celui-ci). Au-delà, le message part quand même, mais le journal le signale.
+    /// Taille d'un morceau : un paquet d'au plus 1 200 octets avec l'en-tête du relais (il passe aussi sur les liaisons
+    /// à MTU réduite : VPN, 4G). Un message plus gros part en plusieurs morceaux.
     /// </summary>
-    public const int MaxMessage = RelayProtocol.MaxPacket - RelayProtocol.Header - 8 - Header;
+    public const int Chunk = 1200 - RelayProtocol.Header - 8 - Header;
+    /// <summary>Taille maximale d'un message recollé : au-delà, la liaison est coupée (mémoire bornée).</summary>
+    private const int MaxReassembled = 1 << 20;
+    /// <summary>Question « qui es-tu ? » : complétée par des zéros jusqu'à cette taille (la réponse, une fiche, n'est jamais plus grosse).</summary>
+    private const int QuerySize = Header + RelayProtocol.MaxInfo;
 
     private readonly Socket _socket;
     private readonly Thread _thread;
@@ -52,6 +58,8 @@ public sealed class NetTransport : IDisposable
     private readonly ConcurrentQueue<byte[]> _relayInbox = new();
     private bool _relayHost;
     private uint _room, _token, _peer;
+    /// <summary>Biscuit donné par le relais (Challenge), renvoyé dans Register et Join ; 0 : pas encore.</summary>
+    private ulong _cookie;
     private double _relayNext;
     /// <summary>Créateur : clé de l'adresse Internet de chaque joueur de la salle (PeerKey).</summary>
     private readonly Dictionary<uint, ulong> _peerKeys = [];
@@ -168,6 +176,11 @@ public sealed class NetTransport : IDisposable
                 using BinaryReader r = RelayProtocol.Reader(p, p.Length);
                 switch (p[2])
                 {
+                    case RelayProtocol.Challenge:
+                        // le relais vérifie notre adresse : on recommence tout de suite avec son biscuit
+                        _cookie = r.ReadUInt64();
+                        _relayNext = 0;
+                        break;
                     case RelayProtocol.Registered when _relayHost:
                         _room = r.ReadUInt32();
                         _token = r.ReadUInt32();
@@ -217,13 +230,18 @@ public sealed class NetTransport : IDisposable
             {
                 w.Write(_room);
                 w.Write(_token);
+                w.Write(_cookie);
                 w.Write(info);
             }));
         }
         else if (!_relayHost && !RelayReady && RelayError == 0)
         {
             _relayNext = now + 0.5;
-            SendTo(_relay, RelayProtocol.Build(RelayProtocol.Join, w => w.Write(_room)));
+            SendTo(_relay, RelayProtocol.Build(RelayProtocol.Join, w =>
+            {
+                w.Write(_room);
+                w.Write(_cookie);
+            }));
         }
     }
 
@@ -277,33 +295,60 @@ public sealed class NetTransport : IDisposable
 
     public void Drop(Connection c)
     {
+        // créateur sur le relais : la place du joueur y est libérée (et son adresse bannie de la salle si Ban)
+        if (_relayHost && _relay != null && RelayReady && IsVirtual(c.EndPoint) && _links.ContainsKey(c.EndPoint))
+        {
+            uint peer = PeerOf(c.EndPoint);
+            ulong key = _peerKeys.TryGetValue(peer, out ulong k) ? k : 0;
+            SendTo(_relay, RelayProtocol.Build(RelayProtocol.Kick, w =>
+            {
+                w.Write(_room);
+                w.Write(_token);
+                w.Write(peer);
+                w.Write((byte)(c.Ban ? 1 : 0));
+                w.Write(key);
+            }));
+            _peerKeys.Remove(peer);
+        }
         _links.Remove(c.EndPoint);
         c.Lost = true;
     }
 
-    /// <summary>Envoie un message (fiable et ordonné).</summary>
+    /// <summary>Envoie un message (fiable et ordonné) ; un gros message part en morceaux.</summary>
     public void Send(Connection c, byte[] message)
     {
         if (c.Lost)
             return;
-        if (c.Unacked.Count >= Window)
+        if (message.Length <= Chunk)
         {
-            c.Waiting.Enqueue(message);
+            Queue(c, message, KindData);
             return;
         }
-        SendNow(c, message);
+        for (int at = 0; at < message.Length; at += Chunk)
+        {
+            int len = Math.Min(Chunk, message.Length - at);
+            Queue(c, message.AsSpan(at, len).ToArray(), at + len < message.Length ? KindFragment : KindData);
+        }
     }
 
-    private void SendNow(Connection c, byte[] message)
+    private void Queue(Connection c, byte[] message, byte kind)
     {
-        if (message.Length > MaxMessage)
-            Console.WriteLine($"Réseau : message de {message.Length} octets (type {(message.Length > 0 ? message[0] : 0)}), plus que les {MaxMessage} acceptés par le relais");
+        if (c.Unacked.Count >= Window)
+        {
+            c.Waiting.Enqueue((message, kind));
+            return;
+        }
+        SendNow(c, message, kind);
+    }
+
+    private void SendNow(Connection c, byte[] message, byte kind)
+    {
         uint seq = c.NextSend++;
         byte[] p = new byte[Header + message.Length];
         Buffer.BlockCopy(message, 0, p, Header, message.Length);
         p[0] = (byte)'O';
         p[1] = (byte)'F';
-        p[2] = KindData;
+        p[2] = kind;
         BitConverter.TryWriteBytes(p.AsSpan(3), seq);
         double now = Now;
         c.Unacked[seq] = (p, now, 0);
@@ -331,7 +376,7 @@ public sealed class NetTransport : IDisposable
     /// <summary>Question « qui es-tu ? » envoyée à un serveur de la liste.</summary>
     public static byte[] QueryPacket()
     {
-        byte[] p = new byte[Header];
+        byte[] p = new byte[QuerySize];
         p[0] = (byte)'O';
         p[1] = (byte)'F';
         p[2] = KindQuery;
@@ -374,9 +419,14 @@ public sealed class NetTransport : IDisposable
         {
             if (item.data[2] == KindQuery)
             {
-                // liste des serveurs : réponse directe, sans liaison
+                // liste des serveurs : réponse directe, sans liaison ; seulement à une question au moins aussi grosse
+                // que la réponse (une adresse UDP se falsifie : on ne doit pas servir à inonder quelqu'un d'autre)
                 if (Info != null)
-                    SendRaw(item.from, KindInfo, Info());
+                {
+                    byte[] info = Info();
+                    if (item.data.Length >= Header + info.Length)
+                        SendRaw(item.from, KindInfo, info);
+                }
                 continue;
             }
             if (!_links.TryGetValue(item.from, out Connection? c))
@@ -403,8 +453,11 @@ public sealed class NetTransport : IDisposable
                 c.Unacked.Remove(s);
             }
             while (c.Unacked.Count < Window && c.Waiting.Count > 0)
-                SendNow(c, c.Waiting.Dequeue());
-            if (item.data[2] != KindData)
+            {
+                (byte[] message, byte kind) w = c.Waiting.Dequeue();
+                SendNow(c, w.message, w.kind);
+            }
+            if (item.data[2] != KindData && item.data[2] != KindFragment)
                 continue;
             uint seq = BitConverter.ToUInt32(item.data, 3);
             c.AckPending = true;
@@ -416,10 +469,35 @@ public sealed class NetTransport : IDisposable
                 c.NextRecv = seq + 1;   // liaison en fermeture : accusé, mais rien n'est lu
                 continue;
             }
-            c.Early[seq] = item.data.AsSpan(Header).ToArray();
-            while (c.Early.Remove(c.NextRecv, out byte[]? msg))
+            // gardé avec son type (morceau ou message entier)
+            byte[] kept = new byte[1 + item.data.Length - Header];
+            kept[0] = item.data[2];
+            item.data.AsSpan(Header).CopyTo(kept.AsSpan(1));
+            c.Early[seq] = kept;
+            while (c.Early.Remove(c.NextRecv, out byte[]? part))
             {
                 c.NextRecv++;
+                if (part[0] == KindFragment)
+                {
+                    // morceau : recollé avec les suivants, jusqu'au dernier (message entier)
+                    c.Partial.AddRange(part.AsSpan(1).ToArray());
+                    if (c.Partial.Count > MaxReassembled)
+                    {
+                        Drop(c);
+                        lost.Add(c);
+                        break;
+                    }
+                    continue;
+                }
+                byte[] msg;
+                if (c.Partial.Count > 0)
+                {
+                    c.Partial.AddRange(part.AsSpan(1).ToArray());
+                    msg = [.. c.Partial];
+                    c.Partial.Clear();
+                }
+                else
+                    msg = part.AsSpan(1).ToArray();
                 received.Add((c, msg));
             }
         }

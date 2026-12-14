@@ -23,6 +23,8 @@ public sealed class Relay : IDisposable
     private long _forwarded, _dropped;
     /// <summary>Sel des clés d'adresse (PeerKey) : tiré au démarrage, il ne quitte jamais le relais.</summary>
     private readonly byte[] _salt = RandomNumberGenerator.GetBytes(16);
+    /// <summary>Clé des biscuits (Challenge) : tirée au démarrage, elle ne quitte jamais le relais.</summary>
+    private readonly byte[] _cookieKey = RandomNumberGenerator.GetBytes(32);
 
     public Relay(RelayOptions opt)
     {
@@ -112,6 +114,12 @@ public sealed class Relay : IDisposable
                 break;
             case RelayProtocol.ListQuery:
                 {
+                    // demande trop courte : ignorée (la réponse serait plus grosse qu'elle)
+                    if (n < RelayProtocol.MinListQuery)
+                    {
+                        _dropped++;
+                        break;
+                    }
                     using BinaryReader r = RelayProtocol.Reader(buf, n);
                     SendList(from, r.ReadUInt16(), now);
                     break;
@@ -119,7 +127,27 @@ public sealed class Relay : IDisposable
             case RelayProtocol.Join:
                 {
                     using BinaryReader r = RelayProtocol.Reader(buf, n);
-                    JoinRoom(from, r.ReadUInt32(), now);
+                    uint room = r.ReadUInt32();
+                    if (CheckCookie(from, r.ReadUInt64()))
+                        JoinRoom(from, room, now);
+                    break;
+                }
+            case RelayProtocol.Kick:
+                {
+                    using BinaryReader r = RelayProtocol.Reader(buf, n);
+                    uint room = r.ReadUInt32(), token = r.ReadUInt32(), peer = r.ReadUInt32();
+                    bool ban = r.ReadByte() != 0;
+                    ulong key = r.ReadUInt64();
+                    if (!_rooms.TryGetValue(room, out Room? rm) || rm.Token != token || !rm.Host.Equals(from))
+                        break;
+                    // le joueur a pu déjà sortir (Leave) : la clé donnée par le créateur suffit pour le bannir
+                    if (rm.Peers.Remove(peer, out RelayPeer? p))
+                    {
+                        key = KeyOf(p.EndPoint.Address);
+                        Log($"Partie {room} : joueur {peer} expulsé par le créateur");
+                    }
+                    if (ban && key != 0 && rm.Banned.Count < 1000 && rm.Banned.Add(key))
+                        Log($"Partie {room} : une adresse bannie (mot de passe faux trop de fois)");
                     break;
                 }
             case RelayProtocol.Leave:
@@ -152,7 +180,9 @@ public sealed class Relay : IDisposable
     {
         using BinaryReader r = RelayProtocol.Reader(buf, n);
         uint id = r.ReadUInt32(), token = r.ReadUInt32();
-        int infoLen = n - RelayProtocol.Header - 8;
+        if (!CheckCookie(from, r.ReadUInt64()))
+            return;
+        int infoLen = n - RelayProtocol.Header - 16;
         if (infoLen > RelayProtocol.MaxInfo)
         {
             Send(from, RelayProtocol.Build(RelayProtocol.Error, w =>
@@ -162,7 +192,7 @@ public sealed class Relay : IDisposable
             }));
             return;
         }
-        byte[] info = buf.AsSpan(RelayProtocol.Header + 8, infoLen).ToArray();
+        byte[] info = buf.AsSpan(RelayProtocol.Header + 16, infoLen).ToArray();
         if (!_rooms.TryGetValue(id, out Room? room) || room.Token != token)
         {
             if (_rooms.Count >= _opt.MaxRooms || _rooms.Values.Count(x => x.Host.Address.Equals(from.Address)) >= _opt.MaxRoomsPerIp)
@@ -186,6 +216,31 @@ public sealed class Relay : IDisposable
             w.Write(room.Id);
             w.Write(room.Token);
         }));
+    }
+
+    /// <summary>
+    /// Biscuit de l'adresse : signé avec la clé du relais, il change chaque minute (celui de la minute d'avant est encore
+    /// bon). Faux ou absent : le relais envoie le bon (Challenge) et ne fait rien d'autre.
+    /// </summary>
+    private bool CheckCookie(IPEndPoint from, ulong cookie)
+    {
+        long minute = (long)(_clock.Elapsed.TotalSeconds / 60);
+        if (cookie != 0 && (cookie == CookieOf(from, minute) || cookie == CookieOf(from, minute - 1)))
+            return true;
+        ulong fresh = CookieOf(from, minute);
+        Send(from, RelayProtocol.Build(RelayProtocol.Challenge, w => w.Write(fresh)));
+        return false;
+    }
+
+    private ulong CookieOf(IPEndPoint ep, long minute)
+    {
+        byte[] ip = ep.Address.GetAddressBytes();
+        byte[] data = new byte[ip.Length + 4 + 8];
+        ip.CopyTo(data, 0);
+        BitConverter.TryWriteBytes(data.AsSpan(ip.Length), ep.Port);
+        BitConverter.TryWriteBytes(data.AsSpan(ip.Length + 4), minute);
+        ulong c = BitConverter.ToUInt64(HMACSHA256.HashData(_cookieKey, data), 0);
+        return c == 0 ? 1 : c;
     }
 
     private uint NewRoomId()
@@ -238,10 +293,16 @@ public sealed class Relay : IDisposable
             SendError(from, RelayProtocol.ErrRoomGone, id);
             return;
         }
+        if (room.Banned.Contains(KeyOf(from.Address)))
+        {
+            SendError(from, RelayProtocol.ErrBanned, id);
+            return;
+        }
         RelayPeer? peer = room.Peers.Values.FirstOrDefault(p => p.EndPoint.Equals(from));
         if (peer == null)
         {
-            if (room.Peers.Count >= RelayProtocol.MaxPeers)
+            // salle pleine, ou trop de places prises depuis cette adresse
+            if (room.Peers.Count >= RelayProtocol.MaxPeers || room.Peers.Values.Count(p => p.EndPoint.Address.Equals(from.Address)) >= RelayProtocol.MaxPeersPerIp)
             {
                 SendError(from, RelayProtocol.ErrRoomFull, id);
                 return;
@@ -331,7 +392,7 @@ public sealed class Relay : IDisposable
     /// <summary>Parties dont le créateur ne donne plus de nouvelles, joueurs muets.</summary>
     private void Cleanup(double now)
     {
-        foreach (Room room in _rooms.Values.Where(x => now - x.LastSeen > RelayProtocol.RoomTimeout).ToList())
+        foreach (Room room in _rooms.Values.Where(x => now - x.LastSeen > RelayProtocol.RoomKeep).ToList())
         {
             _rooms.Remove(room.Id);
             Log($"Partie {room.Id} retirée (créateur sans nouvelles)");

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Security.Cryptography;
 
 namespace OpenFD.Multiplayer;
 
@@ -42,6 +43,17 @@ public sealed class NetSession : IDisposable
     /// identifiant de jeu) ; à NetProtocol.MaxPasswordTries, il est bloqué pour cette partie.
     /// </summary>
     private readonly Dictionary<string, int> _wrongPasswords = [];
+    /// <summary>
+    /// Serveur, partie privée : sel tiré à la création, et la clé du mot de passe (PasswordKey). Le mot de passe ne
+    /// circule jamais : le serveur envoie un défi (sel, nombre au hasard), le joueur répond HMAC(clé, nombre).
+    /// </summary>
+    private byte[] _passSalt = [], _passKey = [];
+    /// <summary>Serveur : joueurs présentés (Hello) qui doivent encore répondre au défi du mot de passe.</summary>
+    private readonly Dictionary<Connection, (byte[] nonce, string name, string clientId)> _challenged = [];
+    /// <summary>Client : mot de passe tapé, pour répondre au défi du serveur (il n'est jamais envoyé).</summary>
+    private string _joinPassword = "";
+    /// <summary>Tours de calcul de la clé du mot de passe (PBKDF2) : le deviner hors ligne coûte cher.</summary>
+    private const int PasswordRounds = 100_000;
     public bool Private => _password.Length > 0;
     /// <summary>La partie passe par le relais (créateur inscrit dessus, ou joueur entré par lui).</summary>
     public bool UsesRelay { get; private set; }
@@ -99,6 +111,11 @@ public sealed class NetSession : IDisposable
     public static NetSession Host(string name, string build, string password = "", IPEndPoint? relay = null, int port = NetProtocol.Port)
     {
         NetSession s = new(true, name, port) { MyId = 1, ServerName = name, State = NetState.Lobby, Build = build, _password = password };
+        if (password.Length > 0)
+        {
+            s._passSalt = RandomNumberGenerator.GetBytes(16);
+            s._passKey = PasswordKey(password, s._passSalt);
+        }
         if (relay != null)
         {
             s.UsesRelay = true;
@@ -113,7 +130,8 @@ public sealed class NetSession : IDisposable
     {
         IPEndPoint ep = Resolve(address);
         NetSession s = new(false, name, 0) { State = NetState.Connecting, ServerEndPoint = ep, Build = build };
-        s.SayHello(ep, password, clientId);
+        s._joinPassword = password;
+        s.SayHello(ep, clientId);
         return s;
     }
 
@@ -122,11 +140,16 @@ public sealed class NetSession : IDisposable
     {
         NetSession s = new(false, name, 0) { State = NetState.Connecting, Build = build, UsesRelay = true };
         s._net.JoinOnRelay(relay, room);
-        s.SayHello(NetTransport.Virtual(0), password, clientId);
+        s._joinPassword = password;
+        s.SayHello(NetTransport.Virtual(0), clientId);
         return s;
     }
 
-    private void SayHello(IPEndPoint server, string password, string clientId)
+    /// <summary>Clé d'un mot de passe : PBKDF2 (SHA-256) avec le sel de la partie.</summary>
+    private static byte[] PasswordKey(string password, byte[] salt) =>
+        Rfc2898DeriveBytes.Pbkdf2(System.Text.Encoding.UTF8.GetBytes(password), salt, PasswordRounds, HashAlgorithmName.SHA256, 32);
+
+    private void SayHello(IPEndPoint server, string clientId)
     {
         _server = _net.Connect(server);
         _connectStart = _net.Now;
@@ -135,7 +158,6 @@ public sealed class NetSession : IDisposable
             w.Write(NetProtocol.Version);
             w.Write(MyName);
             w.Write(Build);
-            w.Write(password);
             w.Write(clientId);
         }));
     }
@@ -172,6 +194,9 @@ public sealed class NetSession : IDisposable
         if (State == NetState.Closed)
             return;
         (List<(Connection from, byte[] message)> received, List<Connection> lost) = _net.Poll();
+        // défis sans réponse dont la liaison est partie (refusée, muette) : oubliés
+        foreach (Connection gone in _challenged.Keys.Where(c => c.Lost).ToList())
+            _challenged.Remove(gone);
         foreach ((Connection from, byte[] message) in received)
             try
             {
@@ -193,7 +218,12 @@ public sealed class NetSession : IDisposable
         if (!IsServer && State == NetState.Connecting && UsesRelay && _net.RelayError != 0)
         {
             State = NetState.Closed;
-            Event(NetEventKind.Lost, text: _net.RelayError == RelayProtocol.ErrRoomFull ? "&ServerFull" : "&NetRelayGone");
+            Event(NetEventKind.Lost, text: _net.RelayError switch
+            {
+                RelayProtocol.ErrRoomFull => "&ServerFull",
+                RelayProtocol.ErrBanned => "&NetPasswordBlocked",
+                _ => "&NetRelayGone",
+            });
             return;
         }
         if (!IsServer && State == NetState.Connecting && _net.Now - _connectStart > (UsesRelay ? 10 : 6))
@@ -229,7 +259,7 @@ public sealed class NetSession : IDisposable
     private void HandleServer(Connection from, MessageType type, BinaryReader r)
     {
         PlayerInfo? p = Players.FirstOrDefault(x => x.Id == from.PlayerId);
-        if (p == null && type != MessageType.Hello)
+        if (p == null && type != MessageType.Hello && type != MessageType.Proof)
         {
             _net.Drop(from);   // inconnu qui ne commence pas par se présenter : liaison retirée tout de suite
             return;
@@ -245,42 +275,43 @@ public sealed class NetSession : IDisposable
                         Refuse(from, "&WrongVersion");
                         return;
                     }
-                    // même build du jeu, et le mot de passe d'une partie privée (« clé|valeur » : texte à compléter)
-                    string build = r.ReadString(), password = r.ReadString();
-                    // identifiant du jeu du joueur (absent avant la build 428)
-                    string clientId = r.BaseStream.Position < r.BaseStream.Length ? r.ReadString() : "";
+                    // même build du jeu (« clé|valeur » : texte à compléter), identifiant du jeu du joueur
+                    string build = r.ReadString(), clientId = r.ReadString();
                     if (build != Build)
                     {
                         Refuse(from, "&NetWrongBuild|" + Build);
                         return;
                     }
-                    if (!CheckPassword(from, password, clientId))
-                        return;
-                    if (State != NetState.Lobby)
+                    if (from.PlayerId != 0 || _challenged.ContainsKey(from))
+                        return;   // déjà présenté
+                    if (Private)
                     {
-                        Refuse(from, "Partie déjà commencée");
+                        // partie privée : bloqué (trop d'erreurs), ou défi du mot de passe
+                        if (PlayerKeys(from, clientId).Any(k => WrongTries(k) >= NetProtocol.MaxPasswordTries))
+                        {
+                            RefuseBlocked(from);
+                            return;
+                        }
+                        byte[] nonce = RandomNumberGenerator.GetBytes(16);
+                        _challenged[from] = (nonce, name, clientId);
+                        _net.Send(from, NetMessage.Build(MessageType.Challenge, w =>
+                        {
+                            w.Write(_passSalt.Length);
+                            w.Write(_passSalt);
+                            w.Write(nonce);
+                        }));
                         return;
                     }
-                    if (Players.Count >= 7)
-                    {
-                        Refuse(from, "&ServerFull");
+                    Admit(from, name);
+                    break;
+                }
+            case MessageType.Proof:
+                {
+                    if (!_challenged.Remove(from, out (byte[] nonce, string name, string clientId) ch))
                         return;
-                    }
-                    // pseudo déjà pris : un numéro est ajouté
-                    string unique = name.Length == 0 ? "Joueur" : name;
-                    for (int k = 2; unique.Equals(MyName, StringComparison.OrdinalIgnoreCase) || Players.Any(x => x.Name.Equals(unique, StringComparison.OrdinalIgnoreCase)); k++)
-                        unique = $"{name} ({k})";
-                    from.PlayerId = _nextPlayer++;
-                    PlayerInfo np = new() { Id = from.PlayerId, Name = unique };
-                    Players.Add(np);
-                    _net.Send(from, NetMessage.Build(MessageType.Welcome, w =>
-                    {
-                        w.Write(np.Id);
-                        w.Write(unique);
-                        w.Write(MyName);
-                    }));
-                    Event(NetEventKind.PlayerJoined, np.Id, unique);
-                    SendLobby();
+                    byte[] proof = r.ReadBytes(32);
+                    if (CheckProof(from, proof, ch.nonce, ch.clientId))
+                        Admit(from, ch.name);
                     break;
                 }
             case MessageType.SetReady when p != null:
@@ -316,29 +347,22 @@ public sealed class NetSession : IDisposable
     }
 
     /// <summary>
-    /// Mot de passe d'une partie privée : faux, le joueur est refusé ; MaxPasswordTries fois de suite, il est bloqué pour
-    /// cette partie (même avec le bon). Juste : ses erreurs sont oubliées.
+    /// Réponse au défi du mot de passe : fausse, le joueur est refusé ; MaxPasswordTries fois de suite, il est bloqué
+    /// pour cette partie (et banni de sa salle sur le relais). Juste : ses erreurs sont oubliées.
     /// </summary>
-    private bool CheckPassword(Connection from, string password, string clientId)
+    private bool CheckProof(Connection from, byte[] proof, byte[] nonce, string clientId)
     {
-        if (!Private)
-            return true;
         List<string> keys = PlayerKeys(from, clientId);
         if (keys.Any(k => WrongTries(k) >= NetProtocol.MaxPasswordTries))
         {
-            Refuse(from, "&NetPasswordBlocked");
+            RefuseBlocked(from);
             return false;
         }
-        if (password == _password)
+        if (CryptographicOperations.FixedTimeEquals(proof, HMACSHA256.HashData(_passKey, nonce)))
         {
             foreach (string k in keys)
                 _wrongPasswords.Remove(k);
             return true;
-        }
-        if (password.Length == 0)
-        {
-            Refuse(from, "&NetPasswordNeeded");
-            return false;
         }
         foreach (string k in keys)
             _wrongPasswords[k] = WrongTries(k) + 1;
@@ -346,11 +370,48 @@ public sealed class NetSession : IDisposable
         if (left <= 0)
         {
             Console.WriteLine("Réseau : joueur bloqué (mot de passe faux " + NetProtocol.MaxPasswordTries + " fois)");
-            Refuse(from, "&NetPasswordBlocked");
+            RefuseBlocked(from);
         }
         else
             Refuse(from, "&NetPasswordWrong|" + left);
         return false;
+    }
+
+    /// <summary>Refus d'un joueur bloqué : sur le relais, son adresse est aussi bannie de la salle.</summary>
+    private void RefuseBlocked(Connection from)
+    {
+        from.Ban = true;
+        Refuse(from, "&NetPasswordBlocked");
+    }
+
+    /// <summary>Le joueur entre dans le salon (partie pas commencée, pas pleine) : son numéro, son pseudo unique.</summary>
+    private void Admit(Connection from, string name)
+    {
+        if (State != NetState.Lobby)
+        {
+            Refuse(from, "Partie déjà commencée");
+            return;
+        }
+        if (Players.Count >= 7)
+        {
+            Refuse(from, "&ServerFull");
+            return;
+        }
+        // pseudo déjà pris : un numéro est ajouté
+        string unique = name.Length == 0 ? "Joueur" : name;
+        for (int k = 2; unique.Equals(MyName, StringComparison.OrdinalIgnoreCase) || Players.Any(x => x.Name.Equals(unique, StringComparison.OrdinalIgnoreCase)); k++)
+            unique = $"{name} ({k})";
+        from.PlayerId = _nextPlayer++;
+        PlayerInfo np = new() { Id = from.PlayerId, Name = unique };
+        Players.Add(np);
+        _net.Send(from, NetMessage.Build(MessageType.Welcome, w =>
+        {
+            w.Write(np.Id);
+            w.Write(unique);
+            w.Write(MyName);
+        }));
+        Event(NetEventKind.PlayerJoined, np.Id, unique);
+        SendLobby();
     }
 
     private int WrongTries(string key) => _wrongPasswords.TryGetValue(key, out int n) ? n : 0;
@@ -524,6 +585,22 @@ public sealed class NetSession : IDisposable
                 State = NetState.Closed;
                 Event(NetEventKind.Lost, text: r.ReadString());
                 break;
+            case MessageType.Challenge when _server != null:
+                {
+                    // partie privée : on répond au défi avec la clé du mot de passe (il n'est jamais envoyé)
+                    byte[] salt = r.ReadBytes(r.ReadInt32());
+                    byte[] nonce = r.ReadBytes(16);
+                    if (_joinPassword.Length == 0)
+                    {
+                        _net.Send(_server, NetMessage.Build(MessageType.Bye));
+                        State = NetState.Closed;
+                        Event(NetEventKind.Lost, text: "&NetPasswordNeeded");
+                        break;
+                    }
+                    byte[] proof = HMACSHA256.HashData(PasswordKey(_joinPassword, salt), nonce);
+                    _net.Send(_server, NetMessage.Build(MessageType.Proof, w => w.Write(proof)));
+                    break;
+                }
             case MessageType.Lobby:
                 {
                     Mission = r.ReadString();

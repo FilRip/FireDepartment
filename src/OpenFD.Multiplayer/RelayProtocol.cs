@@ -5,12 +5,20 @@ namespace OpenFD.Multiplayer;
 /// petit-boutiste). Le relais tient la liste des parties ouvertes et fait passer les paquets du jeu (« OF ») entre le
 /// créateur d'une partie et ses joueurs : tout le monde se connecte vers lui, aucun port à ouvrir chez les joueurs.
 /// <para>
-/// Register (créateur → relais) : salle (0 : nouvelle), jeton, puis la fiche de la partie (même contenu que la réponse
-/// à la question « qui es-tu ? » du réseau local) ; renvoyé toutes les RegisterEvery secondes.
+/// Défi : avant de créer ou d'entrer, le relais vérifie que l'adresse de l'expéditeur est vraie (une adresse UDP se
+/// falsifie). Register et Join portent un « biscuit » ; s'il est absent (0) ou périmé, le relais répond seulement
+/// Challenge (biscuit), plus petit que la demande, et le client recommence avec. Le biscuit est une empreinte de
+/// l'adresse, du port et de la minute, signée par le relais : il n'a rien à retenir.
+/// Register (créateur → relais) : salle (0 : nouvelle), jeton, biscuit, puis la fiche de la partie (même contenu que la
+/// réponse à la question « qui es-tu ? » du réseau local) ; renvoyé toutes les RegisterEvery secondes.
 /// Registered (relais → créateur) : salle, jeton.
-/// ListQuery (joueur → relais) : page. List (relais → joueur) : page, nombre de pages, nombre de fiches, puis pour
-/// chacune : salle, taille, fiche.
-/// Join (joueur → relais) : salle. Joined (relais → joueur) : salle, numéro du joueur dans la salle.
+/// ListQuery (joueur → relais) : page, puis des zéros jusqu'à MinListQuery octets (la réponse n'est jamais plus grosse
+/// que la demande : le relais ne peut pas servir à inonder quelqu'un d'autre). List (relais → joueur) : page, nombre de
+/// pages, nombre de fiches, puis pour chacune : salle, taille, fiche.
+/// Join (joueur → relais) : salle, biscuit. Joined (relais → joueur) : salle, numéro du joueur dans la salle.
+/// Challenge (relais → créateur ou joueur) : biscuit, à renvoyer dans Register ou Join.
+/// Kick (créateur → relais) : salle, jeton, numéro du joueur, banni (1 : son adresse ne peut plus entrer dans la salle),
+/// clé de son adresse (PeerKey ; 0 : inconnue) : le bannissement tient même si le joueur est déjà sorti de la salle.
 /// Error (relais → créateur ou joueur) : code, salle.
 /// Data (dans les deux sens) : salle, numéro du joueur (0 : le créateur, vu du joueur), puis le paquet du jeu.
 /// Leave (joueur → relais) : salle, numéro. Close (créateur → relais) : salle, jeton.
@@ -23,10 +31,10 @@ public static class RelayProtocol
     /// <summary>Port UDP du relais par défaut.</summary>
     public const int Port = 28000;
 
-    public const byte Register = 1, Registered = 2, ListQuery = 3, List = 4, Join = 5, Joined = 6, Error = 7, Data = 8, Leave = 9, Close = 10, PeerKey = 11;
+    public const byte Register = 1, Registered = 2, ListQuery = 3, List = 4, Join = 5, Joined = 6, Error = 7, Data = 8, Leave = 9, Close = 10, PeerKey = 11, Challenge = 12, Kick = 13;
 
     /// <summary>Codes d'erreur (Error).</summary>
-    public const byte ErrRoomGone = 1, ErrRoomFull = 2, ErrTooManyRooms = 3, ErrInfoTooLarge = 4;
+    public const byte ErrRoomGone = 1, ErrRoomFull = 2, ErrTooManyRooms = 3, ErrInfoTooLarge = 4, ErrBanned = 5;
 
     /// <summary>« OM » et le type.</summary>
     public const int Header = 3;
@@ -34,14 +42,24 @@ public static class RelayProtocol
     /// <summary>Taille maximale d'un paquet accepté par le relais, et d'une fiche de partie.</summary>
     public const int MaxPacket = 1400, MaxInfo = 600;
 
-    /// <summary>Le créateur renvoie sa fiche toutes les RegisterEvery secondes ; sans nouvelles pendant RoomTimeout, la partie disparaît.</summary>
-    public const double RegisterEvery = 2, RoomTimeout = 12;
+    /// <summary>
+    /// Le créateur renvoie sa fiche toutes les RegisterEvery secondes ; sans nouvelles pendant RoomTimeout, la partie
+    /// n'est plus dans la liste, et pendant RoomKeep, elle est retirée (entre les deux, le créateur charge peut-être une
+    /// mission : ses joueurs gardent leur place).
+    /// </summary>
+    public const double RegisterEvery = 2, RoomTimeout = 12, RoomKeep = 60;
 
     /// <summary>Un joueur sans nouvelles pendant PeerTimeout est retiré de sa salle (le jeu, lui, le perd au bout de 15 s).</summary>
     public const double PeerTimeout = 30;
 
     /// <summary>Joueurs au plus par salle (créateur non compris).</summary>
     public const int MaxPeers = 8;
+
+    /// <summary>Places au plus d'une même adresse IP dans une salle (plusieurs joueurs peuvent partager une box).</summary>
+    public const int MaxPeersPerIp = 4;
+
+    /// <summary>Taille minimale d'une demande de liste (ListQuery), zéros compris : au moins celle de la réponse.</summary>
+    public const int MinListQuery = 1200;
 
     /// <summary>Paquet du relais (« OM » et ce type) ?</summary>
     public static bool Is(ReadOnlySpan<byte> p) => p.Length >= Header && p[0] == (byte)'O' && p[1] == (byte)'M';

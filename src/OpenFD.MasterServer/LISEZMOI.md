@@ -8,11 +8,23 @@ ouvrir de port chez les joueurs (téléphones en 4G/5G compris) :
 - quand un joueur rejoint une partie, le relais fait passer les paquets du jeu entre lui et le créateur.
 
 Le relais ne calcule rien et ne lit pas le contenu des paquets : il n'a besoin d'**aucun fichier du jeu**. Le mot de
-passe d'une partie privée est vérifié par le créateur, pas par le relais.
+passe d'une partie privée est vérifié par le créateur, pas par le relais, et il ne circule jamais : le créateur envoie
+un défi (un nombre au hasard), le joueur répond avec un calcul fait à partir du mot de passe.
 
-Après 3 mots de passe faux de suite, le créateur bloque le joueur pour sa partie. Pour le reconnaître, le relais lui
-donne une empreinte de l'adresse Internet du joueur (jamais l'adresse elle-même) : il faut un relais de la build 428
-ou plus récente (avec un relais plus ancien, le blocage ne tient qu'à l'identifiant du jeu du joueur).
+Après 3 mots de passe faux de suite, le créateur bloque le joueur pour sa partie, et le relais bannit son adresse de
+la salle. Pour le reconnaître, le relais donne au créateur une empreinte de l'adresse Internet du joueur (jamais
+l'adresse elle-même).
+
+Protections du relais :
+
+- avant de créer une partie ou d'y entrer, l'adresse de l'expéditeur est vérifiée (petit « défi » : une adresse UDP
+  se falsifie) ;
+- une demande de liste doit être au moins aussi grosse que la réponse : le relais ne peut pas servir à inonder
+  quelqu'un d'autre ;
+- au plus 4 places par adresse IP dans une même partie, 4 parties par adresse IP, et un débit limité par adresse IP.
+
+**Le jeu et le relais vont ensemble** : depuis la build 430, un jeu de la build 430 ou plus récente a besoin d'un
+relais de la build 430 ou plus récente (et inversement).
 
 Il ne passe que les ordres des joueurs : quelques centaines d'octets par seconde et par joueur. Une petite machine
 suffit (1 processeur, 512 Mo de mémoire).

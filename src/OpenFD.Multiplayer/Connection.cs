@@ -21,8 +21,10 @@ public sealed class Connection
 
     internal uint NextSend, NextRecv;
     internal readonly SortedDictionary<uint, (byte[] packet, double sent, int tries)> Unacked = [];
-    internal readonly Queue<byte[]> Waiting = new();   // au-delà de la fenêtre d'envoi
-    internal readonly SortedDictionary<uint, byte[]> Early = [];
+    internal readonly Queue<(byte[] message, byte kind)> Waiting = new();   // au-delà de la fenêtre d'envoi
+    internal readonly SortedDictionary<uint, byte[]> Early = [];   // arrivés en avance : type du paquet, puis le message
+    internal readonly List<byte> Partial = [];   // morceaux d'un gros message, en attente du dernier
+    internal bool Ban;   // relais : retirée, son adresse est bannie de la salle (trop de mots de passe faux)
     internal bool AckPending;
     internal double LastSent;
 

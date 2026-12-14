@@ -16,4 +16,6 @@ public sealed class Room
     public double LastSeen;
     public readonly Dictionary<uint, RelayPeer> Peers = [];
     public uint NextPeer = 1;
+    /// <summary>Adresses bannies de la salle par le créateur (trop de mots de passe faux), par leur clé (PeerKey).</summary>
+    public readonly HashSet<ulong> Banned = [];
 }

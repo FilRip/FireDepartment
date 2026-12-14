@@ -20,4 +20,6 @@ public enum MessageType : byte
     ResyncEnd,          // serveur → client : fin des ordres à rejouer, jusqu'au pas donné
     BackToLobby,        // serveur → clients : retour au salon (fin de partie)
     Progress,           // client → serveur : pas atteint (le serveur attend les joueurs en retard)
+    Challenge,          // serveur → client, partie privée : sel et nombre au hasard (défi du mot de passe)
+    Proof,              // client → serveur : HMAC(clé du mot de passe, nombre)
 }

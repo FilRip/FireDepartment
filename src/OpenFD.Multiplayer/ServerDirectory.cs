@@ -174,7 +174,12 @@ public static class ServerDirectory
             int pages = 1;
             for (int page = 0; page < pages && page < 64; page++)
             {
-                byte[] query = RelayProtocol.Build(RelayProtocol.ListQuery, w => w.Write((ushort)page));
+                // complétée par des zéros : le relais ne répond qu'à une demande au moins aussi grosse que la réponse
+                byte[] query = RelayProtocol.Build(RelayProtocol.ListQuery, w =>
+                {
+                    w.Write((ushort)page);
+                    w.Write(new byte[RelayProtocol.MinListQuery - RelayProtocol.Header - 2]);
+                });
                 byte[]? answer = null;
                 Stopwatch sw = Stopwatch.StartNew();
                 // la question est renvoyée deux fois au plus (un paquet UDP peut se perdre)
