@@ -30,7 +30,7 @@ Un seul port **UDP**, **28000** par défaut (option `--port`). Il doit être ouv
 
 ## Lancer (pour essayer)
 
-Il faut le **runtime .NET 8** (ou plus récent) sur la machine.
+Il faut le **runtime .NET 8 ou plus récent** sur la machine : de préférence **.NET 10** (.NET 8 n'est plus suivi depuis novembre 2026). Le relais prend tout seul le runtime le plus récent installé.
 
 ```
 dotnet run --project src/OpenFD.MasterServer -c Release
@@ -96,7 +96,7 @@ du pare-feu Windows qui autorise le port UDP 28000 en entrée.
 
 ## Docker (conteneur)
 
-Fichiers dans ce dossier : `Dockerfile` (image Linux : runtime .NET 8 et le relais, sans aucun fichier du jeu),
+Fichiers dans ce dossier : `Dockerfile` (image Linux : runtime .NET 10 et le relais, sans aucun fichier du jeu),
 `docker-compose.yml`, et des scripts :
 
 | Script | Rôle |
@@ -106,7 +106,11 @@ Fichiers dans ce dossier : `Dockerfile` (image Linux : runtime .NET 8 et le rela
 | `docker_install.sh` (sur le serveur) | charge le `.tar` et lance le relais : `sh docker_install.sh openfd-masterserver-425.tar [port]` |
 
 Il faut Docker Desktop (Windows, Mac) ou Docker Engine (Linux) lancé. Le conteneur s'appelle `openfd-master`, il
-redémarre avec la machine (`--restart unless-stopped`), et n'utilise pas le compte root.
+redémarre avec la machine (`--restart unless-stopped`), et n'utilise pas le compte root. Les scripts et
+`docker-compose.yml` le lancent aussi verrouillé : fichiers en lecture seule (`--read-only`, `/tmp` en mémoire), aucun
+droit particulier (`--cap-drop ALL`, `no-new-privileges`), 256 Mo de mémoire, un demi-processeur, 100 processus au
+plus, journal limité à 3 fichiers de 10 Mo. L'image est construite avec `--pull` : les images .NET de base sont
+toujours à jour.
 
 Deux façons de l'installer sur un serveur Linux :
 

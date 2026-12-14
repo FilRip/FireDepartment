@@ -1,11 +1,15 @@
 # Image du relais OpenFD (OpenFD.MasterServer), pour Linux. Contexte de construction : le dossier src (le relais a
 # besoin d'OpenFD.Multiplayer). Le plus simple : docker_image.cmd (Windows) ou docker_image.sh (Linux), à côté.
 #   docker build -f src/OpenFD.MasterServer/Dockerfile -t openfd-masterserver src
-#   docker run -d --name openfd-master --restart unless-stopped -p 28000:28000/udp openfd-masterserver
+#   docker run -d --name openfd-master --restart unless-stopped -p 28000:28000/udp --read-only --tmpfs /tmp:size=16m \
+#     -e DOTNET_EnableDiagnostics=0 --cap-drop ALL --security-opt no-new-privileges --memory 256m --cpus 0.5 \
+#     --pids-limit 100 --log-opt max-size=10m --log-opt max-file=3 openfd-masterserver
 # Seuls les deux projets entrent dans l'image (Dockerfile.dockerignore) : aucun fichier du jeu.
 
-ARG SDK_IMAGE=mcr.microsoft.com/dotnet/sdk:8.0
-ARG RUNTIME_IMAGE=mcr.microsoft.com/dotnet/runtime:8.0
+# .NET 10 (suivi jusqu'en 2028) : le relais vise net8.0, mais tourne sur le runtime le plus récent (RollForward,
+# OpenFD.MasterServer.csproj)
+ARG SDK_IMAGE=mcr.microsoft.com/dotnet/sdk:10.0
+ARG RUNTIME_IMAGE=mcr.microsoft.com/dotnet/runtime:10.0
 
 # ---- compilation ----
 FROM ${SDK_IMAGE} AS build

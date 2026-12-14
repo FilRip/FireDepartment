@@ -9,6 +9,11 @@ port="${2:-28000}"
 command -v docker >/dev/null 2>&1 || { echo "Docker introuvable : l'installer (https://docs.docker.com/engine/install/)" >&2; exit 1; }
 docker load -i "$1"
 docker rm -f openfd-master >/dev/null 2>&1 || true
-docker run -d --name openfd-master --restart unless-stopped -p "$port:$port/udp" openfd-masterserver:latest --port "$port"
+# sécurité : système de fichiers en lecture seule, aucun droit particulier, ressources et journal limités
+docker run -d --name openfd-master --restart unless-stopped -p "$port:$port/udp" \
+    --read-only --tmpfs /tmp:size=16m -e DOTNET_EnableDiagnostics=0 \
+    --cap-drop ALL --security-opt no-new-privileges \
+    --memory 256m --cpus 0.5 --pids-limit 100 --log-opt max-size=10m --log-opt max-file=3 \
+    openfd-masterserver:latest --port "$port"
 echo "Relais lancé (conteneur openfd-master, port UDP $port)."
 echo "Journal : docker logs -f openfd-master   Arrêt : docker stop openfd-master"

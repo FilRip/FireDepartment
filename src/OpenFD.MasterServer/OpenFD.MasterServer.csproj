@@ -13,6 +13,8 @@
     <AssemblyName>OpenFD.MasterServer</AssemblyName>
     <RootNamespace>OpenFD.MasterServer</RootNamespace>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- tourne aussi sur un runtime .NET plus récent (le plus récent installé : .NET 8 n'est plus suivi) -->
+    <RollForward>LatestMajor</RollForward>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\OpenFD.Multiplayer\OpenFD.Multiplayer.csproj" />

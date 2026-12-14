@@ -14,12 +14,28 @@ public sealed class NetTransport : IDisposable
 {
     private const byte KindData = 1, KindAck = 2, KindPing = 3, KindQuery = 4, KindInfo = 5;
     private const int Header = 11, Window = 128;
-    private const double Resend = 0.2, Timeout = 15, PingEvery = 1;
+    private const double Timeout = 15, PingEvery = 1;
+    /// <summary>Renvoi sans accusé : ping × 1,5 + 50 ms (entre 0,1 et 1 s ; 0,2 s tant que le ping n'est pas mesuré), doublé à chaque renvoi (au plus MaxResend).</summary>
+    private const double FirstResend = 0.2, MinResend = 0.1, MaxResend = 1.0;
+    /// <summary>
+    /// Serveur : liaisons au plus avec des inconnus qui n'ont pas encore été acceptés (Hello) ; un inconnu non accepté
+    /// au bout de PendingTimeout est retiré.
+    /// </summary>
+    private const int MaxPending = 16;
+    private const double PendingTimeout = 10;
+    /// <summary>
+    /// Taille maximale d'un message : un paquet plus gros est jeté par le relais (RelayProtocol.MaxPacket, moins
+    /// l'en-tête du relais et celui-ci). Au-delà, le message part quand même, mais le journal le signale.
+    /// </summary>
+    public const int MaxMessage = RelayProtocol.MaxPacket - RelayProtocol.Header - 8 - Header;
 
     private readonly Socket _socket;
     private readonly Thread _thread;
     private readonly ConcurrentQueue<(IPEndPoint from, byte[] data)> _inbox = new();
     private readonly Dictionary<IPEndPoint, Connection> _links = [];
+    /// <summary>Reçu pendant Flush : rendu par le Poll suivant.</summary>
+    private readonly List<(Connection from, byte[] message)> _held = [];
+    private readonly List<Connection> _heldLost = [];
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private volatile bool _closed;
 
@@ -242,6 +258,23 @@ public sealed class NetTransport : IDisposable
         return c;
     }
 
+    /// <summary>
+    /// Ferme une liaison sans attendre : ce qui lui est déjà envoyé (un refus) part encore, puis elle est retirée dès que
+    /// tout est acquitté, ou au bout de seconds. Ses messages ne sont plus lus, et sa perte n'est pas signalée.
+    /// </summary>
+    public void CloseAfter(Connection c, double seconds)
+    {
+        if (c.Closing == 0)
+            c.Closing = Now + seconds;
+    }
+
+    /// <summary>Délai avant de renvoyer un paquet sans accusé, d'après le ping et le nombre de renvois déjà faits.</summary>
+    private static double ResendDelay(Connection c, int tries)
+    {
+        double d = c.PingKnown ? Math.Clamp(c.Ping * 1.5 + 0.05, MinResend, MaxResend) : FirstResend;
+        return Math.Min(d * (1 << Math.Min(tries, 4)), MaxResend);
+    }
+
     public void Drop(Connection c)
     {
         _links.Remove(c.EndPoint);
@@ -263,6 +296,8 @@ public sealed class NetTransport : IDisposable
 
     private void SendNow(Connection c, byte[] message)
     {
+        if (message.Length > MaxMessage)
+            Console.WriteLine($"Réseau : message de {message.Length} octets (type {(message.Length > 0 ? message[0] : 0)}), plus que les {MaxMessage} acceptés par le relais");
         uint seq = c.NextSend++;
         byte[] p = new byte[Header + message.Length];
         Buffer.BlockCopy(message, 0, p, Header, message.Length);
@@ -271,7 +306,7 @@ public sealed class NetTransport : IDisposable
         p[2] = KindData;
         BitConverter.TryWriteBytes(p.AsSpan(3), seq);
         double now = Now;
-        c.Unacked[seq] = (p, now, now);
+        c.Unacked[seq] = (p, now, 0);
         Transmit(c, p);
     }
 
@@ -329,8 +364,10 @@ public sealed class NetTransport : IDisposable
     /// </summary>
     public (List<(Connection from, byte[] message)> received, List<Connection> lost) Poll()
     {
-        List<(Connection, byte[])> received = [];
-        List<Connection> lost = [];
+        List<(Connection, byte[])> received = [.. _held];
+        List<Connection> lost = [.. _heldLost];
+        _held.Clear();
+        _heldLost.Clear();
         double now = Now;
         RelayPoll(now);
         while (_inbox.TryDequeue(out (IPEndPoint from, byte[] data) item))
@@ -347,13 +384,22 @@ public sealed class NetTransport : IDisposable
                 // inconnu : seulement un premier message (numéro 0) vers un serveur
                 if (!AcceptNew || item.data[2] != KindData || BitConverter.ToUInt32(item.data, 3) != 0)
                     continue;
+                // trop d'inconnus pas encore acceptés : les nouveaux attendent qu'une place se libère
+                if (_links.Values.Count(x => x.PlayerId == 0) >= MaxPending)
+                    continue;
                 c = Connect(item.from);
             }
             c.LastHeard = now;
             uint ack = BitConverter.ToUInt32(item.data, 7);
             foreach (uint s in c.Unacked.Keys.Where(k => k < ack).ToList())
             {
-                c.Ping = c.Ping * 0.8 + (now - c.Unacked[s].sent) * 0.2;
+                // ping : seulement sur un paquet jamais renvoyé (sinon, on ne sait pas lequel des envois est arrivé)
+                if (c.Unacked[s].tries == 0)
+                {
+                    double rtt = now - c.Unacked[s].sent;
+                    c.Ping = c.PingKnown ? c.Ping * 0.8 + rtt * 0.2 : rtt;
+                    c.PingKnown = true;
+                }
                 c.Unacked.Remove(s);
             }
             while (c.Unacked.Count < Window && c.Waiting.Count > 0)
@@ -362,8 +408,14 @@ public sealed class NetTransport : IDisposable
                 continue;
             uint seq = BitConverter.ToUInt32(item.data, 3);
             c.AckPending = true;
-            if (seq < c.NextRecv || c.Early.ContainsKey(seq))
+            // au-delà de la fenêtre d'envoi : jamais envoyé par un vrai joueur, ignoré (la mémoire reste bornée)
+            if (seq < c.NextRecv || seq >= c.NextRecv + Window || c.Early.ContainsKey(seq))
                 continue;
+            if (c.Closing != 0)
+            {
+                c.NextRecv = seq + 1;   // liaison en fermeture : accusé, mais rien n'est lu
+                continue;
+            }
             c.Early[seq] = item.data.AsSpan(Header).ToArray();
             while (c.Early.Remove(c.NextRecv, out byte[]? msg))
             {
@@ -373,16 +425,28 @@ public sealed class NetTransport : IDisposable
         }
         foreach (Connection c in _links.Values.ToList())
         {
+            // en fermeture : retirée quand le refus est acquitté, ou à l'heure dite ; sans le signaler
+            if (c.Closing != 0 && (c.Unacked.Count == 0 || now > c.Closing))
+            {
+                Drop(c);
+                continue;
+            }
+            // serveur : un inconnu qui ne s'est pas présenté (Hello accepté) à temps est retiré
+            if (AcceptNew && c.PlayerId == 0 && c.Closing == 0 && now - c.Created > PendingTimeout)
+            {
+                Drop(c);
+                continue;
+            }
             if (now - c.LastHeard > Timeout)
             {
                 Drop(c);
                 lost.Add(c);
                 continue;
             }
-            foreach (KeyValuePair<uint, (byte[] packet, double sent, double first)> u in c.Unacked.ToList())
-                if (now - u.Value.sent > Resend)
+            foreach (KeyValuePair<uint, (byte[] packet, double sent, int tries)> u in c.Unacked.ToList())
+                if (now - u.Value.sent > ResendDelay(c, u.Value.tries))
                 {
-                    c.Unacked[u.Key] = (u.Value.packet, now, u.Value.first);
+                    c.Unacked[u.Key] = (u.Value.packet, now, u.Value.tries + 1);
                     Transmit(c, u.Value.packet);
                 }
             if (c.AckPending)
@@ -399,7 +463,10 @@ public sealed class NetTransport : IDisposable
         double end = Now + seconds;
         while (Now < end && _links.Values.Any(c => c.Unacked.Count > 0))
         {
-            Poll();
+            // ce qui arrive pendant l'attente est gardé pour le Poll suivant (rien n'est perdu)
+            (List<(Connection from, byte[] message)> received, List<Connection> lost) = Poll();
+            _held.AddRange(received);
+            _heldLost.AddRange(lost);
             Thread.Sleep(15);
         }
     }

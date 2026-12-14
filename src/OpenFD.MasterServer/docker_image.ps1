@@ -19,9 +19,40 @@ $src = Join-Path $root 'src'
 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
     throw 'Docker introuvable : installer Docker Desktop (https://www.docker.com/products/docker-desktop/)'
 }
-docker info *> $null
-if ($LASTEXITCODE -ne 0) {
-    throw 'Docker ne répond pas : lancer Docker Desktop, puis recommencer'
+# Lance docker en ignorant ce qu'il écrit (Windows PowerShell 5.1 : sinon, un message d'erreur de docker arrête le
+# script avec « NativeCommandError ») ; renvoie vrai s'il a réussi.
+function Invoke-DockerQuiet {
+    $old = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        & docker @args *> $null
+        return $LASTEXITCODE -eq 0
+    }
+    catch {
+        return $false
+    }
+    finally {
+        $ErrorActionPreference = $old
+    }
+}
+
+# Docker Desktop pas lancé : on le lance, puis on attend qu'il réponde (2 minutes au plus)
+if (-not (Invoke-DockerQuiet info)) {
+    $desktop = Join-Path $env:ProgramFiles 'Docker\Docker\Docker Desktop.exe'
+    if (-not (Test-Path $desktop)) {
+        throw 'Docker ne répond pas : lancer Docker Desktop, attendre qu''il soit prêt, puis recommencer'
+    }
+    Write-Host 'Docker Desktop n''est pas lancé : démarrage, patientez…'
+    Start-Process $desktop
+    $ready = $false
+    for ($i = 0; $i -lt 60 -and -not $ready; $i++) {
+        Start-Sleep -Seconds 2
+        $ready = Invoke-DockerQuiet info
+    }
+    if (-not $ready) {
+        throw 'Docker Desktop ne répond toujours pas : attendre qu''il soit prêt (icône de la baleine), puis recommencer'
+    }
+    Write-Host 'Docker Desktop est prêt.'
 }
 
 # étiquette : le numéro de build du jeu (BuildNumber d'OpenFDGame.Options.cs), et « latest »
@@ -35,7 +66,8 @@ if (-not $Save -and -not $Run) {
 }
 
 Write-Host "Construction de l'image ${Name}:$build…"
-docker build -f (Join-Path $PSScriptRoot 'Dockerfile') -t "${Name}:$build" -t "${Name}:latest" $src
+# --pull : images .NET de base à jour (correctifs de sécurité)
+docker build --pull -f (Join-Path $PSScriptRoot 'Dockerfile') -t "${Name}:$build" -t "${Name}:latest" $src
 if ($LASTEXITCODE -ne 0) {
     throw 'La construction de l''image a échoué'
 }
@@ -54,8 +86,13 @@ if ($Save) {
 
 if ($Run) {
     # un ancien conteneur du même nom est remplacé
-    docker rm -f openfd-master *> $null
-    docker run -d --name openfd-master --restart unless-stopped -p "${Port}:${Port}/udp" "${Name}:latest" --port $Port
+    Invoke-DockerQuiet rm -f openfd-master | Out-Null
+    # sécurité : système de fichiers en lecture seule, aucun droit particulier, ressources et journal limités
+    docker run -d --name openfd-master --restart unless-stopped -p "${Port}:${Port}/udp" `
+        --read-only --tmpfs /tmp:size=16m -e DOTNET_EnableDiagnostics=0 `
+        --cap-drop ALL --security-opt no-new-privileges `
+        --memory 256m --cpus 0.5 --pids-limit 100 --log-opt max-size=10m --log-opt max-file=3 `
+        "${Name}:latest" --port $Port
     if ($LASTEXITCODE -ne 0) {
         throw 'Le lancement du conteneur a échoué'
     }

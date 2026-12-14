@@ -13,3 +13,18 @@ services:
     ports:
       - "28000:28000/udp"
     command: ["--port", "28000"]
+    # sécurité : système de fichiers en lecture seule, aucun droit particulier, ressources et journal limités
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    environment:
+      DOTNET_EnableDiagnostics: "0"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges]
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 100
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"

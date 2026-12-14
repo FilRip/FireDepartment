@@ -216,6 +216,8 @@ public sealed class NetSession : IDisposable
 
     private void Handle(Connection from, byte[] message)
     {
+        if (from.Closing != 0)
+            return;   // refusé : ce qu'il envoie encore n'est pas lu
         using BinaryReader r = NetMessage.Reader(message, out MessageType type);
         if (IsServer)
             HandleServer(from, type, r);
@@ -227,6 +229,11 @@ public sealed class NetSession : IDisposable
     private void HandleServer(Connection from, MessageType type, BinaryReader r)
     {
         PlayerInfo? p = Players.FirstOrDefault(x => x.Id == from.PlayerId);
+        if (p == null && type != MessageType.Hello)
+        {
+            _net.Drop(from);   // inconnu qui ne commence pas par se présenter : liaison retirée tout de suite
+            return;
+        }
         switch (type)
         {
             case MessageType.Hello:
@@ -366,11 +373,11 @@ public sealed class NetSession : IDisposable
         return keys;
     }
 
+    /// <summary>Refuse un joueur : le refus part, puis la liaison se ferme d'elle-même (sans bloquer la partie en cours).</summary>
     private void Refuse(Connection c, string why)
     {
         _net.Send(c, NetMessage.Build(MessageType.Refused, w => w.Write(why)));
-        _net.Flush(0.3);
-        _net.Drop(c);
+        _net.CloseAfter(c, 0.3);
     }
 
     /// <summary>Serveur : envoie la liste des joueurs, la mission et la difficulté à tous.</summary>

@@ -4,7 +4,8 @@ namespace OpenFD.Multiplayer;
 
 /// <summary>
 /// Liaison avec un autre joueur, sur UDP : les messages arrivent tous, une seule fois et dans l'ordre (numéro de
-/// séquence, accusé de réception, renvoi après 200 ms sans accusé). Plus de 15 s sans nouvelles : liaison perdue.
+/// séquence, accusé de réception, renvoi sans accusé après un délai tiré du ping, doublé à chaque renvoi). Plus de 15 s
+/// sans nouvelles : liaison perdue.
 /// </summary>
 public sealed class Connection
 {
@@ -13,9 +14,13 @@ public sealed class Connection
     public bool Lost { get; internal set; }
     public double LastHeard;
     public double Ping;   // aller-retour estimé (secondes)
+    internal bool PingKnown;   // au moins une mesure (sur un paquet jamais renvoyé)
+    internal readonly double Created;
+    /// <summary>En fermeture (refus envoyé) : retirée à cette heure, ou dès que tout est acquitté ; 0 : non.</summary>
+    internal double Closing;
 
     internal uint NextSend, NextRecv;
-    internal readonly SortedDictionary<uint, (byte[] packet, double sent, double first)> Unacked = [];
+    internal readonly SortedDictionary<uint, (byte[] packet, double sent, int tries)> Unacked = [];
     internal readonly Queue<byte[]> Waiting = new();   // au-delà de la fenêtre d'envoi
     internal readonly SortedDictionary<uint, byte[]> Early = [];
     internal bool AckPending;
@@ -25,5 +30,6 @@ public sealed class Connection
     {
         EndPoint = ep;
         LastHeard = now;
+        Created = now;
     }
 }
