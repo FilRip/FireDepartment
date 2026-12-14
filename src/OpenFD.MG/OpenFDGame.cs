@@ -914,21 +914,19 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     {
         if (string.IsNullOrEmpty(name))
             return null;
-        // tenue de Noël : la texture d'un pompier est transformée au chargement (gardée à part dans le cache)
-        bool xmas = XmasLook.Applies(name) && string.Equals(UnitManager.Nationality, XmasLook.Nationality, StringComparison.OrdinalIgnoreCase);
+        // tenue de Noël : la texture d'un pompier est transformée (pendant le chargement : PrepareXmas), gardée à part
+        bool xmas = XmasActive && XmasLook.Applies(name);
         string key = xmas ? "noel:" + name : name;
         if (_texCache.TryGetValue(key, out Texture2D? t))
             return t;
-        byte[]? b = _assets.Texture(_mission, name);
         try
         {
-            if (xmas && b != null && Tex.DecodeDdsRgba(b) is { } img)
+            t = xmas ? XmasTexture(name) : null;
+            if (t == null)
             {
-                XmasLook.Apply(img.w, img.h, img.rgba);
-                t = Tex.FromRgba(GraphicsDevice, img.w, img.h, img.rgba);
-            }
-            else
+                byte[]? b = _assets.Texture(_mission, name);
                 t = b != null ? Tex.Dds(GraphicsDevice, b) : null;
+            }
         }
         catch (Exception e)
         {
@@ -1752,6 +1750,7 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
         PreloadExplosives(0.90f, 0.92f);
         Status("Croissance des arbres...", 0.92f);
         LoadTrees();
+        PrepareXmas(0.93f, 0.97f);
         Status("Envoi à la carte graphique...", 0.97f);
         FlushStatic();
         FinishLoad(mission);

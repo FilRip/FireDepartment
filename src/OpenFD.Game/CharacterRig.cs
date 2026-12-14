@@ -69,10 +69,46 @@ public sealed class CharacterRig
                 p.InvBind = [.. skin.Bind.Select(m => Matrix4x4.Invert(m, out Matrix4x4 inv) ? inv : Matrix4x4.Identity)];
                 p.BasePos = asset.Mesh.Positions;
                 p.BaseNrm = asset.Mesh.Normals;
+                SkinFrame(rig, p);
             }
             rig.Parts.Add(p);
         }
         return rig;
+    }
+
+    /// <summary>
+    /// Sommets d'une pièce à peau ramenés dans le repère de sa peau. Les sommets sont donnés autour du nœud de la pièce,
+    /// et les poses de référence des os (peau) dans un repère qui est presque toujours le même ; mais pas pour le chien du
+    /// maître-chien (CH_P_dog : sommets autour de son nœud, à 54 cm du sol ; os comptés depuis le sol) : sans cela, il
+    /// était dessiné 54 cm trop bas, à moitié dans le sol. Le repère de la peau se lit sur les os : la pose de référence
+    /// de chacun (peau) envoyée sur sa place au repos dans le squelette ; si tous ne donnent pas le même, rien n'est changé.
+    /// </summary>
+    private static void SkinFrame(CharacterRig rig, Part p)
+    {
+        Matrix4x4[] rest = rig.Pose(null, 0);
+        Matrix4x4 frame = p.InvBind[0] * rest[p.BoneNode[0]];
+        for (int b = 1; b < p.InvBind.Length; b++)
+            if (Vector3.Distance((p.InvBind[b] * rest[p.BoneNode[b]]).Translation, frame.Translation) > 1)
+                return;
+        if (!Matrix4x4.Invert(frame, out Matrix4x4 inv))
+            return;
+        Matrix4x4 c = rest[p.Node] * inv;
+        if (Vector3.Distance(c.Translation, Vector3.Zero) < 0.5f && Math.Abs(c.M11 - 1) < 1e-3f && Math.Abs(c.M22 - 1) < 1e-3f && Math.Abs(c.M33 - 1) < 1e-3f)
+            return;   // même repère (presque tous les personnages) : rien à faire
+        float[] pos = new float[p.BasePos.Length], nrm = new float[p.BaseNrm.Length];
+        for (int v = 0; v < pos.Length / 3; v++)
+        {
+            Vector3 q = Vector3.Transform(new Vector3(p.BasePos[3 * v], p.BasePos[3 * v + 1], p.BasePos[3 * v + 2]), c);
+            Vector3 n = Vector3.Normalize(Vector3.TransformNormal(new Vector3(p.BaseNrm[3 * v], p.BaseNrm[3 * v + 1], p.BaseNrm[3 * v + 2]), c));
+            pos[3 * v] = q.X;
+            pos[3 * v + 1] = q.Y;
+            pos[3 * v + 2] = q.Z;
+            nrm[3 * v] = n.X;
+            nrm[3 * v + 1] = n.Y;
+            nrm[3 * v + 2] = n.Z;
+        }
+        p.BasePos = pos;
+        p.BaseNrm = nrm;
     }
 
     /// <summary>Matrices monde (repère du modèle) de chaque nœud pour l'animation à l'instant t (pose de référence si null).</summary>

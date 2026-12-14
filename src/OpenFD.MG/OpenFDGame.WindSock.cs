@@ -128,7 +128,7 @@ public sealed partial class OpenFDGame
                     sk = (gm, new float[part.BasePos.Length], new float[part.BaseNrm.Length]);
                     _windSock.Skinned[part] = sk;
                 }
-                WindSockDeform(r, part, world, droop, sk.pos, sk.nrm);
+                WindSockDeform(part, world, droop, sk.pos, sk.nrm);
                 sk.mesh.UpdateVertices(sk.pos, sk.nrm);
                 DrawMesh(sk.mesh, place.X());
             }
@@ -153,18 +153,16 @@ public sealed partial class OpenFDGame
     }
 
     /// <summary>
-    /// Peau de la manche : ses sommets sont rangés dans le repère de son nœud (Manchon_tissus), ses os dans celui du
-    /// modèle ; on passe d'abord les sommets dans le repère du modèle (pose de référence du nœud), puis on applique les os.
+    /// Peau de la manche : ses sommets étaient rangés dans le repère de son nœud (Manchon_tissus), ses os dans celui du
+    /// modèle ; CharacterRig les a déjà passés dans le repère de la peau (CharacterRig.SkinFrame), il reste à appliquer
+    /// les os et l'affaissement.
     /// </summary>
-    private static void WindSockDeform(CharacterRig r, CharacterRig.Part p, SN.Matrix4x4[] world, SN.Matrix4x4 droop, float[] pos, float[] nrm)
+    private static void WindSockDeform(CharacterRig.Part p, SN.Matrix4x4[] world, SN.Matrix4x4 droop, float[] pos, float[] nrm)
     {
         Skin s = p.Skin!;
-        SN.Matrix4x4 node = SN.Matrix4x4.Identity;
-        for (int k = p.Node, depth = 0; k >= 0 && depth < 64; k = r.Parent[k], depth++)
-            node = node * r.BindLocal[k];
         SN.Matrix4x4[] mats = new SN.Matrix4x4[s.Bones.Length];
         for (int b = 0; b < mats.Length; b++)
-            mats[b] = node * p.InvBind[b] * world[p.BoneNode[b]] * droop;
+            mats[b] = p.InvBind[b] * world[p.BoneNode[b]] * droop;
         int n = s.Start.Length - 1;
         for (int v = 0; v < n; v++)
         {
@@ -179,8 +177,8 @@ public sealed partial class OpenFDGame
             }
             if (s.Start[v + 1] == s.Start[v])
             {
-                op = SN.Vector3.Transform(bp, node * droop);
-                on = SN.Vector3.TransformNormal(bn, node * droop);
+                op = SN.Vector3.Transform(bp, droop);
+                on = SN.Vector3.TransformNormal(bn, droop);
             }
             pos[3 * v] = op.X;
             pos[3 * v + 1] = op.Y;

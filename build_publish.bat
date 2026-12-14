@@ -41,6 +41,15 @@ if errorlevel 1 goto erreur
 
 echo Android
 dotnet publish src\OpenFD.Android\OpenFD.Android.csproj -c Release "-p:AndroidSdkDirectory=C:\Tools\Android\sdk" -o publish\android
+if errorlevel 1 goto erreur
+
+echo Android Market
+.\src\OpenFD.Android\paquet_aab.cmd
+if errorlevel 1 goto erreur
+
+echo Xbox
+.\src\OpenFD.UWP\paquet_msix.cmd
+if errorlevel 1 goto erreur
 
 echo Toutes les versions sont prêtes dans publish\
 pause

@@ -1,55 +1,170 @@
+using OpenFD.Formats;
+
 namespace OpenFD.MG;
 
 /// <summary>
 /// Tenue de Noël (« Nationalité des unités » : Noël) : la texture de chaque pompier est transformée au chargement, rien
 /// n'est copié des fichiers du jeu. Le tissu de la veste, du dos et des manches, et du pantalon devient rouge (ombré
 /// comme l'original : les plis restent) ; les bandes et liserés de couleur deviennent blancs (fourrure) ; les cheveux et
-/// les sourcils blanchissent, et une barbe blanche est peinte sur le visage.
+/// les sourcils blanchissent, une barbe blanche est peinte sur le visage, et le casque devient un bonnet (rouge, bord de
+/// fourrure blanche, pompon blanc). Le collier du chien devient rouge à rayures blanches.
 /// Les textures des pompiers suivent toutes la même disposition : veste en haut à gauche, dos et manches en haut à
 /// droite, visage (une moitié, le nez sur le bord droit) en bas à gauche, pantalon en bas à droite. Le bord du visage
-/// est cherché dans l'image (là où la peau s'arrête) : sa largeur change d'une texture à l'autre.
+/// est cherché dans l'image (là où la peau s'arrête) : sa largeur change d'une texture à l'autre. Le casque, lui, change
+/// de forme : sa place dans la texture vient du modèle (HelmetTriangles : les triangles attachés à l'os de la tête,
+/// hors du visage, avec leur hauteur).
 /// </summary>
 public static class XmasLook
 {
-    /// <summary>Textures de couleur des pompiers (toutes nationalités et tous métiers), sans extension.</summary>
+    /// <summary>Textures de couleur des pompiers (toutes nationalités et tous métiers) et du chien, sans extension.</summary>
     private static readonly HashSet<string> Names = new(StringComparer.OrdinalIgnoreCase)
     {
         "ch_p_us", "ch_p_fr", "ch_p_gr", "ch_p_ang", "ua_fireman", "ch_p_hero", "ch_p_medic", "ch_p_des", "ch_p_ing",
-        "ch_p_scout", "ch_p_bio", "ch_p_igni", "ch_p_cyno",
+        "ch_p_scout", "ch_p_bio", "ch_p_igni", "ch_p_cyno", Dog,
     };
+
+    private const string Dog = "ch_p_cyno_dog";
 
     /// <summary>Valeur de Settings.Nationality (et UnitManager.Nationality) de la tenue de Noël.</summary>
     public const string Nationality = "xmas";
 
     private const float RedR = 178, RedG = 18, RedB = 24;
+    private const float WhiteR = 246, WhiteG = 246, WhiteB = 242;
     /// <summary>sRGB (0..255) → linéaire (0..1).</summary>
     private static readonly float[] LinearOf = [.. Enumerable.Range(0, 256).Select(c => c / 255f <= 0.04045f ? c / 255f / 12.92f : MathF.Pow((c / 255f + 0.055f) / 1.055f, 2.4f))];
-    private const float WhiteR = 246, WhiteG = 246, WhiteB = 242;
 
-    /// <summary>Vrai si cette texture (nom de fichier, avec ou sans dossier et extension) est celle d'un pompier.</summary>
-    public static bool Applies(string name)
+    /// <summary>Maillages de chaque texture de pompier (cherchés une fois dans Gfx\Unit\Fireman).</summary>
+    private static Dictionary<string, List<string>>? _meshOf;
+
+    /// <summary>Textures concernées (sans extension).</summary>
+    public static IEnumerable<string> Leaves => Names;
+
+    /// <summary>Vrai si cette texture (nom de fichier, avec ou sans dossier et extension) est celle d'un pompier ou du chien.</summary>
+    public static bool Applies(string name) => Names.Contains(Leaf(name));
+
+    private static string Leaf(string name) => Path.GetFileNameWithoutExtension(name.Replace('\\', '/'));
+
+    /// <summary>
+    /// Triangles du casque dans la texture leaf (u, v, hauteur, trois sommets par triangle) : ceux attachés à l'os de la
+    /// tête, dans le maillage de ce pompier qui en a le plus (d'autres maillages prennent la même texture : casque posé,
+    /// variante simplifiée…) ; null : aucun. À appeler sur le fil principal (lit les fichiers).
+    /// </summary>
+    public static float[]? HelmetTriangles(GameFiles files, string leaf)
     {
-        string leaf = Path.GetFileNameWithoutExtension(name.Replace('\\', '/'));
-        return Names.Contains(leaf);
+        const string dir = "Gfx\\Unit\\Fireman\\";
+        if (_meshOf == null)
+        {
+            // chaque maillage de pompier : la texture de son premier groupe
+            _meshOf = new(StringComparer.OrdinalIgnoreCase);
+            foreach (string p in files.List(dir).Where(p => p.EndsWith(".mesh", StringComparison.OrdinalIgnoreCase)))
+            {
+                string path = p[..^5];
+                try
+                {
+                    byte[]? mb = files.TryRead(path + ".mesh");
+                    byte[]? md = files.TryRead(path + ".meshdata");
+                    if (mb == null || md == null)
+                        continue;
+                    Mesh m = Mesh.Load(mb, md, path);
+                    if (m.Groups.Count == 0 || files.TryRead(dir + "Shaders\\" + m.Groups[0].material) is not { } sb)
+                        continue;
+                    string? tex = Material.Load(sb, m.Groups[0].material).Diffuse;
+                    if (tex != null && Names.Contains(Leaf(tex)))
+                    {
+                        if (!_meshOf.TryGetValue(Leaf(tex), out List<string>? list))
+                            _meshOf[Leaf(tex)] = list = [];
+                        list.Add(path);
+                    }
+                }
+                catch (Exception e) when (e is IOException or InvalidDataException or ArgumentException or IndexOutOfRangeException)
+                {
+                    // maillage illisible : ignoré
+                }
+            }
+        }
+        if (!_meshOf.TryGetValue(leaf, out List<string>? paths))
+            return null;
+        float[]? best = null;
+        foreach (string meshPath in paths)
+            if (HeadTriangles(files, meshPath) is { } tris && tris.Length > (best?.Length ?? 0))
+                best = tris;
+        return best;
     }
 
-    /// <summary>Transforme l'image (RGBA, w × h) en tenue de Noël, sur place.</summary>
-    public static void Apply(int w, int h, byte[] rgba)
+    /// <summary>Triangles d'un maillage attachés à l'os de la tête (au moins deux sommets sur trois) ; null : pas d'os de la tête.</summary>
+    private static float[]? HeadTriangles(GameFiles files, string meshPath)
     {
+        try
+        {
+            byte[] mb = files.Read(meshPath + ".mesh");
+            Mesh m = Mesh.Load(mb, files.Read(meshPath + ".meshdata"), meshPath);
+            Skin? sk = Skin.Parse(mb, m.VertexCount);
+            if (sk == null || m.Uv[0] is not { } uv)
+                return null;
+            int head = Array.FindIndex(sk.Bones, b => b.EndsWith("Head", StringComparison.OrdinalIgnoreCase));
+            if (head < 0)
+                return null;
+            bool OnHead(int v)
+            {
+                int best = -1;
+                float w = -1;
+                for (int j = sk.Start[v]; j < sk.Start[v + 1]; j++)
+                    if (sk.Weight[j] > w)
+                    {
+                        w = sk.Weight[j];
+                        best = sk.Bone[j];
+                    }
+                return best == head;
+            }
+            List<float> tris = [];
+            for (int t = 0; t + 2 < m.Indices.Length; t += 3)
+            {
+                int a = (int)m.Indices[t], b = (int)m.Indices[t + 1], c = (int)m.Indices[t + 2];
+                if ((OnHead(a) ? 1 : 0) + (OnHead(b) ? 1 : 0) + (OnHead(c) ? 1 : 0) < 2)
+                    continue;
+                foreach (int v in (int[])[a, b, c])
+                {
+                    tris.Add(uv[2 * v]);
+                    tris.Add(uv[2 * v + 1]);
+                    tris.Add(m.Positions[3 * v + 2]);
+                }
+            }
+            return [.. tris];
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or ArgumentException or IndexOutOfRangeException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Transforme l'image (RGBA, w × h) en tenue de Noël, sur place ; helmet : les triangles du casque (HelmetTriangles),
+    /// ou null (le casque reste tel quel). Se fait sur n'importe quel fil.
+    /// </summary>
+    public static void Apply(string name, int w, int h, byte[] rgba, float[]? helmet)
+    {
+        if (Leaf(name).Equals(Dog, StringComparison.OrdinalIgnoreCase))
+        {
+            Collar(w, h, rgba);
+            return;
+        }
         int n = w * h;
         float[] lab = new float[n * 3];
         float[] hsv = new float[n * 3];
-        for (int i = 0; i < n; i++)
+        Parallel.For(0, h, y =>
         {
-            (float l, float a, float b) = Lab(rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]);
-            lab[i * 3] = l;
-            lab[i * 3 + 1] = a;
-            lab[i * 3 + 2] = b;
-            (float hh, float s, float v) = Hsv(rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]);
-            hsv[i * 3] = hh;
-            hsv[i * 3 + 1] = s;
-            hsv[i * 3 + 2] = v;
-        }
+            for (int i = y * w; i < (y + 1) * w; i++)
+            {
+                (float l, float a, float b) = Lab(rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]);
+                lab[i * 3] = l;
+                lab[i * 3 + 1] = a;
+                lab[i * 3 + 2] = b;
+                (float hh, float s, float v) = Hsv(rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]);
+                hsv[i * 3] = hh;
+                hsv[i * 3 + 1] = s;
+                hsv[i * 3 + 2] = v;
+            }
+        });
         float fe = FaceEdge(w, h, hsv);
         float[] outRgb = new float[n * 3];
         for (int i = 0; i < n; i++)
@@ -61,6 +176,8 @@ public static class XmasLook
         Cloth(w, h, lab, outRgb);
         Hair(w, h, fe, lab, hsv, outRgb);
         Beard(w, h, fe, outRgb);
+        if (helmet != null)
+            Hat(w, h, fe, helmet, lab, outRgb);
         for (int i = 0; i < n; i++)
         {
             rgba[i * 4] = (byte)Math.Clamp(outRgb[i * 3] + 0.5f, 0, 255);
@@ -138,11 +255,13 @@ public static class XmasLook
             float bl = Median(ls), ba = Median(aas), bb = Median(bs);
             bool neutral = MathF.Sqrt(ba * ba + bb * bb) < 12;
             float minL = neutral ? MathF.Max(14, bl * 0.45f) : 3;
-            for (int y = 0; y < h; y++)
+            int p = part;
+            Parallel.For(0, h, y =>
+            {
                 for (int x = 0; x < w; x++)
                 {
                     float u = (x + 0.5f) / w, v = (y + 0.5f) / h;
-                    if (Part(u, v) != part)
+                    if (Part(u, v) != p)
                         continue;
                     int i = (y * w + x) * 3;
                     float l = lab[i];
@@ -158,6 +277,7 @@ public static class XmasLook
                         Set(outRgb, i, WhiteR * k, WhiteG * k, WhiteB * k);
                     }
                 }
+            });
         }
     }
 
@@ -234,6 +354,157 @@ public static class XmasLook
             }
     }
 
+    /// <summary>
+    /// Bonnet : la place du casque dans la texture (ses triangles, hors du visage et du haut de la veste), avec la hauteur
+    /// de chaque point. Le bas (le bord) devient une bande de fourrure blanche, le sommet un pompon blanc, le reste rouge
+    /// (ombré comme l'original). Le bord est un peu étendu, pour qu'aucun liseré de l'ancienne couleur ne reste.
+    /// </summary>
+    private static void Hat(int w, int h, float fe, float[] tris, float[] lab, float[] outRgb)
+    {
+        float[] z = new float[w * h];
+        bool[] on = new bool[w * h];
+        for (int t = 0; t + 8 < tris.Length; t += 9)
+        {
+            float u0 = tris[t], v0 = tris[t + 1], z0 = tris[t + 2];
+            float u1 = tris[t + 3], v1 = tris[t + 4], z1 = tris[t + 5];
+            float u2 = tris[t + 6], v2 = tris[t + 7], z2 = tris[t + 8];
+            float cu = (u0 + u1 + u2) / 3, cv = (v0 + v1 + v2) / 3;
+            if (cv < 0.6f || (cu < fe && cv > 0.6f))
+                continue;   // visage, ou morceaux de col attachés à la tête
+            float x0 = u0 * w, y0 = v0 * h, x1 = u1 * w, y1 = v1 * h, x2 = u2 * w, y2 = v2 * h;
+            float area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
+            if (MathF.Abs(area) < 1e-6f)
+                continue;
+            int minX = Math.Max(0, (int)MathF.Floor(MathF.Min(x0, MathF.Min(x1, x2)))), maxX = Math.Min(w - 1, (int)MathF.Ceiling(MathF.Max(x0, MathF.Max(x1, x2))));
+            int minY = Math.Max(0, (int)MathF.Floor(MathF.Min(y0, MathF.Min(y1, y2)))), maxY = Math.Min(h - 1, (int)MathF.Ceiling(MathF.Max(y0, MathF.Max(y1, y2))));
+            for (int y = minY; y <= maxY; y++)
+                for (int x = minX; x <= maxX; x++)
+                {
+                    float px = x + 0.5f, py = y + 0.5f;
+                    float b0 = ((x1 - px) * (y2 - py) - (x2 - px) * (y1 - py)) / area;
+                    float b1 = ((x2 - px) * (y0 - py) - (x0 - px) * (y2 - py)) / area;
+                    float b2 = 1 - b0 - b1;
+                    if (b0 < -0.02f || b1 < -0.02f || b2 < -0.02f)
+                        continue;
+                    int p = y * w + x;
+                    on[p] = true;
+                    z[p] = b0 * z0 + b1 * z1 + b2 * z2;
+                }
+        }
+        float zMin = float.MaxValue, zMax = float.MinValue;
+        int bx0 = w, by0 = h, bx1 = -1, by1 = -1;
+        List<float> lums = [];
+        for (int p = 0; p < w * h; p++)
+            if (on[p])
+            {
+                zMin = MathF.Min(zMin, z[p]);
+                zMax = MathF.Max(zMax, z[p]);
+                lums.Add(lab[p * 3]);
+                bx0 = Math.Min(bx0, p % w);
+                bx1 = Math.Max(bx1, p % w);
+                by0 = Math.Min(by0, p / w);
+                by1 = Math.Max(by1, p / w);
+            }
+        if (lums.Count < 20 || zMax - zMin < 1)
+            return;
+        float medL = MathF.Max(Median(lums), 1);
+        // distance (en pixels, jusqu'à band) au contour du casque dans la texture : le bord de la visière
+        int band = Math.Max(2, (int)(0.012f * w));
+        int[] dist = new int[w * h];
+        for (int p = 0; p < w * h; p++)
+            dist[p] = on[p] ? band + 1 : 0;
+        for (int step = 1; step <= band; step++)
+            for (int y = by0; y <= by1; y++)
+                for (int x = bx0; x <= bx1; x++)
+                {
+                    int p = y * w + x;
+                    if (dist[p] <= step)
+                        continue;
+                    bool near = (x > 0 && dist[p - 1] == step - 1) || (x < w - 1 && dist[p + 1] == step - 1)
+                        || (y > 0 && dist[p - w] == step - 1) || (y < h - 1 && dist[p + w] == step - 1);
+                    if (near)
+                        dist[p] = step;
+                }
+        float[] col = new float[w * h * 3];
+        for (int y = by0; y <= by1; y++)
+            for (int x = bx0; x <= bx1; x++)
+            {
+                int p = y * w + x;
+                if (!on[p])
+                    continue;
+                float zn = (z[p] - zMin) / (zMax - zMin);
+                float k = Math.Clamp(lab[p * 3] / medL, 0.55f, 1.25f);
+                // fourrure : bruit doux (deux échelles)
+                float fur = 0.86f + 0.10f * Noise(x / (w * 0.004f), y / (h * 0.004f), 3) + 0.04f * Noise(x / (w * 0.0015f), y / (h * 0.0015f), 4);
+                // blanc : le bas, le contour (sauf vers le sommet), le pompon
+                float rim = dist[p] <= band ? (1 - Smooth(0.45f, 0.6f, zn)) : 0;
+                float white = MathF.Max(MathF.Max(1 - Smooth(0.16f, 0.24f, zn), rim), Smooth(0.965f, 0.99f, zn));
+                Set(col, p * 3,
+                    RedR * k + (WhiteR * fur - RedR * k) * white,
+                    RedG * k + (WhiteG * fur - RedG * k) * white,
+                    RedB * k + (WhiteB * fur - RedB * k) * white);
+            }
+        // le bord du bonnet, étendu de deux pixels (le filtrage de la texture y lit aussi)
+        for (int pass = 0; pass < 2; pass++)
+        {
+            bool[] next = (bool[])on.Clone();
+            for (int y = Math.Max(0, by0 - 2); y <= Math.Min(h - 1, by1 + 2); y++)
+                for (int x = Math.Max(0, bx0 - 2); x <= Math.Min(w - 1, bx1 + 2); x++)
+                {
+                    int p = y * w + x;
+                    if (on[p])
+                        continue;
+                    float r = 0, g = 0, b = 0;
+                    int cnt = 0;
+                    for (int dy = -1; dy <= 1; dy++)
+                        for (int dx = -1; dx <= 1; dx++)
+                        {
+                            int xx = x + dx, yy = y + dy;
+                            if (xx < 0 || yy < 0 || xx >= w || yy >= h || !on[yy * w + xx])
+                                continue;
+                            int q = (yy * w + xx) * 3;
+                            r += col[q];
+                            g += col[q + 1];
+                            b += col[q + 2];
+                            cnt++;
+                        }
+                    if (cnt == 0 || (x + 0.5f) / w < fe)
+                        continue;
+                    Set(col, p * 3, r / cnt, g / cnt, b / cnt);
+                    next[p] = true;
+                }
+            on = next;
+        }
+        for (int p = 0; p < w * h; p++)
+            if (on[p])
+                Set(outRgb, p * 3, col[p * 3], col[p * 3 + 1], col[p * 3 + 2]);
+    }
+
+    /// <summary>Collier du chien (la bande bleue du cou) : rouge à rayures blanches.</summary>
+    private static void Collar(int w, int h, byte[] rgba)
+    {
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < (int)(0.4f * w); x++)
+            {
+                int i = (y * w + x) * 4;
+                (float hh, float s, float v) = Hsv(rgba[i], rgba[i + 1], rgba[i + 2]);
+                if (hh < 88 || hh > 135 || s < 25 || v < 40)
+                    continue;
+                float k = Math.Clamp(v / 150f, 0.6f, 1.15f);
+                bool stripe = ((int)(((float)y / h + (float)x / w * 0.5f) * 40)) % 2 == 0;
+                float r = stripe ? WhiteR : RedR, g = stripe ? WhiteG : RedG, b = stripe ? WhiteB : RedB;
+                rgba[i] = (byte)Math.Clamp(r * k, 0, 255);
+                rgba[i + 1] = (byte)Math.Clamp(g * k, 0, 255);
+                rgba[i + 2] = (byte)Math.Clamp(b * k, 0, 255);
+            }
+    }
+
+    private static float Smooth(float a, float b, float t)
+    {
+        float x = Math.Clamp((t - a) / (b - a), 0, 1);
+        return x * x * (3 - 2 * x);
+    }
+
     private static bool Inside((float x, float y)[] poly, float px, float py)
     {
         bool inside = false;
@@ -269,19 +540,20 @@ public static class XmasLook
         for (int pass = 0; pass < 2; pass++)
         {
             float[] t = new float[w * h];
-            for (int y = 0; y < h; y++)
+            float[] from = a;
+            Parallel.For(0, h, y =>
             {
                 float sum = 0;
                 for (int x = -r; x <= r; x++)
-                    sum += a[y * w + Math.Clamp(x, 0, w - 1)];
+                    sum += from[y * w + Math.Clamp(x, 0, w - 1)];
                 for (int x = 0; x < w; x++)
                 {
                     t[y * w + x] = sum / (2 * r + 1);
-                    sum += a[y * w + Math.Min(x + r + 1, w - 1)] - a[y * w + Math.Max(x - r, 0)];
+                    sum += from[y * w + Math.Min(x + r + 1, w - 1)] - from[y * w + Math.Max(x - r, 0)];
                 }
-            }
+            });
             float[] o = new float[w * h];
-            for (int x = 0; x < w; x++)
+            Parallel.For(0, w, x =>
             {
                 float sum = 0;
                 for (int y = -r; y <= r; y++)
@@ -291,7 +563,7 @@ public static class XmasLook
                     o[y * w + x] = sum / (2 * r + 1);
                     sum += t[Math.Min(y + r + 1, h - 1) * w + x] - t[Math.Max(y - r, 0) * w + x];
                 }
-            }
+            });
             a = o;
         }
         return a;
