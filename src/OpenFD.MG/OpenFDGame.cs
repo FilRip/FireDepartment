@@ -914,16 +914,28 @@ public sealed partial class OpenFDGame : Microsoft.Xna.Framework.Game
     {
         if (string.IsNullOrEmpty(name))
             return null;
-        if (_texCache.TryGetValue(name, out Texture2D? t))
+        // tenue de Noël : la texture d'un pompier est transformée au chargement (gardée à part dans le cache)
+        bool xmas = XmasLook.Applies(name) && string.Equals(UnitManager.Nationality, XmasLook.Nationality, StringComparison.OrdinalIgnoreCase);
+        string key = xmas ? "noel:" + name : name;
+        if (_texCache.TryGetValue(key, out Texture2D? t))
             return t;
         byte[]? b = _assets.Texture(_mission, name);
-        try { t = b != null ? Tex.Dds(GraphicsDevice, b) : null; }
+        try
+        {
+            if (xmas && b != null && Tex.DecodeDdsRgba(b) is { } img)
+            {
+                XmasLook.Apply(img.w, img.h, img.rgba);
+                t = Tex.FromRgba(GraphicsDevice, img.w, img.h, img.rgba);
+            }
+            else
+                t = b != null ? Tex.Dds(GraphicsDevice, b) : null;
+        }
         catch (Exception e)
         {
             Console.WriteLine($"{name} : {e.Message}");
             t = null;
         }
-        return _texCache[name] = t;
+        return _texCache[key] = t;
     }
 
     // ---- reflets (vitres, carrosseries) : image ou décor en 6 faces attachés à la texture de couleur ----

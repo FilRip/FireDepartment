@@ -37,7 +37,7 @@ public sealed class Settings
     public bool Shadows { get; set; } = true;       // ombres du soleil (au sol, et sur les objets et unités dans l'ombre du décor)
     public int Antialiasing { get; set; } = 8;      // anticrénelage : 0 (non), 2, 4, 8 échantillons (limité par la carte) ; au démarrage du jeu
     public string Language { get; set; } = "";      // vide : celle des voix installées ; sinon FRA, ENG…
-    public string Nationality { get; set; } = "";   // vide : celle de la mission ; sinon us, fr, gb, gr, ua, lp (« Special Unit »)
+    public string Nationality { get; set; } = "";   // vide : celle de la mission ; sinon us, fr, gb, gr, ua, lp (« Special Unit »), xmas (celles de la mission, en tenue de Noël)
     public string PlayerName { get; set; } = "";    // pseudo en multijoueur
     public string NetId { get; set; } = "";         // identifiant de ce jeu en multijoueur (tiré une fois) : un serveur privé peut le bloquer
     /// <summary>Relais par défaut des parties sur Internet (OpenFD.MasterServer).</summary>

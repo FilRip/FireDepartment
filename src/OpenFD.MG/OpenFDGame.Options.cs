@@ -15,7 +15,7 @@ namespace OpenFD.MG;
 public sealed partial class OpenFDGame
 {
     /// <summary>Numéro de la livraison (openfdN) : mention du menu principal et titre de l'éditeur.</summary>
-    internal const string BuildNumber = "432";
+    internal const string BuildNumber = "433";
 
     private Settings _settings = new();
     private int _screen;          // 0 menu principal, 1 choix de la mission, 2 options, 3 pause, 4 sauvegardes, 9 choix du jeu
@@ -31,8 +31,9 @@ public sealed partial class OpenFDGame
     private readonly int _aaAtStart;
     private static readonly int[] AaValues = [0, 2, 4, 8];
     private static readonly string[] TexQ = ["high", "med", "low"];
-    private static readonly string[] Nats = ["", "us", "fr", "gb", "gr", "ua", "lp"];
-    private static readonly string[] NatKeys = ["MissionNat", "USA", "France", "England", "Germany", "Ukraine", "SpecialUnit"];
+    // « xmas » : les unités de la mission, en tenue de Noël (XmasLook)
+    private static readonly string[] Nats = ["", "us", "fr", "gb", "gr", "ua", "lp", XmasLook.Nationality];
+    private static readonly string[] NatKeys = ["MissionNat", "USA", "France", "England", "Germany", "Ukraine", "SpecialUnit", "Christmas"];
     private static readonly Dictionary<string, string> LangNames = new(StringComparer.OrdinalIgnoreCase)
     { ["FRA"] = "Français", ["ENG"] = "English", ["GER"] = "Deutsch", ["ITA"] = "Italiano", ["SPA"] = "Español", ["UKR"] = "Ukrainska", ["RUS"] = "Russkiy" };
 
@@ -365,6 +366,7 @@ public sealed partial class OpenFDGame
         ["Germany"] = "Allemagne",
         ["Ukraine"] = "Ukraine",
         ["SpecialUnit"] = "Special Unit",   // l'équipe pour rire cachée dans le jeu (« lp ») : même nom dans toutes les langues
+        ["Christmas"] = "Noël",
         ["NoSave"] = "Aucune sauvegarde",
         ["HelpLoad"] = "Haut / Bas · Entrée : charger · Suppr : effacer · Échap : retour",
         ["HelpMain"] = "Haut / Bas · Entrée · Échap",
